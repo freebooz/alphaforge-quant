@@ -1,0 +1,13 @@
+<script setup lang="ts">
+import {states,when,type Job} from './research'
+defineProps<{jobs:Job[];rid?:string}>()
+defineEmits<{open:[id:string]}>()
+</script>
+<template><div class="scroll" v-if="jobs.length">
+<table><thead><tr><th>实验 / 任务</th><th>创建时间</th><th>状态</th><th>任务说明</th><th>操作</th></tr></thead>
+<tbody><tr v-for="j in jobs" :key="j.id" :class="{chosen:j.run_id&&j.run_id===rid}">
+<td><span tabindex="0" :title="j.run_id||j.id">{{(j.run_id||j.id).slice(0,8)}}</span></td>
+<td>{{when(j.created_at)}}</td><td :class="{minus:j.state==='failed',plus:j.state==='done'}">{{states[j.state]||j.state}}</td>
+<td><span class="truncate" tabindex="0" :title="j.note">{{j.note}}</span></td>
+<td><button v-if="j.run_id&&j.state==='done'" class="link" @click="$emit('open',j.run_id)">查看 ›</button><span v-else>—</span></td></tr></tbody></table>
+</div><p v-else>尚无实验记录。</p></template>

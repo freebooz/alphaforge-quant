@@ -1,0 +1,426 @@
+"""Local research API. No route or transport for live trading."""
+
+import asyncio
+import json
+import os
+import re
+from pathlib import Path
+from contextlib import asynccontextmanager
+
+import duckdb
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Request,
+    Response,
+)
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, ConfigDict, Field
+from . import jobs, paper_api, automation, auto_api, market
+from .access import development, authenticate as authorize
+from .data import load, save, atomic, digest, utc, snapshot as create_snapshot
+from starlette.concurrency import run_in_threadpool
+
+
+@asynccontextmanager
+async def lifespan(_app):
+    jobs.check_mode()
+    stop = asyncio.Event()
+    runner = asyncio.create_task(automation.serve(stop))
+    collector = asyncio.create_task(market.serve(stop))
+    try:
+        yield
+    finally:
+        stop.set()
+        await asyncio.gather(runner, collector)
+
+
+app = FastAPI(title="AlphaForge Quant", version="1.0.0", lifespan=lifespan)
+
+
+@app.get("/health/live")
+def live():
+    return {"alive": True, "live_trading": False}
+
+
+@app.get("/health/ready")
+def ready():
+    try:
+        with jobs.connect() as db:
+            jobs.sql(db, "SELECT 1 FROM jobs LIMIT 1")
+        if not development() and len(os.getenv("AFQ_TOKEN", "")) < 24:
+            raise ValueError("token missing")
+    except Exception:
+        raise HTTPException(503, "服务尚未就绪") from None
+    return {
+        "ready": True,
+        "login_required": not development(),
+        "environment": os.getenv("AFQ_MODE", "paper"),
+        "live_trading": False,
+    }
+
+
+api = APIRouter(prefix="/api/v1", dependencies=[Depends(authorize)])
+
+
+class Run(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    epochs: int = Field(5, ge=1, le=50)
+    offline: bool = False
+    archive: bool = False
+    snapshot_id: str | None = Field(default=None, pattern="^[a-f0-9]{20}$")
+
+
+@api.post("/training-runs", status_code=202)
+@api.post("/backtests", status_code=202)
+def submit(
+    body: Run,
+    response: Response,
+    idempotency_key: str = Header(pattern=r"^[A-Za-z0-9._-]{1,100}$"),
+):
+    try:
+        if idempotency_key.startswith("auto-"):
+            raise ValueError("自动任务标识为调度器保留")
+        local = None
+        if body.snapshot_id:
+            if body.archive:
+                raise ValueError("请选择单一数据来源")
+            info = snapshot(body.snapshot_id)
+            if info["rows"] // len(info["symbols"]) < 1437:
+                raise ValueError("所选快照不足 1437 个交易日")
+            if len(info["symbols"]) > 32:
+                raise ValueError("单机训练池最多支持 31 只股票和 SPY")
+            local = str(jobs.ROOT / "snapshots" / body.snapshot_id / "bars.parquet")
+        if body.archive:
+            from .history import research_inputs
+
+            local = str(research_inputs(jobs.ROOT))
+        jid = jobs.submit(idempotency_key, body.epochs, body.offline, local)
+    except ValueError as exc:
+        raise HTTPException(409, str(exc)) from exc
+    url = "/api/v1/jobs/" + jid
+    response.headers["Location"] = url
+    return {"id": jid, "url": url}
+
+
+@api.get("/jobs")
+def index():
+    return jobs.jobs()
+
+
+@api.get("/jobs/{jid}")
+def details(jid: str):
+    rows = jobs.jobs(jid)
+    if not rows:
+        raise HTTPException(404, "任务不存在")
+    return rows[0]
+
+
+@api.post("/jobs/{jid}/cancel")
+def cancel(jid: str):
+    if not jobs.cancel(jid):
+        raise HTTPException(409, "无可取消的任务")
+    return {"id": jid, "state": "cancelled"}
+
+
+def checked(rid):
+    if re.fullmatch("[0-9a-f]{32}", rid):
+        with jobs.connect() as db:
+            exists = jobs.sql(
+                db, "SELECT id FROM jobs WHERE run_id=? AND state='done'", (rid,)
+            ).fetchone()
+        if exists:
+            try:
+                return jobs.sealed_report(rid)
+            except ValueError:
+                raise HTTPException(
+                    409, "实验校验失败，已阻止读取，请复核来源"
+                ) from None
+    raise HTTPException(404, "未找到已完成的运行")
+
+
+def folder(rid):
+    checked(rid)
+    return jobs.ROOT / "runs" / rid
+
+
+@api.get("/snapshots/{sid}")
+def snapshot(sid: str):
+    path = jobs.ROOT / "snapshots" / sid / "manifest.json"
+    if not re.fullmatch("[0-9a-f]{20}", sid) or not path.is_file():
+        raise HTTPException(404, "快照不存在")
+    return load(path)
+
+
+@api.get("/history")
+def history():
+    path = jobs.ROOT / "history" / "latest.json"
+    if not path.is_file():
+        return {"available": False}
+    return dict(available=True, **load(path))
+
+
+@api.get("/quality-issues")
+def issues():
+    files = sorted(
+        (jobs.ROOT / "quarantine").glob("*.json"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    return [dict(id=p.stem, error=load(p).get("error", "需复核")) for p in files[:50]]
+
+
+@api.get("/models/{rid}")
+def models(rid: str):
+    return checked(rid)["models"]
+
+
+@api.get("/evaluations/{rid}")
+def evaluate(rid: str):
+    return checked(rid)
+
+
+@api.get("/paper/{rid}/ledger")
+@api.get("/paper/ledger")
+def ledger(rid: str):
+    result = load(folder(rid) / "paper-ensemble.json")
+    result.pop("ledger", None)
+    return result
+
+
+@api.get("/risk/decisions")
+def decisions(rid: str):
+    return ledger(rid)["decisions"]
+
+
+@api.get("/paper/orders/{oid}")
+def order(oid: str, rid: str):
+    for event in ledger(rid)["events"]:
+        if event.get("id") == oid:
+            return event
+    raise HTTPException(404, "订单不存在")
+
+
+@api.get("/predictions/{pid}/trace")
+def trace(pid: str):
+    out = folder(pid.split("-")[0])
+    forecast, actual = paper_api.lookup_forecast(pid)
+    if pid.endswith("-forward") and forecast:
+        from .data import reopen, features
+
+        data, _ = reopen(jobs.ROOT, forecast["snapshot"])
+        panel, names, x, _ = features(data)
+        symbol = forecast["symbol"]
+        i = panel["close"].index.get_loc(forecast["decision"])
+        j = list(panel["close"].columns).index(symbol)
+        raw = json.loads(
+            data[(data.symbol == symbol) & (data.date == forecast["decision"])].to_json(
+                orient="records", date_format="iso"
+            )
+        )[0]
+        with jobs.connect() as db:
+            event_rows = jobs.sql(
+                db,
+                "SELECT body FROM paper_days WHERE run_id=? AND day>=? ORDER BY day LIMIT 2",
+                (out.name, forecast["decision"]),
+            ).fetchall()
+        events = [
+            e
+            for row in event_rows
+            for e in json.loads(row["body"])["events"]
+            if e["decision"] == forecast["decision"]
+            and e.get("symbol", symbol) == symbol
+        ]
+        forecast.update(observed_return=None, ready_at=None)
+        if actual:
+            forecast.update({k: v for k, v in actual.items() if k != "snapshot"})
+            forecast["outcome_snapshot"] = actual["snapshot"]
+        return dict(
+            prediction=forecast,
+            events=events,
+            decision=json.loads(event_rows[0]["body"]).get("decision")
+            if event_rows
+            else None,
+            raw=raw,
+            factors=dict(zip(names, x[i, j].tolist())),
+        )
+    with duckdb.connect(config={"threads": 2}) as conn:
+        cursor = conn.execute(
+            """SELECT p.*,o.entry,o.exit,o.ready_at,o.observed_return,o.error
+             FROM read_parquet(?) p LEFT JOIN read_parquet(?) o USING(id) WHERE p.id=?""",
+            [str(out / "predictions.parquet"), str(out / "outcomes.parquet"), pid],
+        )
+        record = cursor.fetchone()
+        if record is None:
+            raise HTTPException(404, "没有匹配的预测")
+        pred = dict(zip([c[0] for c in cursor.description], record))
+        if actual and pred["observed_return"] is None:
+            pred.update({k: v for k, v in actual.items() if k != "snapshot"})
+            pred["outcome_snapshot"] = actual["snapshot"]
+    path = (
+        "paper-incremental.json"
+        if pred["model"] == "incremental"
+        else "paper-ensemble.json"
+        if pred["environment"] == "paper-replay"
+        else "backtest-ensemble.json"
+    )
+    book = load(out / path)
+    day = pred["decision"]
+    decision = next((r for r in book["decisions"] if r["date"] == day), None)
+    events = [
+        e
+        for e in book["events"]
+        if e["decision"] == day and e.get("symbol", pred["symbol"]) == pred["symbol"]
+    ]
+    if not re.fullmatch("[a-f0-9]{20}", pred["snapshot"]):
+        raise HTTPException(409, "快照引用无效")
+    with duckdb.connect(config={"threads": 2}) as db:
+
+        def read_row(path):
+            cur = db.execute(
+                "SELECT to_json(t) FROM read_parquet(?) t WHERE t.symbol=? AND t.date=CAST(? AS DATE)",
+                [str(path), pred["symbol"], day],
+            )
+            row = cur.fetchone()
+            if row is None:
+                raise HTTPException(409, "未找到快照或特征记录")
+            return json.loads(row[0])
+
+        raw = read_row(jobs.ROOT / "snapshots" / pred["snapshot"] / "bars.parquet")
+        factors = read_row(out / "features.parquet")
+    return dict(
+        prediction=pred, decision=decision, events=events, raw=raw, factors=factors
+    )
+
+
+def import_csv(payload, source):
+    sid = digest(source.encode() + b"\x00" + payload)
+    base = jobs.ROOT / "imports" / sid
+    path = base / (sid[:16] + ".csv")
+    if not (base / "source.json").is_file():
+        save(
+            base / "source.json",
+            dict(
+                source=source,
+                sha256=digest(payload),
+                declared=True,
+                currency="USD",
+                timezone="America/New_York",
+                price_basis="unadjusted",
+                ingested_at=utc(),
+            ),
+        )
+    atomic(path, payload)
+    try:
+        _, meta = create_snapshot(jobs.ROOT, path, True)
+        return meta
+    except (KeyError, ValueError, TypeError, AttributeError, OverflowError) as exc:
+        msg = (
+            str(exc)[:140]
+            if isinstance(exc, ValueError)
+            else "请检查列名、类型、日期及数值"
+        )
+        save(
+            jobs.ROOT / "quarantine" / (sid[:16] + ".json"),
+            dict(time=utc(), error=msg, source=source),
+        )
+        raise HTTPException(422, "导入失败 · " + msg) from None
+
+
+@api.post("/imports", status_code=201)
+async def upload(request: Request, source: str, declared: bool = False):
+    if not declared or not re.fullmatch(r"[\w .·（）()-]{2,96}", source.strip()):
+        raise HTTPException(
+            422, "请登记来源并确认本地研究授权。名称仅限中英文、数字、空格和常用分隔符"
+        )
+    if request.headers.get("content-type", "").split(";")[0] != "text/csv":
+        raise HTTPException(415, "工作台仅接收 UTF-8 CSV 文件")
+    data = bytearray()
+    async for chunk in request.stream():
+        if len(data) + len(chunk) > 16 * 1024**2:
+            raise HTTPException(413, "网页导入上限为 16 MB，大文件使用本地导入命令")
+        data.extend(chunk)
+    if not data or b"\0" in data or data.count(b"\n") > 250001:
+        raise HTTPException(422, "仅支持非空 CSV，最多 25 万行")
+    return await run_in_threadpool(import_csv, bytes(data), source.strip())
+
+
+@api.get("/snapshots")
+def snapshots():
+    manifests = sorted(
+        (jobs.ROOT / "snapshots").glob("*/manifest.json"),
+        key=lambda p: p.stat().st_mtime,
+        reverse=True,
+    )
+    return [
+        {
+            k: m[k]
+            for k in (
+                "snapshot",
+                "source",
+                "start",
+                "end",
+                "rows",
+                "symbols",
+                "quality",
+            )
+        }
+        for m in map(load, manifests[:50])
+    ]
+
+
+@api.get("/evaluations/{rid}/attribution")
+def attribution(rid: str):
+    from .analytics import period
+
+    report = checked(rid)
+    try:
+        return {
+            phase: period(report[phase], jobs.ROOT / "runs" / rid, phase)
+            for phase in ("backtest", "paper")
+        }
+    except (ValueError, KeyError, OSError, TypeError):
+        raise HTTPException(409, "账本不足或收益无法复算") from None
+
+
+@api.get("/evaluations/{rid}/evidence")
+def evidence(rid: str):
+    report = checked(rid)
+    out = jobs.ROOT / "runs" / rid
+    metrics = load(out / "backtest-ensemble.json")
+    account = load(out / "paper-ensemble.json")
+    denied = [item for item in metrics["events"] if item["status"] == "rejected"]
+    return dict(
+        rejected=denied,
+        models=[
+            {
+                k: m[k]
+                for k in (
+                    "model",
+                    "best_epoch",
+                    "parameters",
+                    "boundaries",
+                    "parent",
+                    "calibrated",
+                )
+            }
+            for m in report["models"]
+        ],
+        cash=account["cash_usd"],
+        positions=account["positions"],
+        ledger_ok=report["reconciled"],
+        instruments=[t for t in report["snapshot"]["symbols"] if t != "SPY"],
+        report=(out / "report.md").read_text(encoding="utf8"),
+        snapshot=report["snapshot"]["snapshot"],
+    )
+
+
+api.include_router(paper_api.router)
+api.include_router(auto_api.router)
+app.include_router(api)
+dist = Path(__file__).resolve().parents[1] / "web" / "dist"
+if dist.is_dir():
+    app.mount("/", StaticFiles(directory=dist, html=True), name="web")

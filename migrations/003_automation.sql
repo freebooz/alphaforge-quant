@@ -1,0 +1,9 @@
+CREATE TABLE IF NOT EXISTS automation (
+    id INTEGER PRIMARY KEY CHECK (id=1), enabled INTEGER NOT NULL,
+    version INTEGER NOT NULL, owner TEXT, lease DOUBLE PRECISION NOT NULL,
+    body TEXT NOT NULL, updated_at TEXT NOT NULL, note TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS daily_feed (
+    day TEXT PRIMARY KEY, sha256 TEXT NOT NULL, source TEXT NOT NULL,
+    received TEXT NOT NULL, payload TEXT NOT NULL
+);

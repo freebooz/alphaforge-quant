@@ -1,0 +1,24 @@
+<script setup lang="ts">
+defineProps<{ name:string }>();
+const paths:Record<string,string>={
+grid:'M4 3h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 1-1zm10 0h6q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1zM4 14h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1v-5q0-1 1-1zm11 0h5q1 0 1 1v5q0 1-1 1h-5q-1 0-1-1v-5q0-1 1-1z',
+data:'M3 6a9 3.5 0 1 0 18 0A9 3.5 0 1 0 3 6v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0',
+flask:'M8 3h8M9 3v7L3.5 19Q3 21 5 21h14q2 0 1.5-2L15 10V3M7 14h10',
+model:'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0zm-7 10a4 4 0 1 0 8 0 4 4 0 1 0-8 0zm14 0a4 4 0 1 0 8 0 4 4 0 1 0-8 0zM9 17h6M7 13l2-3m6 0 2 3',
+chart:'M2 14l7-7 4 4 9-8m-5 0h5v5M4 17v4m5-9v9m5-6v6m5-10v10',
+wallet:'M20 8V5q0-2-2-2H5a3 3 0 0 0 0 6h15q2 0 2 2v8q0 2-2 2H5q-3 0-3-3V6m20 7h-5a2 2 0 0 0 0 4h5',
+shield:'M12 2Q6 5 3 5v7q0 6 9 10 9-4 9-10V5q-3 0-9-3ZM8 12l3 3 5-6',
+file:'M5 2h10l5 5v15H4V2h1m9 0v6h6M8 12h8m-8 5h8',
+panel:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2zm5 0v18',
+right:'M9 5l7 7-7 7', arrow:'M3 12h18m-7-7 7 7-7 7', down:'m5 9 7 7 7-7',
+expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6m0-18-6 6m-6 6-6 6',
+full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6', exit:'M3 8h5V3m8 0v5h5m0 8h-5v5m-8 0v-5H3',
+layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+plus:'M12 3v18M3 12h18', close:'M5 5l14 14M5 19 19 5',
+check:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0m6 0 3 3 5-6',
+warn:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0m10-5v6m0 3v.5',
+help:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0m7-2a3 3 0 1 1 4 2.5q-1 .5-1 2m0 3v.1',
+signal:'M2 12h5l3-8 4 16 3-8h5',downfile:'M12 2v13m-5-5 5 5 5-5M3 15v6h18v-6'
+};
+</script>
+<template><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="paths[name]"/></svg></template>

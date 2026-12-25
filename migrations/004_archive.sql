@@ -1,0 +1,7 @@
+CREATE TABLE IF NOT EXISTS market_checks (
+    id INTEGER PRIMARY KEY CHECK (id=1), owner TEXT NOT NULL, next_try DOUBLE PRECISION NOT NULL,
+    body TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS archive_receipts (
+    day TEXT PRIMARY KEY, body TEXT NOT NULL
+);

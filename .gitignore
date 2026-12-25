@@ -1,0 +1,14 @@
+.dev/
+.venv/
+.env
+afq-data/
+Saved/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+target/
+node_modules/
+web/dist/
+.coverage
+*.log

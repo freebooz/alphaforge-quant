@@ -1,0 +1,284 @@
+"""Persistent queue for SQLite (local) and PostgreSQL (Compose)."""
+
+from contextlib import contextmanager, nullcontext
+from pathlib import Path
+import json
+import os
+import shutil
+import re
+import sqlite3
+import subprocess
+import sys
+import threading
+import time
+import traceback
+from uuid import uuid4
+from .data import utc, save, snapshot, digest, load
+
+BASE = Path(__file__).resolve().parents[1]
+ROOT = Path(os.getenv("AFQ_DATA_DIR", BASE / "afq-data")).resolve()
+
+
+def check_mode():
+    if os.getenv("AFQ_MODE", "paper") not in {"research", "paper"}:
+        raise ValueError("不支持实盘模式")
+
+
+@contextmanager
+def connect():
+    check_mode()
+    if os.getenv("AFQ_DB_HOST"):
+        import psycopg
+        from psycopg.rows import dict_row
+
+        db = psycopg.connect(
+            host=os.environ["AFQ_DB_HOST"],
+            dbname="afq",
+            user=os.getenv("AFQ_DB_USER", "afq"),
+            password=os.environ["POSTGRES_PASSWORD"],
+            row_factory=dict_row,
+            connect_timeout=5,
+        )
+    else:
+        ROOT.mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(ROOT / "jobs.db", timeout=20)
+        db.row_factory = sqlite3.Row
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
+
+
+def sql(db, statement, values=()):
+    if not isinstance(db, sqlite3.Connection):
+        statement = statement.replace("?", "%s")
+    return db.execute(statement, values)
+
+
+def migrate():
+    with connect() as db:
+        for path in sorted((BASE / "migrations").glob("*.sql")):
+            for stmt in path.read_text(encoding="utf8").split(";"):
+                if stmt.strip():
+                    sql(db, stmt)
+        if not isinstance(db, sqlite3.Connection):
+            from .dbroles import configure
+
+            configure(db)
+
+
+def sealed_report(run, root=None):
+    from .evidence import verify, LEGACY
+
+    with connect() as db:
+        seal = sql(db, "SELECT sha256 FROM run_seals WHERE run_id=?", (run,)).fetchone()
+    report = verify(root or ROOT, run, seal["sha256"] if seal else None)
+    if not seal and report["protocol"]["version"] != LEGACY:
+        raise ValueError("新版本缺少独立复核签章")
+    return report
+
+
+def audit(db, job, action, note):
+    sql(db, "INSERT INTO audit VALUES(?,?,?,?)", (utc(), job, action, note))
+
+
+def submit(key, epochs, offline=False, local=None, *, db=None, parent_run=None):
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", key) or not 1 <= epochs <= 50:
+        raise ValueError("无效任务标识或轮数")
+    check_mode()
+    if local is not None:
+        _, meta = snapshot(ROOT, local, True)
+        local = str(ROOT / "snapshots" / meta["snapshot"] / "bars.parquet")
+    arguments=dict(epochs=epochs,offline=offline,local=local)
+    if parent_run:
+        if not re.fullmatch(r"[a-f0-9]{32}", parent_run) or not key.startswith("auto-"):
+            raise ValueError("自动候选的父版本无效")
+        arguments["parent_run"]=parent_run
+    params=json.dumps(arguments,sort_keys=True)
+    jid = uuid4().hex
+    now = utc()
+    with connect() if db is None else nullcontext(db) as db:
+        sql(
+            db,
+            """INSERT INTO jobs(id,job_key,created_at,updated_at,state,note,params)
+               VALUES(?,?,?,?,?,?,?) ON CONFLICT(job_key) DO NOTHING""",
+            (jid, key, now, now, "queued", "等待运行", params),
+        )
+        rec = dict(sql(db, "SELECT * FROM jobs WHERE job_key=?", (key,)).fetchone())
+        if rec["params"] != params:
+            raise ValueError("幂等键已绑定不同参数")
+        if rec["id"] == jid:
+            from . import trials
+            trials.submit(db,jid,params)
+            audit(db, jid, "queued", key)
+        return rec["id"]
+
+
+def jobs(jid=None):
+    with connect() as db:
+        rows = (
+            sql(db, "SELECT * FROM jobs WHERE id=?", (jid,))
+            if jid
+            else sql(db, "SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50")
+        )
+        return [
+            {k: v for k, v in dict(r).items() if k not in ("params", "lease", "owner")}
+            for r in rows
+        ]
+
+
+def cancel(jid):
+    with connect() as db:
+        res = sql(
+            db,
+            """UPDATE jobs SET state='cancelled',updated_at=?,note='已取消',owner=NULL
+                       WHERE id=? AND state IN ('queued','running')""",
+            (utc(), jid),
+        )
+        if res.rowcount:
+            audit(db, jid, "cancelled", "operator")
+        return bool(res.rowcount)
+
+
+def claim(job=None):
+    with connect() as db:
+        current = time.time()
+        query = (
+            "SELECT * FROM jobs WHERE (state='queued' OR (state='running' AND lease<?))"
+        )
+        args = [current]
+        if job:
+            query += " AND id=?"
+            args.append(job)
+        row = sql(db, query + " ORDER BY created_at LIMIT 1", tuple(args)).fetchone()
+        if not row:
+            return None
+        token = uuid4().hex
+        res = sql(
+            db,
+            """UPDATE jobs SET state='running',owner=?,lease=?,updated_at=?,note='准备运行'
+            WHERE id=? AND (state='queued' OR (state='running' AND lease<?))""",
+            (token, current + 180, utc(), row["id"], current),
+        )
+        if res.rowcount != 1:
+            return None
+        audit(db, row["id"], "claim", token)
+        from . import trials
+        params=json.loads(row["params"])
+        params["trial"]=trials.begin(db,row["id"],token,row["params"])
+        return row["id"], token, params
+
+
+class Budget:
+    def __init__(self, job, owner):
+        self.job, self.owner = job, owner
+        self.deadline = time.monotonic() + int(os.getenv("AFQ_MAX_SECONDS", "3600"))
+        self.minimum = int(os.getenv("AFQ_MIN_FREE_MB", "512")) * 1024**2
+        self.next_poll = 0.0
+
+    def check(self):
+        now = time.monotonic()
+        if now >= self.deadline:
+            raise TimeoutError("超过研究时间预算")
+        if now < self.next_poll:
+            return
+        self.next_poll = now + 1
+        if shutil.disk_usage(ROOT).free < self.minimum:
+            raise RuntimeError("磁盘余量不足，停止训练")
+        with connect() as db:
+            if not sql(
+                db,
+                "SELECT 1 FROM jobs WHERE id=? AND owner=? AND state='running' AND lease>?",
+                (self.job, self.owner, time.time()),
+            ).fetchone():
+                raise InterruptedError("任务已取消或租约失效")
+
+
+def run_one(jid=None):
+    work = claim(jid)
+    if not work:
+        return False
+    job, owner, params = work
+    stop = threading.Event()
+    budget = Budget(job, owner)
+
+    def update(state, note, run=None, seal=None):
+        with connect() as db:
+            res = sql(
+                db,
+                """UPDATE jobs SET lease=?,updated_at=?,state=?,note=?,run_id=?
+                     WHERE id=? AND state='running' AND owner=? AND lease>?""",
+                (time.time() + 180, utc(), state, note, run, job, owner, time.time()),
+            )
+            if not res.rowcount:
+                raise InterruptedError("任务已取消或租约无效")
+            if state == "done":
+                out = ROOT / "runs" / run
+                if not seal or digest((out / "checksums.json").read_bytes()) != seal:
+                    raise ValueError("独立复核期间证据发生变化")
+                gate = load(out / "report.json")["gate"]
+                sql(db, "INSERT INTO run_seals VALUES(?,?,?)", (run, seal, utc()))
+                sql(
+                    db,
+                    "INSERT INTO model_registry VALUES(?,?,?,?)",
+                    (run, gate["status"], 0, gate["reason"]),
+                )
+            audit(db, job, state, note)
+        print(job, state, note, flush=True)
+
+    def heartbeat():
+        while not stop.wait(30):
+            with connect() as db:
+                res = sql(
+                    db,
+                    "UPDATE jobs SET lease=? WHERE id=? AND owner=? AND state='running' AND lease>?",
+                    (time.time() + 180, job, owner, time.time()),
+                )
+                if not res.rowcount:
+                    return
+
+    thread = threading.Thread(target=heartbeat, daemon=True)
+    thread.start()
+    try:
+        budget.check()
+        from .pipeline import research
+
+        research(
+            ROOT,
+            owner,
+            progress=lambda msg: update("running", msg),
+            check=budget.check,
+            **params,
+        )
+        update("running", "在独立进程核验模型与快照")
+        seal = digest((ROOT / "runs" / owner / "checksums.json").read_bytes())
+        subprocess.run(
+            [sys.executable, "-m", "afq.recheck", owner],
+            check=True,
+            env=dict(os.environ, AFQ_DATA_DIR=str(ROOT)),
+            timeout=240,
+        )
+        budget.check()
+        update("done", "已完成模拟回放与对账", owner, seal)
+    except InterruptedError:
+        pass
+    except Exception as exc:
+        traceback.print_exc()
+        try:
+            update("failed", f"{type(exc).__name__} · {str(exc)[:200]}")
+        except InterruptedError:
+            pass
+        if jid:
+            raise
+    finally:
+        stop.set()
+        thread.join(timeout=3)
+    return True
+
+
+def worker():
+    while True:
+        save(ROOT / "worker.json", {"time": time.time(), "mode": "paper"})
+        if not run_one():
+            time.sleep(2)

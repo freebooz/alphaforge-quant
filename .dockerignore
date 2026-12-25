@@ -1,0 +1,12 @@
+.git
+.dev
+.venv
+.env
+**/__pycache__
+**/node_modules
+**/.pytest_cache
+web/dist
+target
+Saved
+afq-data
+*.log

@@ -1,0 +1,90 @@
+name: alphaforge-quant
+
+x-runtime: &runtime
+  image: ${AFQ_IMAGE:-alphaforge-quant:1.1.0}
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  tmpfs:
+    - /tmp:size=512m,mode=1777
+  volumes: [research:/var/lib/afq]
+  environment: &variables
+    AFQ_DB_HOST: db
+    AFQ_MODE: paper
+    AFQ_DATA_DIR: /var/lib/afq
+  cpus: "${AFQ_CPUS:-2}"
+  mem_limit: "${AFQ_MEMORY:-4g}"
+
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: afq
+      POSTGRES_USER: afq
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing database password}
+    volumes: [ledger:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD","pg_isready","-U","afq","-d","afq"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+    mem_limit: 768m
+    cpus: "1"
+  migrate:
+    <<: *runtime
+    environment:
+      <<: *variables
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing database password}
+      AFQ_API_PASSWORD: "${AFQ_API_PASSWORD:-}"
+      AFQ_WORKER_PASSWORD: "${AFQ_WORKER_PASSWORD:-}"
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["python","-m","afq","migrate"]
+  worker:
+    <<: *runtime
+    environment:
+      <<: *variables
+      AFQ_DB_USER: afq_worker
+      POSTGRES_PASSWORD: "${AFQ_WORKER_PASSWORD:-}"
+      AFQ_MAX_SECONDS: "${AFQ_MAX_SECONDS:-3600}"
+      AFQ_MIN_FREE_MB: "${AFQ_MIN_FREE_MB:-512}"
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    command: ["python","-m","afq","worker"]
+    healthcheck:
+      test: ["CMD","python","-m","afq","check-worker"]
+      interval: 20s
+      timeout: 15s
+      retries: 5
+      start_period: 30s
+  api:
+    <<: *runtime
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *variables
+      AFQ_DB_USER: afq_api
+      POSTGRES_PASSWORD: "${AFQ_API_PASSWORD:-}"
+      AFQ_TOKEN: "${AFQ_TOKEN:-}"
+      AFQ_VIEWER_TOKEN: "${AFQ_VIEWER_TOKEN:-}"
+      AFQ_VALIDATOR_TOKEN: "${AFQ_VALIDATOR_TOKEN:-}"
+      AFQ_RISK_TOKEN: "${AFQ_RISK_TOKEN:-}"
+      AFQ_DEV_MODE: "${AFQ_DEV_MODE:-0}"
+      AFQ_ARCHIVE_POLL: "${AFQ_ARCHIVE_POLL:-1}"
+    ports: ["127.0.0.1:${AFQ_PORT:-8888}:8000"]
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready',timeout=4)"]
+      interval: 8s
+      timeout: 8s
+      retries: 20
+volumes:
+  ledger:
+  research:

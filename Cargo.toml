@@ -1,0 +1,12 @@
+[package]
+name = "afq_core"
+version = "1.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+path = "crates/core/lib.rs"
+crate-type = ["cdylib","rlib"]
+
+[profile.release]
+overflow-checks = true

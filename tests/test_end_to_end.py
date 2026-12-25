@@ -1,0 +1,199 @@
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+from afq import jobs
+from afq.api import app
+from afq.__main__ import verify
+from .test_pipeline import fixture, local_env, TOKEN
+
+
+def test_end_to_end(monkeypatch, tmp_path):
+    local_env(monkeypatch, tmp_path)
+    frame = fixture(1450)
+    extra = frame[frame.symbol == "FIXA"].copy()
+    extra["symbol"] = "FIXD"
+    extra[["open", "high", "low", "close"]] *= (
+        1 + 0.07 * np.sin(np.arange(len(extra)) / 23)
+    )[:, None]
+    src = tmp_path / "fixture.csv"
+    pd.concat([frame, extra], ignore_index=True).to_csv(src, index=False)
+    jobs.migrate()
+    jid = jobs.submit("fixture", 1, True, str(src))
+    assert jobs.run_one(jid)
+    rec = jobs.jobs(jid)[0]
+    assert rec["state"] == "done"
+    rid = rec["run_id"]
+    result = verify(tmp_path, rid)
+    assert result["pending"] == 80 and not result["live_enabled"]
+    assert len(result["models"]) == 5 and result["models"][-1]["parent"] == "fold-3"
+    with TestClient(app, headers={"Authorization": "Bearer " + TOKEN}) as client:
+        resp = client.get("/api/v1/paper/" + rid + "/ledger").raise_for_status().json()
+        f = next(e for e in resp["events"] if e.get("quantity"))
+        pid = "-".join([rid, f["decision"], f["symbol"]])
+        trace = (
+            client.get("/api/v1/predictions/" + pid + "/trace")
+            .raise_for_status()
+            .json()
+        )
+        assert f in trace["events"] and trace["decision"]["date"] == f["decision"]
+        assert (
+            trace["raw"]["symbol"] == f["symbol"]
+            and "momentum_skip" in trace["factors"]
+        )
+        evidence = (
+            client.get(f"/api/v1/evaluations/{rid}/evidence").raise_for_status().json()
+        )
+        assert evidence["ledger_ok"] and evidence["cash"] == resp["cash_usd"]
+        attr = (
+            client.get(f"/api/v1/evaluations/{rid}/attribution")
+            .raise_for_status()
+            .json()
+        )
+        for phase in ("backtest", "paper"):
+            metrics = result[phase]["strategies"]["ensemble"]["metrics"]
+            series = attr[phase]["annual"]
+            assert np.prod([1 + r["net"] for r in series]) - 1 == pytest.approx(
+                metrics["net_return"]
+            )
+            assert sum(r["trades"] for r in series) == metrics["trades"]
+        assert evidence["report"] == (tmp_path / "runs" / rid / "report.md").read_text(
+            encoding="utf8"
+        )
+        assert trace["prediction"]["environment"] == "paper-replay"
+        assert client.get(f"/api/v1/paper/orders/{f['id']}?rid={rid}").json() == f
+        assert (
+            client.get("/api/v1/predictions/" + pid + "-incremental/trace").json()[
+                "prediction"
+            ]["model"]
+            == "incremental"
+        )
+        check_forward_flow(client, rid, monkeypatch, tmp_path, result)
+        denied = client.post(
+            f"/api/v1/models/{rid}/review",
+            json={"version": 0, "reason": "research", "target": "paper"},
+        )
+        assert denied.status_code == 403
+        monkeypatch.setenv("AFQ_VIEWER_TOKEN", "viewer-token-" + TOKEN)
+        assert (
+            client.post(
+                "/api/v1/training-runs",
+                json={},
+                headers={
+                    "Authorization": "Bearer viewer-token-" + TOKEN,
+                    "Idempotency-Key": "readonly",
+                },
+            ).status_code
+            == 403
+        )
+    (tmp_path / "runs" / rid / "models" / "fold-1" / "weights.pt").write_bytes(
+        b"corrupt"
+    )
+    with pytest.raises(ValueError):
+        verify(tmp_path, rid)
+    with TestClient(app, headers={"Authorization": "Bearer " + TOKEN}) as client:
+        assert client.get(f"/api/v1/evaluations/{rid}").status_code == 409
+        assert client.get(f"/api/v1/paper/{rid}/ledger").status_code == 409
+
+
+def check_forward_flow(client, rid, monkeypatch, tmp_path, result):
+    from afq import forward
+    from afq.data import reopen, snapshot, sessions
+
+    sid = result["snapshot"]["snapshot"]
+    path = f"/api/v1/paper/{rid}"
+
+    def sync(snapshot_id):
+        return (
+            client.post(path + "/sync", json={"snapshot_id": snapshot_id})
+            .raise_for_status()
+            .json()
+        )
+
+    initial = sync(sid)
+    assert initial["pending"] == 160 and initial["forward_days"] == 0
+    assert initial == sync(sid)
+    bars, _ = reopen(tmp_path, sid)
+    last = bars.date.max()
+    extra = sessions(last, last + pd.Timedelta(days=60)).iloc[1:22]
+    new = pd.concat(
+        [
+            bars,
+            *[
+                bars[bars.date == last].assign(
+                    date=day, available_at=row.close + pd.Timedelta(minutes=5)
+                )
+                for day, row in extra.iterrows()
+            ],
+        ],
+        ignore_index=True,
+    )
+    local = tmp_path / "next.parquet"
+    new.to_parquet(local, index=False)
+    target = snapshot(tmp_path, local, True)[1]["snapshot"]
+    monkeypatch.setattr(
+        forward,
+        "utc",
+        lambda: (extra.close.iloc[-1] + pd.Timedelta(minutes=6)).isoformat(),
+    )
+    state = sync(target)
+    assert (
+        state["matured"] == 160 and state["pending"] == 4 and state["forward_days"] == 1
+    )
+    assert state == sync(target)
+    assert len(client.get(path + "/days").json()) == 21
+    previous = f"{rid}-{last.date()}-FIXA"
+    trace = (
+        client.get("/api/v1/predictions/" + previous + "/trace")
+        .raise_for_status()
+        .json()
+    )
+    assert trace["prediction"]["observed_return"] is not None
+    assert (
+        trace["prediction"]["snapshot"] == sid
+        and trace["prediction"]["outcome_snapshot"] == target
+    )
+    pid = f"{rid}-{extra.index[-1].date()}-FIXA-forward"
+    assert (
+        client.get("/api/v1/predictions/" + pid + "/trace").json()["prediction"][
+            "observed_return"
+        ]
+        is None
+    )
+    assert state["qualified_days"] == 0
+    more = sessions(extra.index[-1], extra.index[-1] + pd.Timedelta(days=54)).iloc[1:21]
+    history = pd.concat(
+        [
+            new,
+            *[
+                bars[bars.date == last].assign(
+                    date=d, available_at=r.close + pd.Timedelta(minutes=5)
+                )
+                for d, r in more.iterrows()
+            ],
+        ],
+        ignore_index=True,
+    )
+    history.to_parquet(local, index=False)
+    outcome = snapshot(tmp_path, local, True)[1]["snapshot"]
+    monkeypatch.setattr(
+        forward,
+        "utc",
+        lambda: (more.close.iloc[-1] + pd.Timedelta(minutes=6)).isoformat(),
+    )
+    state = sync(outcome)
+    matured = (
+        client.get("/api/v1/predictions/" + pid + "/trace")
+        .raise_for_status()
+        .json()["prediction"]
+    )
+    assert matured["snapshot"] == target and matured["outcome_snapshot"] == outcome
+    assert matured["observed_return"] is not None
+    args = {"run_id": rid, "version": state["version"], "reason": "test freeze"}
+    assert (
+        client.post("/api/v1/risk/freeze", json=args).json()["frozen_reason"]
+        == "test freeze"
+    )
+    assert client.post("/api/v1/risk/freeze", json=args).status_code == 409
+    assert client.post("/api/v1/risk/resume", json=args).status_code == 403
+    assert sync(outcome)["frozen_reason"] == "test freeze"
