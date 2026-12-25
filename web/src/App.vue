@@ -1,556 +1,230 @@
 <script setup lang="ts">
-import AutomationPanel from "./AutomationPanel.vue";
-import Attribution from "./Attribution.vue";
-import Workbench from "./Workbench.vue";
-import { computed, ref, onMounted, onBeforeUnmount } from "vue";
-import EquityChart from "./EquityChart.vue";
-import ForwardPanel from "./ForwardPanel.vue";
+import {computed, ref, onMounted, onBeforeUnmount} from 'vue'
+import Icon from './Icon.vue'
+import Brand from './Brand.vue'
+import TerminalBar from './TerminalBar.vue'
+import MarketOverview from './MarketOverview.vue'
+import Overview from './Overview.vue'
+import Summary from './Summary.vue'
+import DataWorkbench from './Workbench.vue'
+import AutomationPanel from './AutomationPanel.vue'
+import BacktestPanel from './BacktestPanel.vue'
+import ModelPanel from './ModelPanel.vue'
 import ValidationPanel from './ValidationPanel.vue'
-import type {Job,Report} from './research'
-import "./theme.css";
-import "./validation.css";
+import AccountPanel from './AccountPanel.vue'
+import Operations from './Operations.vue'
+import JobsTable from './JobsTable.vue'
+import DecisionReview from './DecisionReview.vue'
+import {groups,pages,roles,states,exportRun,when,pct,money,type Workbench,type Job,type Page,type Run,type Report,type Evidence,type Ledger,type Archive,type GlobalRisk,type Ops} from './research'
+import './theme.css'
+import './validation.css'
+import './terminal.css'
+import './workspace.css'
+import './motion.css'
 
-type Fill = {
-  id: string;
-  day: string;
-  decision: string;
-  symbol: string;
-  price_cents: number;
-  quantity: number;
-  cash_cents: number;
-  fee_cents: number;
-  impact_cents: number;
-};
-type Trace = {
-  prediction: {
-    as_of: string;
-    model: string;
-    symbol: string;
-    probability: number;
-    expected_return: number;
-    observed_return: number | null;
-    ready_at: string | null;
-  };
-  decision: { reason: string };
-};
-type History = {
-  available: boolean;
-  expected_sessions: number;
-  index: { start: string; end: string; rows: number };
-  members: {
-    tickers: number;
-    observed: number;
-    end: string;
-    full_ohlcv: number;
-    missing: number;
-  };
-};
-const names: Record<string, string> = {
-  ensemble: "融合模型",
-  equal: "等权组合",
-  spy: "SPY 持有",
-  momentum: "动量",
-  cash: "现金",
-  lightgbm: "LightGBM",
-  tcn: "时序网络",
-  incremental: "增量候选",
-};
-const states: Record<string, string> = {
-  queued: "排队中",
-  running: "进行中",
-  failed: "失败",
-  done: "已完成",
-  cancelled: "已取消",
-};
-const token = ref(""),
-  online = ref(false),
-  loginRequired = ref<boolean | null>(null),
-  busy = ref(false),
-  offline = ref(false),
-  useArchive = ref(true),
-  selected = ref(""),
-  error = ref(""),
-  epochs = ref(5),
-  annualCost = ref("");
-const cost = computed(() => annualCost.value.trim() === "" ? null : Number(annualCost.value));
-const jobs = ref<Job[]>([]),
-  report = ref<Report>(),
-  history = ref<History>(),
-  fills = ref<Fill[]>([]),
-  trace = ref<Trace>();
-const section = ref<"backtest" | "paper">("backtest");
-const period = computed(() => report.value?.[section.value]);
-const target = computed(() => period.value?.strategies.ensemble.metrics);
-const active = computed(() =>
-  jobs.value.find((j) => ["running", "queued"].includes(j.state)),
-);
-const success = computed(() =>
-  jobs.value.filter((j) => j.state === "done" && j.run_id),
-);
-const pct = (v: number | null) =>
-  v == null ? "待结算" : (100 * v).toFixed(2) + "%";
-const money = (v: number) =>
-  v.toLocaleString("en-US", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-let timer: number | undefined,
-  latest = "",
-  generation = 0;
-async function api<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const res = await fetch("/api/v1/" + url, {
-    ...options,
-    headers: {
-      ...(loginRequired.value
-        ? { Authorization: "Bearer " + token.value.trim() }
-        : {}),
-      "Content-Type": "application/json",
-      ...options.headers,
-    },
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw Error(
-      typeof err.detail === "string" ? err.detail : "请求失败 " + res.status,
-    );
-  }
-  return res.json();
+const token=ref(""), online=ref(false),loginRequired=ref<boolean|null>(null),busy=ref(false),error=ref("")
+const epochs=ref(5), annualCost=ref(""),offline=ref(false),useArchive=ref(true),selected=ref("")
+const cost=computed(()=>annualCost.value.trim()===""?null:Number(annualCost.value))
+const jobs=ref<Job[]>([]),history=ref<Archive>(),workbench=ref<Workbench>(),ops=ref<Ops>(),risk=ref<GlobalRisk>()
+const run=ref<Run>(),report=computed(()=>run.value?.report),menu=ref(false),wall=ref(false)
+const editable=computed(()=>['dev','research'].includes(workbench.value?.role||''))
+const active=computed(()=>jobs.value.find(j=>['running','queued'].includes(j.state)))
+const success=computed(()=>jobs.value.filter(j=>j.state==='done'&&j.run_id))
+const currentJob=ref("")
+const page=ref<Page>("overview")
+const selectedPage=computed(()=>pages.find(item=>item[0]===page.value)!)
+const group=computed(()=>groups.find(g=>g.items.some(([id])=>id===page.value))!)
+const link=(id:Page)=>"#/"+id
+function go(id:Page){location.hash=link(id)}
+function route(){
+ const id=location.hash.slice(2)
+ page.value=pages.find(p=>p[0]===id)?.[0]??"overview"
+ document.title=selectedPage.value[1]+" · AlphaForge Quant"
+ menu.value=false
+ window.scrollTo(0,0)
 }
-async function guard(action: () => Promise<void>) {
-  if (busy.value) return;
-  busy.value = true;
-  error.value = "";
-  try {
-    await action();
-  } catch (e) {
-    error.value = e instanceof Error ? e.message : String(e);
-  } finally {
-    busy.value = false;
-  }
+let generation=0,timer:number|undefined,latest=""
+async function api<T>(url:string,options:RequestInit={}):Promise<T>{
+ const res=await fetch('/api/v1/'+url,{cache:'no-store',...options,headers:{
+  ...(loginRequired.value?{Authorization:"Bearer "+token.value.trim()}:{}),
+  "Content-Type":"application/json",...options.headers,
+ }})
+ if(!res.ok){
+  const body=await res.json().catch(()=>({}))
+  throw Error(typeof body.detail==='string'?body.detail:'请求失败 '+res.status+' · '+url.split('?')[0])
+ }
+ return res.json()
 }
-async function openReport(id: string) {
-  if (report.value?.run_id === id) return;
-  const seq = ++generation;
-  const [item, ledger] = await Promise.all([
-    api<Report>("evaluations/" + id),
-    api<{ events: Fill[] }>("paper/" + id + "/ledger"),
-  ]);
-  if (seq !== generation) return;
-  report.value = item;
-  fills.value = ledger.events.filter((e) => e.quantity);
-  trace.value = undefined;
+async function guard(action:()=>Promise<void>){
+ if(busy.value)return
+ busy.value=true;error.value=""
+ try{await action()}catch(e){error.value=e instanceof Error?e.message:String(e)}
+ finally{busy.value=false}
 }
-async function refresh() {
-  const [list, archive] = await Promise.all([
-    api<Job[]>("jobs"),
-    api<History>("history"),
-  ]);
-  jobs.value = list;
-  history.value = archive;
-  online.value = true;
-  const id = success.value[0]?.run_id;
-  if (id && id !== latest) {
-    await openReport(id);
-    latest = id;
-  }
+async function openReport(id:string){
+ if(report.value?.run_id===id)return
+ const seq=++generation
+ const [item,ledger,evidence]=await Promise.all([
+  api<Report>("evaluations/"+id),api<Ledger>("paper/"+id+"/ledger"),api<Evidence>("evaluations/"+id+"/evidence")
+ ])
+ if(seq===generation)run.value={report:item,ledger,evidence}
 }
-function configure(){ document.querySelector<HTMLInputElement>(".title input[type=number]")?.focus() }
-async function start() {
-  const key = crypto.randomUUID();
-  await api("training-runs", {
-    method: "POST",
-    headers: { "Idempotency-Key": key },
-    body: JSON.stringify({
-      epochs: epochs.value,
-      annual_cost_usd: cost.value,
-      offline: offline.value,
-      archive:
-        !selected.value && !!history.value?.available && useArchive.value,
-      snapshot_id: selected.value || null,
-    }),
-  });
-  await refresh();
+async function inspect(id:string){
+ await openReport(id)
+ location.hash=link('backtest')
 }
-async function stop(id: string) {
-  await api("jobs/" + id + "/cancel", { method: "POST" });
-  await refresh();
+async function refresh(){
+ const [list,archive,bench]=await Promise.all([api<Job[]>("jobs"),api<Archive>("history"),api<Workbench>("workbench")])
+ jobs.value=list;history.value=archive;workbench.value=bench;online.value=true
+ const id=success.value[0]?.run_id
+ if(id&&id!==latest){
+  if(!latest||currentJob.value===success.value[0]?.id||report.value?.run_id===latest)await openReport(id)
+  latest=id
+ }
+ const [sys,stop]=await Promise.allSettled([api<Ops>("operations"),api<GlobalRisk>("risk/global")])
+ ops.value=sys.status==='fulfilled'?sys.value:undefined
+ risk.value=stop.status==='fulfilled'?stop.value:undefined
+ if(!ops.value||!risk.value)throw Error('运维或全局风控状态不可用，请刷新检查服务。')
 }
-async function inspect(e: Fill) {
-  trace.value = await api<Trace>(
-    "predictions/" +
-      [report.value?.run_id, e.decision, e.symbol].join("-") +
-      "/trace",
-  );
+async function connect(){
+ const res=await fetch('/health/ready',{cache:'no-store'})
+ if(!res.ok)throw Error("服务器暂未就绪")
+ const info=await res.json()
+ if(!info.ready||info.live_trading!==false||!['paper','research'].includes(info.environment))throw Error('未能验证运行环境，禁止进入工作台。')
+ loginRequired.value=info.login_required!==false
+ if(!loginRequired.value)await refresh()
 }
-
-async function connect() {
-  const res = await fetch("/health/ready", { cache: "no-store" });
-  if (!res.ok) throw Error("服务器暂未就绪");
-  const info = await res.json();
-  loginRequired.value = info.login_required !== false;
-  if (!loginRequired.value) await refresh();
+async function start(){
+ const job=await api<{id:string}>("training-runs",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({
+  epochs:epochs.value,annual_cost_usd:cost.value,offline:offline.value,archive:!selected.value&&!!history.value?.available&&useArchive.value,snapshot_id:selected.value||null
+ })})
+ currentJob.value=job.id; location.hash=link("jobs")
+ await refresh()
 }
-onMounted(() => {
-  guard(connect);
-
-  timer = window.setInterval(() => {
-    if (online.value && !document.hidden) guard(refresh);
-  }, 6000);
-});
-onBeforeUnmount(() => {
-  clearInterval(timer);
-});
-function logout() {
-  generation++;
-  online.value = false;
-  token.value = "";
-  selected.value = "";
-
-  report.value = undefined;
-  trace.value = undefined;
-  history.value = undefined;
-  jobs.value = [];
-  fills.value = [];
-  latest = "";
-  error.value = "";
+async function stop(id:string){
+ if(!confirm("取消这次训练任务？已封存的实验和账户将保留。"))return
+ await api("jobs/"+id+"/cancel",{method:"POST"})
+ await refresh()
 }
+async function fullscreen(){
+ if(document.fullscreenElement)await document.exitFullscreen()
+ else await document.documentElement.requestFullscreen()
+}
+function onFullscreen(){wall.value=!!document.fullscreenElement}
+function logout(){
+ generation++;online.value=false;token.value="";selected.value="";menu.value=false
+ run.value=undefined;ops.value=undefined;risk.value=undefined;history.value=undefined;workbench.value=undefined;jobs.value=[]
+ latest="";currentJob.value="";error.value=""
+}
+onMounted(()=>{
+ route();guard(connect)
+ window.addEventListener('hashchange',route)
+ document.addEventListener('fullscreenchange',onFullscreen)
+ timer=window.setInterval(()=>{if(online.value&&!document.hidden)guard(refresh)},10000)
+})
+onBeforeUnmount(()=>{
+ window.removeEventListener('hashchange',route);document.removeEventListener('fullscreenchange',onFullscreen);clearInterval(timer)
+})
 </script>
 <template>
-  <header>
-    <div class="wrap top">
-      <b class="brand"
-        ><svg width="30" height="30" viewBox="0 0 32 32">
-          <rect width="32" height="32" rx="8" fill="#107969" />
-          <path
-            d="M6 24 15 7 25 24M11 20 16 16 22 20"
-            stroke="white"
-            stroke-width="2.5"
-            fill="none"
-          /></svg
-        >AlphaForge <span>Quant</span></b
-      >
-      <div class="row">
-        <small class="badge">仅模拟 · 实盘关闭</small
-        ><button
-          v-if="online && loginRequired"
-          class="plain"
-          @click="logout"
-          :disabled="busy"
-        >
-          退出
-        </button>
-      </div>
+<div class="shell terminal" :class="{closed:!online,wall,overview:page==='overview'}" @keydown.esc="menu=false">
+ <button v-if="menu" class="shade" aria-label="关闭导航" @click="menu=false"></button>
+ <aside v-if="online&&page!=='overview'" :class="{open:menu}">
+  <Brand @click="menu=false"/>
+  <nav aria-label="工作区">
+   <div v-for="g in groups" :key="g.label">
+    <a class="major" :href="link(g.items[0][0])" :class="{on:g===group}" @click="menu=false">
+     <Icon :name="g.icon"/>{{g.label}}<Icon v-if="g.items.length>1" :name="g===group?'down':'right'"/>
+    </a>
+    <div class="subgroup" v-if="g===group&&g.items.length>1">
+     <a v-for="[id,title] in g.items" :key="id" class="minor" :aria-current="page===id?'page':undefined" :href="link(id)" @click="menu=false">{{title}}</a>
     </div>
-  </header>
-  <main class="wrap">
-    <section v-if="!online && !loginRequired" class="card login">
-      <h1>量化研究工作台</h1>
-      <button v-if="error" @click="guard(connect)">重新连接</button>
-      <p v-else>正在读取本机实验…</p>
+   </div>
+  </nav>
+  <a class="sidefoot" href="#/settings" @click="menu=false"><Icon name="shield"/>仅模拟 · 实盘关闭<small>AlphaForge Quant　{{workbench?.version}}</small></a>
+ </aside>
+ <main>
+  <TerminalBar v-if="online&&workbench" :bench="workbench" :page="page" :wall="wall" :busy="busy" :login="!!loginRequired"
+    @menu="menu=!menu" @refresh="guard(refresh)" @logout="logout" @fullscreen="guard(fullscreen)"/>
+  <div class="wrap" :key="page">
+   <section v-if="!online&&!loginRequired" class="card login">
+    <h1>量化研究工作台</h1><button v-if="error" @click="guard(connect)">重新连接</button><p v-else>正在读取本机实验…</p>
+   </section>
+   <form v-if="!online&&loginRequired" class="card login" @submit.prevent="guard(refresh)">
+    <small>ALPHAFORGE　/　LOCAL</small><h1>量化研究工作台</h1>
+    <p>使用本地身份访问。密钥只保存在当前页面内存。</p>
+    <label for="token">本地访问密钥</label><input id="token" v-model="token" type="password" autocomplete="off" required/>
+    <button :disabled="busy">进入工作台</button>
+   </form>
+   <p v-if="error" class="alert" role="alert">{{error}}</p>
+   <template v-if="online&&workbench">
+    <div class="top title" v-if="page!=='overview'">
+     <div>
+      <h1>{{selectedPage[1]}}</h1>
+      <small v-if="report">实验快照 {{report.snapshot.snapshot}}　截至 {{report.snapshot.end}}</small>
+     </div>
+     <div v-if="success.length&&report" class="row tools">
+      <select aria-label="选择实验" :disabled="busy" :value="report?.run_id" @change="(e)=>guard(()=>openReport((e.target as HTMLSelectElement).value))">
+       <option v-for="j in success" :key="j.id" :value="j.run_id!">{{when(j.created_at)}} · {{j.run_id?.slice(0,8)}}</option>
+      </select>
+      <button v-if="run" class="plain" @click="exportRun(run)"><Icon name="downfile"/>导出报告</button>
+     </div>
+    </div>
+    <p v-if="risk?.frozen" class="alert"><a href="#/risk">全局紧急停止已生效 · {{risk.reason}}　查看风险控制</a></p>
+    <div v-if="active" class="card top notice" role="status">
+     <strong>{{states[active.state]}} · {{active.note}}</strong><button v-if="editable" class="plain" :disabled="busy" @click="guard(()=>stop(active!.id))">取消任务</button>
+    </div>
+    <p class="alert" v-if="jobs[0]?.state==='failed'">最近任务失败 · {{jobs[0].note}}</p>
+    <section v-if="page==='jobs'||page==='strategy'" class="card">
+     <div class="top"><h2>实验参数</h2><a href="#/snapshots" class="link">选择训练快照 <Icon name="right"/></a></div>
+     <p v-if="selected">已选训练输入 {{selected}} <button class="link" @click="selected=''">取消选择</button></p>
+     <form v-if="editable" class="row" @submit.prevent="guard(start)">
+      <label>训练轮数 <input type="number" v-model.number="epochs" min="1" max="50" required/></label>
+      <label>年度增量运营费（USD） <input aria-label="年度增量运营费" v-model="annualCost" inputmode="numeric" placeholder="未登记" size="9" maxlength="9" pattern="[0-9]{1,9}"/></label>
+      <label v-if="!selected&&history?.available"><input type="checkbox" v-model="useArchive"/> 归档子集</label>
+      <label v-if="!selected&&(!history?.available||!useArchive)"><input type="checkbox" v-model="offline"/> 仅用缓存</label>
+      <button :disabled="busy||!!active||!!cost&&cost>100000000">启动实验</button>
+     </form>
+     <p v-else>需要研究权限才能提交新任务。</p>
+     <p v-if="!selected"><small>{{history?.available&&useArchive?'使用历史归档的预选研究池。':'使用固定 LEAN 样本。'}} 启动时冻结参数，已有结果不受影响。</small></p>
     </section>
-    <form
-      v-if="!online && loginRequired"
-      class="card login"
-      @submit.prevent="guard(refresh)"
-    >
-      <small>ALPHAFORGE &nbsp; / &nbsp; LOCAL</small>
-      <h1>量化研究工作台</h1>
-      <p>查看行情覆盖、训练结果与模拟账本。密钥仅在当前页面内存中使用。</p>
-      <label for="token">本地访问密钥</label
-      ><input
-        id="token"
-        v-model="token"
-        type="password"
-        autocomplete="off"
-        placeholder=".env 中的 AFQ_TOKEN"
-        required
-      /><button :disabled="busy">进入工作台</button>
-    </form>
-    <p v-if="error" class="alert" role="alert">{{ error }}</p>
-    <template v-if="online">
-      <div class="top title">
-        <div>
-          <small>美股研究 &nbsp; / &nbsp; 本地实验</small>
-          <h1>策略验证</h1>
-        </div>
-        <form class="row" @submit.prevent="guard(start)">
-          <label
-            >训练轮数
-            <input
-              type="number"
-              v-model.number="epochs"
-              min="1"
-              max="50"
-              required /></label
-          ><label>年度增量运营费（USD）
-            <input aria-label="年度增量运营费" v-model="annualCost" inputmode="numeric" placeholder="未登记" size="9" maxlength="9" pattern="[0-9]{1,9}" /></label>
-          <label v-if="!selected && history?.available"
-            ><input type="checkbox" v-model="useArchive" /> 归档子集</label
-          ><label v-if="!selected && (!history?.available || !useArchive)"
-            ><input type="checkbox" v-model="offline" /> 仅用缓存</label
-          ><button :disabled="busy || !!active">启动实验</button>
-        </form>
-      </div>
-      <ValidationPanel :api="api" :report="report" :selected="selected">
-        <Workbench :api="api" :archive="history" :selected="selected" @select="(id) => selected=id" @create="configure"/>
-      </ValidationPanel>
-      <AutomationPanel
-        :api="api"
-        :seed="selected || report?.snapshot.snapshot || ''"
-        :epochs="epochs"
-        :annual-cost="cost"
-        @changed="guard(refresh)"
-      />
-      <div v-if="active" class="card top notice" role="status">
-        <strong>{{ states[active.state] }} · {{ active.note }}</strong
-        ><button
-          class="plain"
-          :disabled="busy"
-          @click="guard(() => stop(active!.id))"
-        >
-          取消任务
-        </button>
-      </div>
-      <p class="alert" v-if="jobs[0]?.state === 'failed'">
-        最近任务失败 · {{ jobs[0].note }}
-      </p>
-      <section class="card archive" v-if="history?.available">
-        <b>50 年历史归档</b
-        ><span
-          >指数 {{ history.index.start }} 至 {{ history.index.end }} ·
-          {{ history.index.rows.toLocaleString() }} 日</span
-        ><span
-          >历年成分股 {{ history.members.tickers.toLocaleString() }} 个代码 ·
-          截至 {{ history.members.end }} ·
-          {{ history.members.observed.toLocaleString() }} 条有效价格</span
-        ><span>缺失 {{ history.members.missing }} 条</span>
-      </section>
-      <div class="card" v-if="!report">
-        <h2>暂无完成的实验</h2>
-        首次启动会校验行情并训练模型，完成后自动显示结果。
-      </div>
-      <template v-if="report && period && target">
-        <section class="top controls">
-          <div class="row segment">
-            <button
-              :class="{ chosen: section === 'backtest' }"
-              @click="section = 'backtest'"
-            >
-              滚动回测</button
-            ><button
-              :class="{ chosen: section === 'paper' }"
-              @click="section = 'paper'"
-            >
-              历史模拟
-            </button>
-          </div>
-          <select
-            aria-label="选择实验"
-            :disabled="busy"
-            :value="report.run_id"
-            @change="
-              (e) =>
-                guard(() => openReport((e.target as HTMLSelectElement).value))
-            "
-          >
-            <option v-for="job in success" :key="job.id" :value="job.run_id!">
-              {{ new Date(job.created_at).toLocaleString("zh-CN") }} ·
-              {{ job.run_id?.slice(0, 8) }}
-            </option>
-          </select>
-        </section>
-        <div class="kpis">
-          <div class="card">
-            <small>融合净收益{{ period.strategies.ensemble.frozen ? " · 已冻结" : "" }}</small
-            ><b :class="target.net_return < 0 ? 'minus' : 'plus'">{{
-              pct(target.net_return)
-            }}</b>
-          </div>
-          <div class="card">
-            <small>等权基准</small
-            ><b>{{
-              period.strategies.equal.metrics.trades
-                ? pct(period.strategies.equal.metrics.net_return)
-                : "未成交"
-            }}</b>
-          </div>
-          <div class="card">
-            <small>最大回撤</small><b>{{ pct(target.max_drawdown) }}</b>
-          </div>
-          <div class="card">
-            <small>期末净值 · USD</small><b>{{ money(target.final_usd) }}</b>
-          </div>
-        </div>
-        <div class="grid">
-          <EquityChart :period="period" />
-          <section class="card">
-            <h2>准入检查</h2>
-            <b class="verdict">{{
-              report.gate.status === "rejected" ? "未通过" : "未晋升"
-            }}</b>
-            <p>{{ report.gate.reason }}</p>
-            <hr />
-            <p class="minus" v-if="report.validation && !report.validation.costs['1'].comparable">
-              基础情景含冻结或无成交的组合，无法认定有效超额。
-            </p>
-            <p v-else>
-              滚动回测净收益差 <b>{{ pct(report.interval.excess) }}</b
-              ><br />95% 区间 {{ pct(report.interval.low) }} 至
-              {{ pct(report.interval.high) }}
-            </p>
-            <p>
-              账本{{ report.reconciled ? "已对平" : "异常" }} · 封存时前瞻
-              {{ report.forward_days }} 天
-            </p>
-            <small>模拟账户独立起算，历史回放不计为真实前瞻。</small>
-          </section>
-        </div>
-        <section class="card">
-          <h2>策略对照</h2>
-          <div class="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>策略</th>
-                  <th>净收益</th>
-                  <th>最大回撤</th>
-                  <th>夏普比率</th>
-                  <th>成交笔数</th>
-                  <th>佣金及滑点 / USD</th>
-                  <th>风险状态</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr
-                  v-for="(s, k) in period.strategies"
-                  :key="k"
-                  :class="{ focus: k === 'ensemble' }"
-                >
-                  <td>{{ names[k] }}</td>
-                  <td>
-                    {{
-                      (k === "spy" || k === "equal") && !s.metrics.trades
-                        ? "未成交"
-                        : pct(s.metrics.net_return)
-                    }}
-                  </td>
-                  <td>{{ pct(s.metrics.max_drawdown) }}</td>
-                  <td>{{ s.metrics.sharpe?.toFixed(2) ?? "—" }}</td>
-                  <td>{{ s.metrics.trades }}</td>
-                  <td>{{ money(s.metrics.fee_usd + s.metrics.impact_usd) }}</td>
-                  <td>
-                    {{
-                      s.frozen
-                        ? "只允许减仓"
-                        : k !== "cash" && !s.metrics.trades
-                          ? "未建仓"
-                          : "正常"
-                    }}
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <Attribution
-          :key="report.run_id"
-          :api="api"
-          :rid="report.run_id"
-          :phase="section"
-        />
-        <ForwardPanel
-          v-if="section === 'paper' && report.snapshot.schema === 2"
-          :key="report.run_id"
-          :rid="report.run_id"
-          :sid="report.snapshot.snapshot"
-          :selected="selected"
-          :api="api"
-        />
-        <section class="card" v-if="section === 'paper'">
-          <h2>模拟成交与预测追溯</h2>
-          <div class="scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>成交日</th>
-                  <th>股票</th>
-                  <th>成交数量</th>
-                  <th>价格</th>
-                  <th>剩余现金</th>
-                  <th>依据</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="e in fills" :key="e.id">
-                  <td>{{ e.day }}</td>
-                  <td>{{ e.symbol }}</td>
-                  <td>{{ e.quantity }}</td>
-                  <td>{{ money(e.price_cents / 100) }}</td>
-                  <td>{{ money(e.cash_cents / 100) }}</td>
-                  <td>
-                    <button
-                      class="plain"
-                      @click="guard(() => inspect(e))"
-                      :disabled="busy"
-                    >
-                      追溯
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="notice" v-if="trace">
-            {{ trace.prediction.symbol }} · {{ trace.prediction.model }} ·
-            {{ trace.prediction.as_of }} · 上行概率
-            {{ pct(trace.prediction.probability) }} · 预期收益
-            {{ pct(trace.prediction.expected_return) }} · 实际
-            {{ pct(trace.prediction.observed_return) }} ·
-            {{ trace.decision.reason }}
-          </p>
-        </section>
-        <section class="card">
-          <h2>数据与验证边界</h2>
-          <p>
-            本次实验使用 {{ report.snapshot.source }}，{{
-              report.snapshot.start
-            }}
-            至 {{ report.snapshot.end }}，共
-            {{ report.snapshot.rows.toLocaleString() }} 条。
-          </p>
-          <p>
-            样本外成熟预测 {{ report.diagnostics.count }} 条，方向准确率
-            {{ pct(report.diagnostics.hit_rate) }}，同期上涨占比
-            {{ pct(report.diagnostics.up_share) }}。双倍成本时净收益
-            {{ pct(report.stress["2"].net_return) }}。
-          </p>
-          <p
-            v-if="report.diagnostics.direction_ok !== undefined"
-            :class="{ alert: !report.diagnostics.direction_ok }"
-          >
-            <strong>{{
-              report.diagnostics.direction_ok
-                ? "方向检查通过"
-                : "方向检查未通过"
-            }}</strong>
-            · 多数类基线
-            {{ pct(report.diagnostics.majority_accuracy ?? null) }} ·
-            预测上涨占比
-            {{ pct(report.diagnostics.predicted_up_share ?? null) }} ·
-            平衡准确率 {{ pct(report.diagnostics.balanced_accuracy ?? null) }} ·
-            AUC {{ report.diagnostics.auc?.toFixed(3) ?? "—" }} · MCC
-            {{ report.diagnostics.mcc?.toFixed(3) ?? "—" }}
-          </p>
-          <details>
-            <summary>查看模型与限制</summary>
-            <p v-for="m in report.models" :key="m.model">
-              {{ m.model }} · {{ m.parameters }} 参数 · 最佳轮次
-              {{ m.best_epoch }}
-            </p>
-            <p v-for="line in report.limits" :key="line">{{ line }}</p>
-          </details>
-        </section>
-      </template></template
-    >
-  </main>
+    <section v-if="page==='jobs'" class="card"><h2>实验队列</h2><JobsTable :jobs="jobs" :rid="report?.run_id" @open="id=>guard(()=>inspect(id))"/></section>
+    <MarketOverview v-if="page==='overview'&&report" :key="report.run_id" :api="api" :report="report" :bench="workbench" :risk="risk"/>
+    <DataWorkbench v-if="group.icon==='data'" :key="page" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="id=>selected=id" @create="go('jobs')"/>
+    <Operations v-else-if="group.icon==='panel'" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="ops" @open="id=>guard(()=>inspect(id))"/>
+    <AutomationPanel v-else-if="page==='plan'" :api="api" :seed="selected||report?.snapshot.snapshot||''" :epochs="epochs" :annual-cost="cost" :expand="true" :editable="editable" @changed="guard(refresh)"/>
+    <DecisionReview v-else-if="page==='risk'||page==='admission'" :key="page+report?.run_id" :page="page" :api="api" :bench="workbench" :report="report" :risk="risk" @changed="guard(refresh)"/>
+    <p v-else-if="!report&&success.length" role="status">{{busy?'正在核验实验记录…':'实验读取失败，请刷新重试。'}}</p>
+    <section v-else-if="!report||!run" class="card">
+     <h2>暂无完成的实验</h2><p>先导入获授权的日线快照或启动训练。完成后将显示实验结果。</p>
+     <div class="row"><a class="link" href="#/sources">导入日线</a><a class="link" href="#/jobs">训练任务</a></div>
+    </section>
+    <template v-else>
+     <details class="drilldown" v-if="page==='overview'">
+       <summary>分段收益、策略筛选与近期实验</summary>
+     <Overview :key="report.run_id" :report="report" :jobs="jobs" :wall="wall" @profit="go('profit')" @rules="go('admission')" @open="id=>guard(()=>inspect(id))"/>
+     </details>
+     <ModelPanel v-else-if="group.icon==='model'" :key="page+report.run_id" :page="page" :report="report" :api="api" :bench="workbench"/>
+     <section v-else-if="page==='strategy'" class="card">
+      <h2>已选实验的冻结策略</h2>
+      <div class="facts"><span>起始资金 · USD<b>{{money(report.protocol.capital_usd)}}</b></span><span>目标敞口<b>{{pct(report.protocol.target_exposure)}}</b></span><span>总上限<b>{{pct(report.protocol.gross_budget)}}</b></span><span>单股上限<b>{{pct(report.protocol.weight_cap)}}</b></span><span>回撤冻结线<b>{{pct(report.protocol.max_drawdown_freeze)}}</b></span></div>
+      <p>{{report.protocol.primary}} 对照 {{report.protocol.benchmark}} · 选取前 {{report.protocol.top_k}} 名 · 单笔佣金 {{report.protocol.fee_usd}} 美元 · 不利偏移 {{report.protocol.adverse_bps}} bp。月末决策，次日开盘撮合。</p>
+      <p>风险预算和准入规则不随本次训练修改。<a class="link" href="#/profit">核对成本压力及增益</a></p>
+     </section>
+     <BacktestPanel v-else-if="page==='backtest'" :key="report.run_id" :api="api" :report="report" :selected="selected" :editable="editable&&report.protocol.version===workbench.protocol" :fills="run.ledger.events.filter(e=>e.quantity)"/>
+     <AccountPanel v-else-if="group.icon==='wallet'" :key="page+report.run_id" :api="api" :page="page" :run="run" :selected="selected" :editable="editable" :bench="workbench"/>
+    </template>
+   <div class="overview-actions" v-if="online&&page==='overview'&&success.length&&report">
+     <select aria-label="选择实验" :disabled="busy" :value="report?.run_id" @change="(e)=>guard(()=>openReport((e.target as HTMLSelectElement).value))">
+       <option v-for="j in success" :key="j.id" :value="j.run_id!">{{j.run_id?.slice(0,8)}} · {{when(j.created_at)}}</option>
+     </select>
+     <button v-if="run" class="plain" @click="exportRun(run)"><Icon name="downfile"/>导出报告</button>
+   </div>
+    <Summary v-if="page==='overview'" :api="api" :report="report" :jobs="jobs" :history="history" :bench="workbench" :ops="ops"/>
+    <ValidationPanel v-if="run&&['samples','profit','shadow','risk','jobs'].includes(page)" :key="page+run.report.run_id" :page="page" :api="api" :report="run.report" :evidence="run.evidence"/>
+   </template>
+  </div>
+  <footer v-if="online"><span>AlphaForge Quant　/　V{{workbench?.version}}　·　仅模拟</span><span>{{group.label}}　/　{{String(pages.indexOf(selectedPage)+1).padStart(2,'0')}}　·　{{pages.length}}</span></footer>
+ </main>
+</div>
 </template>

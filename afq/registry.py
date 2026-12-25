@@ -46,6 +46,9 @@ def transition(run, version, target, actor, reason):
             if target == "paper":
                 from .supervision import review
 
+                if report.get("competition", {}).get("blockers") != []:
+                    raise ValueError("缺少通过复核的逐折退化、成本与容量证据")
+
                 if any(
                     not report[phase]["strategies"][key]["metrics"].get("trades", 0)
                     or report[phase]["strategies"][key]["frozen"]

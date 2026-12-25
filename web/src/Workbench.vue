@@ -1,11 +1,27 @@
 <script setup lang="ts">
-import {ref,onMounted} from 'vue'
-import MarketData from './MarketData.vue'
-import {type Api,type Snapshot,type Archive} from './research'
-defineOptions({name:"DataWorkbench"})
-const props=defineProps<{api:Api;selected:string;archive?:Archive}>()
-const emit=defineEmits<{select:[id:string];create:[]}>()
-const list=ref<Snapshot[]>([]),issues=ref<{id:string;error:string}[]>([])
+import { ref, onMounted } from "vue";
+import MarketData from "./MarketData.vue";
+import Quotes from "./Quotes.vue";
+import DynamicPools from "./DynamicPools.vue";
+import {
+  type Api,
+  type Snapshot,
+  type Archive,
+  type Report,
+  type Page,
+} from "./research";
+defineOptions({ name: "DataWorkbench" });
+const props = defineProps<{
+  api: Api;
+  selected: string;
+  archive?: Archive;
+  report?: Report;
+  page: Page;
+  editable: boolean;
+}>();
+const emit = defineEmits<{ select: [id: string]; create: [] }>();
+const list = ref<Snapshot[]>([]),
+  issues = ref<{ id: string; error: string }[]>([]);
 const source = ref(""),
   consent = ref(false),
   file = ref<File>(),
@@ -13,15 +29,20 @@ const source = ref(""),
   note = ref(""),
   busy = ref(false);
 
-async function load(){
- error.value=""
- try{
-  const [arr,alerts]=await Promise.all([props.api<Snapshot[]>("snapshots"),props.api<{id:string;error:string}[]>("quality-issues")])
-  list.value=arr
-  issues.value=alerts
- }catch(e){error.value=String(e)}
+async function load() {
+  error.value = "";
+  try {
+    const [arr, alerts] = await Promise.all([
+      props.api<Snapshot[]>("snapshots"),
+      props.api<{ id: string; error: string }[]>("quality-issues"),
+    ]);
+    list.value = arr;
+    issues.value = alerts;
+  } catch (e) {
+    error.value = String(e);
+  }
 }
-onMounted(load)
+onMounted(load);
 async function upload() {
   if (!file.value || !consent.value || busy.value) return;
   busy.value = true;
@@ -49,25 +70,56 @@ async function upload() {
   }
 }
 function trainable(item: Snapshot) {
-  return item.rows / item.symbols.length >= 1437 && item.symbols.length >= 4 && item.symbols.length <= 32 && item.symbols.includes("SPY");
+  return (
+    item.rows / item.symbols.length >= 1437 &&
+    item.symbols.length >= 4 &&
+    item.symbols.length <= 32 &&
+    item.symbols.includes("SPY")
+  );
 }
-
 </script>
 <template>
-<MarketData :api="api"/>
-<section v-if="archive?.available" class="card">
-<div class="top"><h2>历史行情归档</h2><span class="badge">截至 {{archive.members.end}}</span></div>
-<p>指数覆盖 {{archive.index.start}} 至 {{archive.index.end}}。归档实验使用预选子集，完整覆盖情况如下。</p>
-<div class="facts">
-<span>指数交易日<b>{{archive.index.rows.toLocaleString()}}</b></span>
-<span>历年成分代码<b>{{archive.members.tickers.toLocaleString()}}</b></span>
-<span>有效价格<b>{{archive.members.observed.toLocaleString()}}</b></span>
-<span>缺失价格<b>{{archive.members.missing.toLocaleString()}}</b></span>
-</div>
-</section>
-<p v-else class="notice">本地未配置历史归档，可导入已授权的日线文件。</p>
-<section class="card">
-<h2>导入日线</h2>
+  <MarketData v-if="page === 'quality'" :api="api" :editable="editable" />
+  <Quotes
+    v-if="page === 'prices' || page === 'market'"
+    :api="api"
+    :page="page"
+    :key="page"
+    :list="list"
+    :sid="selected || report?.snapshot.snapshot"
+  />
+  <template v-if="page === 'market'">
+    <section v-if="archive?.available" class="card">
+      <div class="top">
+        <h2>历史行情归档</h2>
+        <span class="badge">截至 {{ archive.members.end }}</span>
+      </div>
+      <p>
+        指数覆盖 {{ archive.index.start }} 至
+        {{ archive.index.end }}。归档实验使用预选子集，完整覆盖情况如下。
+      </p>
+      <div class="facts">
+        <span
+          >指数交易日<b>{{ archive.index.rows.toLocaleString() }}</b></span
+        >
+        <span
+          >历年成分代码<b>{{
+            archive.members.tickers.toLocaleString()
+          }}</b></span
+        >
+        <span
+          >有效价格<b>{{ archive.members.observed.toLocaleString() }}</b></span
+        >
+        <span
+          >缺失价格<b>{{ archive.members.missing.toLocaleString() }}</b></span
+        >
+      </div>
+    </section>
+    <p v-else class="notice">本地未配置历史归档，可导入已授权的日线文件。</p>
+    <DynamicPools :api="api"
+  /></template>
+  <section v-if="page === 'sources'" class="card">
+    <h2>导入日线</h2>
     <p>
       使用 UTF-8 CSV，美元未复权价格，至少三只股票和
       SPY。交易日期按纽约当地日期填写。文件上限 16 MB。
@@ -77,7 +129,7 @@ function trainable(item: Snapshot) {
       >无拆股时 split 填 1，无分红时 dividend 填 0。网页单机训练需至少 1,437
       个完整交易日，最多 31 只股票及 SPY。</small
     >
-    <form class="row import" @submit.prevent="upload">
+    <form v-if="editable" class="row import" @submit.prevent="upload">
       <input
         type="file"
         accept=".csv,text/csv"
@@ -86,7 +138,8 @@ function trainable(item: Snapshot) {
         @change="(e) => (file = (e.target as HTMLInputElement).files?.[0])"
       />
       <input
-        aria-label="来源名称" placeholder="来源名称"
+        aria-label="来源名称"
+        placeholder="来源名称"
         v-model.trim="source"
         minlength="2"
         maxlength="96"
@@ -103,26 +156,88 @@ function trainable(item: Snapshot) {
         {{ busy ? "核验中…" : "导入并校验" }}
       </button>
     </form>
+    <p v-if="!editable">仅研究身份可导入已授权文件。</p>
     <p class="notice" v-if="note">{{ note }}</p>
-    
-<p v-if="error" class="alert">{{error}} <button class="plain" @click="load">重试</button></p>
-</section>
-<section class="card">
-<div class="top"><h2>可用快照</h2><button class="plain" @click="load" :disabled="busy">刷新</button></div>
-<div v-if="selected" class="notice row">已选快照 {{selected}}<button class="plain" @click="emit('select','')">取消选择</button><button @click="emit('create')">配置实验</button></div>
-<div v-if="list.length" class="scroll">
-<table><thead><tr><th>快照编号</th><th>来源</th><th>日期</th><th>标的数</th><th>记录数</th><th>质量</th><th>训练</th></tr></thead>
-<tbody><tr v-for="s in list" :key="s.snapshot" :class="{chosen:selected===s.snapshot}">
-<td>{{s.snapshot}}</td><td><span class="truncate" :title="s.source" tabindex="0">{{s.source}}</span></td><td>{{s.start}} 至 {{s.end}}</td>
-<td><span tabindex="0" :title="s.symbols.join(' ')">{{s.symbols.length}}</span></td><td>{{s.rows.toLocaleString()}}</td><td>{{s.quality}}</td>
-<td><button class="link" :disabled="!trainable(s)||busy" @click="emit('select',s.snapshot)">{{selected===s.snapshot?'已选择':trainable(s)?'选用':'规模不符'}}</button></td></tr></tbody></table></div>
-<p v-else>尚无已发布的快照。</p>
-<details v-if="issues.length">
+    <a class="link" href="#/quality">登记或修订跨市场分区</a>
+  </section>
+  <p v-if="error" class="alert">
+    {{ error }} <button class="plain" @click="load">重试</button>
+  </p>
+  <section v-if="page === 'snapshots' || page === 'sources'" class="card">
+    <div class="top">
+      <h2>可用快照</h2>
+      <button class="plain" @click="load" :disabled="busy">刷新</button>
+    </div>
+    <div v-if="selected" class="notice row">
+      已选快照 {{ selected
+      }}<button class="plain" @click="emit('select', '')">取消选择</button
+      ><button @click="emit('create')">配置实验</button>
+    </div>
+    <div v-if="list.length" class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>快照编号</th>
+            <th>来源</th>
+            <th>日期</th>
+            <th>标的数</th>
+            <th>记录数</th>
+            <th>质量</th>
+            <th>训练</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="s in list"
+            :key="s.snapshot"
+            :class="{ chosen: selected === s.snapshot }"
+          >
+            <td>{{ s.snapshot }}</td>
+            <td>
+              <span class="truncate" :title="s.source" tabindex="0">{{
+                s.source
+              }}</span>
+            </td>
+            <td>{{ s.start }} 至 {{ s.end }}</td>
+            <td>
+              <span tabindex="0" :title="s.symbols.join(' ')">{{
+                s.symbols.length
+              }}</span>
+            </td>
+            <td>{{ s.rows.toLocaleString() }}</td>
+            <td>{{ s.quality }}</td>
+            <td>
+              <button
+                class="link"
+                :disabled="!trainable(s) || busy"
+                @click="emit('select', s.snapshot)"
+              >
+                {{
+                  selected === s.snapshot
+                    ? "已选择"
+                    : trainable(s)
+                      ? "选用"
+                      : "规模不符"
+                }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-else>尚无已发布的快照。</p>
+  </section>
+  <section class="card" v-if="page === 'quality'">
+    <div class="top">
+      <h2>历史隔离记录</h2>
+      <button class="plain" @click="load">刷新</button>
+    </div>
+    <details v-if="issues.length">
       <summary>历史隔离记录 · {{ issues.length }} 条</summary>
       <p v-for="i in issues" :key="i.id">
         <small>{{ i.id }}</small> {{ i.error }}
       </p>
     </details>
+    <p v-else-if="!error">未发现历史隔离记录。</p>
   </section>
-  
 </template>

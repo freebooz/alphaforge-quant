@@ -10,6 +10,7 @@ COST_BP = 5
 FEE = 100
 FORWARD_MIN = 126
 STRATEGIES = ("cash", "spy", "equal", "momentum", "lightgbm", "tcn", "ensemble")
+COMPARISONS = (*STRATEGIES, "linear", "moving_average", "low_vol", "random", "rolling")
 TAGS = ("fold-1", "fold-2", "fold-3", "fold-4", "incremental")
 PREVIOUS = "AFM-1.1-price-v2"
 VERSION = "AFM-1.2-pit-v3"

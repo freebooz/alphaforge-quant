@@ -70,6 +70,16 @@ def days(rid: str, limit: int = 50):
         return [json.loads(r["body"]) for r in rows]
 
 
+@router.get("/paper/{rid}/portfolio")
+def portfolio(
+    rid: str,
+    method: Literal["equal", "risk_parity", "minimum_variance", "risk_budget", "cost"],
+):
+    from .portfolio import preview
+
+    return invoke(preview, rid, method)
+
+
 @router.post("/risk/freeze")
 @router.post("/risk/resume")
 def risk(request: Request, body: Risk):
@@ -78,6 +88,27 @@ def risk(request: Request, body: Risk):
     return invoke(
         control,
         body.run_id,
+        body.version,
+        request.url.path.split("/")[-1],
+        body.reason,
+        request.state.role,
+    )
+
+
+@router.get("/risk/global")
+def global_risk():
+    from .forward import stop_status
+
+    return invoke(stop_status)
+
+
+@router.post("/risk/global/freeze")
+@router.post("/risk/global/resume")
+def global_control(request: Request, body: Decision):
+    from .forward import emergency
+
+    return invoke(
+        emergency,
         body.version,
         request.url.path.split("/")[-1],
         body.reason,

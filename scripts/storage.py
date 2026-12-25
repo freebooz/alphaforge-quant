@@ -26,6 +26,10 @@ FILES = (
     "daily",
     "inbox",
     "market-data",
+    "dynamic",
+    "dynamic-us-v3",
+    "checkpoints",
+    "challengers",
 )
 
 
@@ -107,7 +111,11 @@ if __name__ == "__main__":
     args = p.parse_args()
     suffix = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     if args.op == "backup":
+        if args.source is not None:
+            DATA = args.source.resolve()
         directory = ROOT / ".dev" / "backups" / suffix
+        if directory.is_relative_to(DATA) or not (DATA / "jobs.db").is_file():
+            p.error("需要包含 jobs.db 且独立于备份目标的 SQLite 工作区")
         count = backup(directory)
     else:
         if args.source is None:

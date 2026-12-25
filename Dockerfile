@@ -27,11 +27,12 @@ RUN --mount=type=cache,target=/tmp/.cache/pip \
 
 FROM dependencies AS runtime
 COPY --from=core /build/target/release/libafq_core.so ./target/release/
-COPY --from=ui /build/dist ./web/dist
 COPY crates ./crates
 COPY afq ./afq
 COPY migrations ./migrations
 COPY tests ./tests
 USER 10001:10001
 RUN python -m pytest -q -p no:cacheprovider
+COPY --from=ui /build/dist ./web/dist
+RUN test -s web/dist/index.html && grep -q 'afq-workbench' web/dist/index.html
 CMD ["python","-m","uvicorn","afq.api:app","--host","0.0.0.0","--port","8000"]

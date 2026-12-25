@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {ref,computed} from 'vue'
-import {type Job,type Report,limit,names,money,pct,pp,excess,tone,segments,comparable} from './research'
+import {type Job,type Report,limit,names,money,pct,pp,excess,tone,segments,comparablePair} from './research'
 import JobsTable from './JobsTable.vue'
 import Icon from './Icon.vue'
 import Drawer from './Drawer.vue'
@@ -43,9 +43,9 @@ const pool=computed(()=>{
 <tbody><tr v-for="(s,i) in rows" :key="i">
 <td>{{s.title}}</td><td>{{s.first}} 至 {{s.last}}</td>
 <td :class="tone(s.gain)">{{s.gain>0?'+':''}}{{money(s.gain)}}</td><td>{{pct(s.net,true)}}</td>
-<td>{{s.equal==null?'未成交':pct(s.equal,true)}}</td><td :class="tone(s.diff)">{{pp(s.diff)}}</td><td>{{pct(s.dd)}}</td>
+<td>{{s.equal==null?'不可比':pct(s.equal,true)}}</td><td :class="tone(s.diff)">{{pp(s.diff)}}</td><td>{{pct(s.dd)}}</td>
 <td><button class="link" @click="segment=i">查看 <Icon name="right"/></button></td></tr></tbody></table></div>
-<div class="top footnote"><small>{{comparable(report.backtest)?(rows.length-1)+' 段回测中有 '+count+' 段跑赢等权':'回测等权未成交'}}，历史模拟独立计算。</small><button class="link" @click="$emit('profit')">计算口径 <Icon name="help"/></button></div>
+<div class="top footnote"><small>{{comparablePair(report.backtest)?(rows.length-1)+' 段回测中有 '+count+' 段跑赢等权':'组合冻结或无成交，回测超额不可比'}}，历史模拟独立计算。</small><button class="link" @click="$emit('profit')">计算口径 <Icon name="help"/></button></div>
 </template>
 <template v-else-if="tab===1">
 <div class="scroll"><table>
@@ -59,7 +59,7 @@ const pool=computed(()=>{
 <p>{{current.first}} 至 {{current.last}}</p>
 <div class="facts"><span>期初净值<b>${{money(current.initial)}}</b></span><span>期末净值<b>${{money(current.nav.at(-1)!)}}</b></span><span>净收益<b>{{pct(current.net,true)}}</b></span><span>区间回撤<b>{{pct(current.dd)}}</b></span></div>
 <p>{{segment===rows.length-1?'历史模拟使用独立本金，不计入回测和真实前瞻。':'区间首日承接上一交易日净值，第一段从初始本金起算。'}}</p>
-<a :href="segment===rows.length-1?'#/paper':'#/backtest'" class="link" @click="segment=-1">查看完整区间 <Icon name="arrow"/></a>
+<a :href="segment===rows.length-1?'#/journal':'#/backtest'" class="link" @click="segment=-1">查看完整区间 <Icon name="arrow"/></a>
 </Drawer>
 <Drawer v-if="strategy" :title="names[strategy]+' · 收益对比'" @close="strategy=''">
 <h3>滚动回测</h3><EquityChart :period="report.backtest" :focus="strategy"/>

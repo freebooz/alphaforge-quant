@@ -9,7 +9,7 @@ from uuid import uuid4
 
 import pandas as pd
 
-from . import jobs, feeds, forward, market
+from . import jobs, feeds, forward, market, monitor
 from .data import reopen, utc, validate, symbol_axis
 from .policy import VERSION
 
@@ -90,6 +90,8 @@ def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
         run=None,
         challenger=None,
         attempt=0,
+        monitor={"matured": 0},
+        trigger=[],
         axis=axis,
     )
     with jobs.connect() as db:
@@ -115,6 +117,8 @@ def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
 
 
 def control(version, action):
+    if action not in ("pause", "continue", "retry", "train"):
+        raise ValueError("未知的计划操作")
     with jobs.connect() as db:
         row = jobs.sql(
             db, "SELECT * FROM automation WHERE id=1 AND version=?", (version,)
@@ -129,6 +133,19 @@ def control(version, action):
             if not job or job["state"] not in ("failed", "cancelled"):
                 raise ValueError("仅失败或取消的任务可以重试")
             cfg.update(job=None, attempt=cfg["attempt"] + 1)
+        if action == "train":
+            job = jobs.sql(
+                db, "SELECT state FROM jobs WHERE id=?", (cfg["job"],)
+            ).fetchone()
+            if (
+                not row["enabled"]
+                or not job
+                or job["state"] != "done"
+                or cfg["snapshot"] == cfg.get("submitted_snapshot")
+                or cfg.get("requested")
+            ):
+                raise ValueError("人工重训需要启用计划、已完成的上轮训练和新行情")
+            cfg["requested"] = True
         enabled = 0 if action == "pause" else 1
         if not jobs.sql(
             db,
@@ -148,11 +165,16 @@ def control(version, action):
     return status()
 
 
-def schedule(cfg, owner):
-    from .trials import protected
+def schedule(cfg, owner, reasons):
+    from .trials import protected, summary
 
     if protected("1900-01-01", cfg["day"]):
         return "独立影子终检尚未封存，继续接收行情并暂停重训"
+    if cfg["snapshot"] == cfg.get("submitted_snapshot") and cfg["job"]:
+        return "已登记该快照，等待新增数据"
+    trials = summary(limit=1)
+    if trials["attempts"] >= trials["budget"]:
+        return "研究族试验预算已用尽，暂停自动重训"
     key = f"auto-{VERSION}-{cfg['snapshot']}-{cfg['epochs']}-{cfg['attempt']}"
     local = jobs.ROOT / "snapshots" / cfg["snapshot"] / "bars.parquet"
     parent = cfg["challenger"] or cfg["run"]
@@ -175,16 +197,37 @@ def schedule(cfg, owner):
             parent_run=parent,
             annual_cost_usd=cfg.get("annual_cost_usd"),
         )
+        jobs.audit(
+            db,
+            cfg["job"],
+            "research-trigger",
+            forward.encode(
+                dict(
+                    snapshot=cfg["snapshot"],
+                    reasons=reasons,
+                    parent=parent,
+                    monitor=cfg.get("monitor", {}),
+                    attempt=cfg["attempt"],
+                )
+            ),
+        )
     cfg["research_parent"] = parent
+    cfg.update(trigger=reasons, requested=False)
+    metrics = cfg.setdefault("monitor", {})
+    if metrics.get("regime"):
+        cfg["base_regime"] = metrics["regime"]
+    metrics["matured"] = 0
     cfg.update(submitted=cfg["count"], submitted_snapshot=cfg["snapshot"])
     return "已提交自动训练与历史模拟"
 
 
 def step(cfg, owner):
     job = jobs.jobs(cfg["job"])[0] if cfg["job"] else None
-    if job is None:
-        return schedule(cfg, owner)
-    if job["state"] == "done" and job["run_id"] not in (cfg["run"], cfg["challenger"]):
+    if (
+        job
+        and job["state"] == "done"
+        and job["run_id"] not in (cfg["run"], cfg["challenger"])
+    ):
         rid = job["run_id"]
         report = jobs.sealed_report(rid)
         if (
@@ -198,23 +241,43 @@ def step(cfg, owner):
             cfg["run"] = rid
         else:
             cfg["challenger"] = rid
-        cfg["last_evolution"] = report["validation"]["evolution"]
+        competition = report.get("competition", {})
+        cfg["last_evolution"] = dict(
+            report["validation"]["evolution"],
+            gate=report["gate"]["status"],
+            reason=report["gate"]["reason"],
+            blockers=competition.get("blockers", []),
+            incremental_eligible=competition.get("incremental_eligible", False),
+            auto_promoted=False,
+        )
         return "训练复核完成，已接入独立观察账户"
     if cfg["run"]:
         meta = feeds.next_batch(cfg)
         if meta:
-            for rid in tracked(cfg):
+            observed = tracked(cfg)
+            for rid in observed:
                 forward.advance(rid, meta["snapshot"], owner=owner)
+            if observed:
+                _, state = forward.account(observed[0])
+                data = monitor.update_monitor(cfg, state)
+                cfg["monitor_run"] = observed[0]
+                if data.get("regime"):
+                    cfg.setdefault("base_regime", data["regime"])
             cfg.update(
                 snapshot=meta["snapshot"], day=meta["end"], count=cfg["count"] + 1
             )
             return "交易日已处理，预测、到期结果与账本已核对"
+    if job is None:
+        return schedule(cfg, owner, ["人工重试" if cfg["attempt"] else "首次训练"])
     if job["state"] in ("failed", "cancelled"):
         return "自动训练未成功，保留原账户，等待重试"
     if job["state"] != "done":
         return job["note"]
-    if cfg["count"] - cfg["submitted"] >= cfg["every"]:
-        return schedule(cfg, owner)
+    reasons = monitor.triggers(cfg, feeds.clock(cfg["day"])[2])
+    if cfg.get("requested"):
+        reasons.append("人工发起训练")
+    if reasons:
+        return schedule(cfg, owner, reasons)
     return "等待下一交易日行情"
 
 
@@ -223,9 +286,9 @@ def tracked(cfg):
     with jobs.connect() as db:
         rows = jobs.sql(
             db,
-            """SELECT j.run_id FROM jobs j JOIN model_registry m ON j.run_id=m.run_id
+            """SELECT j.run_id,m.state FROM jobs j JOIN model_registry m ON j.run_id=m.run_id
                    WHERE j.job_key LIKE 'auto-%' AND j.state='done'
-                   AND m.state IN ('validated','shadow','paper')""",
+                   AND m.state IN ('validated','shadow','paper') ORDER BY j.created_at DESC""",
         ).fetchall()
         blocked = {
             v["run_id"]
@@ -233,10 +296,16 @@ def tracked(cfg):
                 db, "SELECT run_id FROM model_registry WHERE state='quarantined'"
             ).fetchall()
         }
+    approved = [v["run_id"] for v in rows if v["state"] == "paper"]
     return list(
         dict.fromkeys(
             r
-            for r in [cfg["run"], cfg["challenger"], *(v["run_id"] for v in rows)]
+            for r in [
+                *approved,
+                cfg["run"],
+                cfg["challenger"],
+                *(v["run_id"] for v in rows),
+            ]
             if r and r not in blocked
         )
     )

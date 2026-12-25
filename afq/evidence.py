@@ -4,7 +4,7 @@ import json
 import re
 
 from .data import digest, load, reopen, symbol_axis
-from .policy import STRATEGIES, TAGS, VERSION, PREVIOUS
+from .policy import STRATEGIES, COMPARISONS, TAGS, VERSION, PREVIOUS
 
 REQUIRED = {
     "features.parquet",
@@ -47,7 +47,27 @@ def _verify(root, run, expected_seal):
     if expected_seal and digest(raw) != expected_seal:
         raise ValueError("已封存清单发生变更")
     hashes = json.loads(raw)
-    if not isinstance(hashes, dict) or set(hashes) != REQUIRED:
+    protocol = load(out / "protocol.json")
+    modern = protocol.get("competition") == "AFQ-12"
+    trial = protocol.get("trial")
+    if trial and trial["spec"].get("competition") != protocol.get("competition"):
+        raise ValueError("试验登记和模型对照版本不一致")
+    strategies_expected = COMPARISONS if modern else STRATEGIES
+    required = REQUIRED | {
+        f"{phase}-{s}.json"
+        for phase in ("paper", "backtest")
+        for s in strategies_expected
+    }
+    if modern:
+        from . import conditional
+
+        decision = load(out / "report.json")
+        extra = conditional.registered(protocol, decision["gate"])
+        if extra != ("followup" in decision["competition"]):
+            raise ValueError("失败后的研究与预登记不一致")
+        if extra:
+            required |= {"conditional.parquet", "conditional-ledger.json"}
+    if not isinstance(hashes, dict) or set(hashes) != required:
         raise ValueError("产物集合与研究协议不匹配")
     for name, expected in hashes.items():
         path = out / name
@@ -58,7 +78,23 @@ def _verify(root, run, expected_seal):
         ):
             raise ValueError(f"归档校验失败 {name}")
     report = load(out / "report.json")
-    protocol = load(out / "protocol.json")
+    if protocol != load(out / "protocol.json") or (
+        "competition" in protocol and not modern
+    ):
+        raise ValueError("未知或变更的研究协议")
+    if modern:
+        from .competition import RULES
+
+        contest = report["competition"]
+        if (
+            protocol["rules"] != RULES
+            or contest["auto_promoted"] is not False
+            or (
+                report["gate"]["status"] == "candidate"
+                and (contest["blockers"] or contest["models"]["ensemble"]["degenerate"])
+            )
+        ):
+            raise ValueError("模型竞赛证据与准入不符")
     legacy = protocol["version"] == LEGACY
     if (
         not legacy
@@ -111,7 +147,7 @@ def _verify(root, run, expected_seal):
             raise ValueError("模型与协议不一致")
     for phase, days in (("backtest", 756), ("paper", 126)):
         section = report[phase]
-        strategies = set(STRATEGIES)
+        strategies = set(strategies_expected)
         if phase == "paper":
             strategies.add("incremental")
         if len(section["dates"]) != days or set(section["strategies"]) != strategies:

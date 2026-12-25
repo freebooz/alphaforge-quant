@@ -5,13 +5,76 @@ import json
 import numpy as np
 import pandas as pd
 
-from . import jobs, trials
-from .policy import TARGET, MIN_PERIODS
+from . import jobs, trials, monitor, competition
+from .signals import economic_veto
+from .policy import TARGET, MIN_PERIODS, ADV, CAPITAL
 from .validation import eligibility, cost_scenarios
 from .data import HORIZON, features, reopen, sessions
-from .forward import account, reconcile
+from .execution import Ledger
+from .forward import account, reconcile, update_book
 from .policy import FORWARD_MIN, FREEZE
 from .research import bootstrap, diagnostic, replay
+
+
+def paper_vetoes(panel, candidate, active, forecasts, start):
+    """Reject certification if replay diverges from the paper risk policy.
+
+    Input prices, capacity, scores and expected changes stop at the decision
+    close. Opening/closing account protections use only data then observed.
+    """
+    dates = panel["close"].index
+    state = dict(nav=CAPITAL, peak=CAPITAL)
+    axis = list(panel["close"].columns)
+    book = Ledger(CAPITAL, len(axis))
+    pending = None
+    orders = {p["date"]: p for p in candidate["decisions"]}
+    for i in range(start, len(dates)):
+        j = i - start
+        day = str(dates[i].date())
+        closes = np.rint(panel["close"].iloc[i].to_numpy() * 100).astype(int).tolist()
+        if i > start:
+            update_book(book, panel, i, day, pending, axis, prior_nav=state["nav"])
+            pending = None
+            nav = book.nav(closes)
+            breach = monitor.mark_to_market(state, nav)
+            if breach or book.frozen_reason:
+                return [day + " · " + (breach or book.frozen_reason)]
+            if monitor.abnormal(panel, i, "close", np.asarray(book.qty) > 0):
+                return [day + " · 持仓行情异常"]
+            if nav != candidate["nav"][j]:
+                return [day + " · 影子账户与逐日结算不符"]
+        if day not in orders:
+            continue
+        intent = orders[day]
+        use = active[i]
+        warning = monitor.forecast_risk(
+            [
+                dict(
+                    ensemble=forecasts["ensemble"][j, k],
+                    probability=forecasts["probability"][j, k],
+                )
+                for k in np.flatnonzero(use)
+            ]
+        )
+        if warning:
+            return [intent["date"] + " · " + warning]
+        if monitor.abnormal(panel, i, "close", np.r_[use, True]):
+            return ["调仓日行情异常"]
+        q = intent["quantity"]
+        capacity = panel["volume"].iloc[i - 19 : i + 1].mean().to_numpy() * ADV
+        if any(v and c < 1 for v, c in zip(q, capacity, strict=True)):
+            return ["调仓日流动性不足"]
+        reason = economic_veto(q, closes, forecasts["expected_return"][j])
+        if reason:
+            return [intent["date"] + " · " + reason]
+        if any(q):
+            pending = dict(
+                order=dict(quantity=q),
+                capacity=np.floor(capacity).astype(int).tolist(),
+                decision=day,
+                due=str(dates[i + 1].date()),
+            )
+    return []
 
 
 def window(run, state):
@@ -163,6 +226,26 @@ def review(run, report):
         {"ensemble": candidate, "equal": base},
         strategies=("ensemble", "equal"),
     )
+    vetoes = paper_vetoes(panel, candidate, active, predictions, start)
+    if report["protocol"].get("competition") == competition.PROTOCOL:
+        diag = competition.evaluate(
+            predictions["probability"][:-HORIZON],
+            predictions["expected_return"][:-HORIZON],
+            predictions["ensemble"][:-HORIZON],
+            y[start:-HORIZON],
+            active[start:-HORIZON],
+        )
+        vetoes.extend(diag["reasons"])
+        if report["protocol"].get("annual_cost_usd") is None:
+            vetoes.append("缺少运营成本登记")
+    if prior and "paper_vetoes" not in json.loads(prior["evidence"]):
+        result.update(
+            sealed=True,
+            previous_verdict=json.loads(prior["evidence"]),
+            reason="旧版终检按原协议封存，暂不具备新风控资格",
+        )
+        return result
+    result["paper_vetoes"] = vetoes
     from .validation import execution_stress, compare
 
     scenarios = {}
@@ -193,6 +276,7 @@ def review(run, report):
     )
     passed = (
         plan is not None
+        and not vetoes
         and periods >= MIN_PERIODS
         and all(compare(grid[m]["strategies"], drag)["passed"] for m in ("1", "2", "3"))
         and all(item["passed"] for item in scenarios.values())

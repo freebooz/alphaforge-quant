@@ -51,4 +51,29 @@ mod tests {
         assert_eq!(settle(0, 0, 1, 200, 0), -1);
         assert_eq!(settle(i64::MAX, 1, -1, 1, 0), -1);
     }
+
+    #[test]
+    fn round_trip_never_mints_cash() {
+        for price in [1, 99, 100, 10001, 1000001] {
+            for bps in [0, 1, 5, 15, 1000] {
+                let ask = execution_price(price, 1, bps);
+                let bid = execution_price(price, -1, bps);
+                assert!(ask >= price && bid <= price);
+                if bid > 0 {
+                    let start = 100_000_000;
+                    let available = settle(start, 0, 7, ask, 100);
+                    assert_eq!(settle(available, 7, -7, bid, 100), start - 200 - 7 * (ask - bid));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn reject_overflow_before_cast_or_trade() {
+        assert_eq!(execution_price(i64::MAX, 1, 1), -1);
+        assert_eq!(execution_price(1, -1, 1), -1);
+        assert_eq!(settle(i64::MAX, i64::MAX, 1, 1, 0), -1);
+        assert_eq!(target(i64::MAX, 1, 10000, 10000), i64::MAX);
+        assert_eq!(settle(0, i64::MAX, i64::MIN, i64::MAX, 100), -1);
+    }
 }

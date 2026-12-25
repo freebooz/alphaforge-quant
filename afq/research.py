@@ -114,6 +114,8 @@ def replay(
     participation=ADV,
     delay=0,
     gap_bps=0,
+    capital=CAPITAL,
+    exposures=False,
 ):
     """Decision after close, quantity frozen before next opening price."""
     if not 0 < participation <= ADV or delay not in (0, 1) or not 0 <= gap_bps <= 1000:
@@ -125,14 +127,17 @@ def replay(
     values = {k: v[symbols].to_numpy() for k, v in panel.items()}
     px = {k: np.rint(values[k] * 100).astype(np.int64) for k in ("open", "close")}
     volume = panel["volume"][symbols].rolling(20).mean().to_numpy()
-    book = Ledger(CAPITAL, len(symbols))
-    nav = [CAPITAL]
-    peak = CAPITAL
+    if type(capital) is not int or capital <= 0:
+        raise ValueError("初始本金必须为正整数分")
+    book = Ledger(capital, len(symbols))
+    nav = [capital]
+    exposure = [0.0]
+    peak = capital
     frozen = False
     pending = None
     events = []
     decisions = []
-    audit_cash = CAPITAL
+    audit_cash = capital
     outstanding = {}
     audit_receivable = 0
     audit_qty = np.zeros(len(symbols), dtype=np.int64)
@@ -196,6 +201,8 @@ def replay(
             ):
                 raise ValueError("逐日持仓与现金对账失败")
             nav.append(current)
+            if exposures:
+                exposure.append(float(np.dot(audit_qty, px["close"][i])) / current)
             peak = max(peak, current)
             if restart:
                 book = Ledger.restore(book.dump())
@@ -246,6 +253,7 @@ def replay(
     performance = summarize(nav, dates[start : end + 1], events, book.dividends)
     return dict(
         strategy=strategy,
+        **({"exposure": exposure} if exposures else {}),
         metrics=performance,
         nav=nav,
         events=events,

@@ -107,6 +107,40 @@ def write_report(out, r):
                 f"增量相对全量历史模拟差额 {v['evolution']['difference']:.2%}。未自动晋升。",
             ]
         )
+    if "competition" in r:
+        c = r["competition"]
+        lines.extend(
+            [
+                "",
+                "## 同期预测能力与逐折否决",
+                "",
+                "|算法|上涨预测|准确率|平衡准确率|ROC-AUC|PR-AUC|MCC|Rank IC|退化|",
+                "|---|---:|---:|---:|---:|---:|---:|---:|---|",
+            ]
+        )
+        for key, rec in c["models"].items():
+            nums = [
+                percent(rec[k])
+                for k in (
+                    "predicted_up_share",
+                    "accuracy",
+                    "balanced_accuracy",
+                    "auc",
+                    "pr_auc",
+                )
+            ]
+            ic = "无有效截面" if rec["rank_ic"] is None else f"{rec['rank_ic']:.4f}"
+            lines.append(
+                f"|{key}|{'|'.join(nums)}|{rec['mcc']:.4f}|{ic}|{'、'.join(rec['reasons']) or '未触发'}|"
+            )
+        lines.extend(
+            [
+                "",
+                *[f"- {reason}" for reason in c["blockers"]],
+                "",
+                "以上为已见历史区间的探索结果，未获得独立前瞻证据。资金容量、价差、冲击和运营费用均为情景假设。",
+            ]
+        )
     lines.extend(
         [
             "",

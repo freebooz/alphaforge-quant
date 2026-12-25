@@ -26,8 +26,10 @@ from .report import write_report
 from .validation import eligibility, coverage, economics, apply_verdict
 from .policy import FAMILY, TARGET, TRIAL_BUDGET
 from .models import Forecast, valid_dates, split
+from .outcomes import horizon_targets, fit_targets
+from . import competition, robustness
 from .policy import (
-    STRATEGIES,
+    COMPARISONS,
     CAPITAL,
     FREEZE,
     SINGLE,
@@ -47,6 +49,11 @@ from .research import (
 )
 
 PROTOCOL = {
+    "competition": competition.PROTOCOL,
+    "rules": competition.RULES,
+    "feature_version": "daily-26-v2",
+    "label_version": "next-open-path-v1",
+    "universe_version": "member-at-decision-v1",
     "protocol": FAMILY,
     "trial_budget": TRIAL_BUDGET,
     "selection_adjustment": "Bonferroni",
@@ -86,7 +93,22 @@ def subset(out, indices):
 
 
 def fit_once(
-    folder, x, y, names, cal, ids, epochs, seed, tag, axis, check, active, previous=None
+    folder,
+    x,
+    y,
+    names,
+    cal,
+    ids,
+    epochs,
+    seed,
+    tag,
+    axis,
+    check,
+    active,
+    previous=None,
+    *,
+    targets,
+    resume,
 ):
     dates = cal.index
     train, val, calibration = split(int(ids[0]))
@@ -127,7 +149,24 @@ def fit_once(
             "parent": parent,
             "sessions": dates[train].strftime("%Y-%m-%d").tolist(),
         }
+    if resume:
+        from .checkpoints import EpochCheckpoint
+
+        directory, identity = resume
+        model.checkpoint = EpochCheckpoint(
+            directory / (tag + ".pt"),
+            dict(
+                identity,
+                tag=tag,
+                train=train.tolist(),
+                decision=int(ids[0]),
+                seed=seed,
+                parent=parent,
+                epochs=epochs,
+            ),
+        )
     model.fit(x, y, train, val, calibration, epochs, seed, check, active=active)
+    model.targets = fit_targets(x, targets, active, names, int(ids[0]))
 
     def period(ix):
         return [str(dates[ix[0]].date()), str(dates[ix[-1]].date()), len(ix)]
@@ -180,6 +219,13 @@ def fit_once(
         },
         "update": stream,
         "calibrated": meta["calibration"][2],
+        "calibration_audit": meta["calibration_audit"],
+        "train_up_share": model.comparison["up_share"],
+        "contest": competition.compare_models(
+            subset(output, stable - ids[0]), y[stable], active[stable]
+        ),
+        "training_loss": model.history,
+        "resumed_epochs": model.resumed_epochs,
         "parent": parent,
         "diagnostics": diagnostic(
             subset(output, stable - ids[0]), y[stable], active[stable]
@@ -218,6 +264,11 @@ def research(
             raise ValueError("输入与未封存的独立终检日期重叠")
         if trial["spec"].get("annual_cost_usd") != annual_cost_usd:
             raise ValueError("费用与试验登记不一致")
+        if (
+            trial["spec"].get("competition") != competition.PROTOCOL
+            or trial["spec"].get("rules") != competition.RULES
+        ):
+            raise ValueError("模型竞赛未按研究协议登记")
     panel, names, x, y = features(raw)
     active = eligibility(panel)
     cal = sessions(meta["start"], meta["end"])
@@ -255,12 +306,17 @@ def research(
         pd.testing.assert_frame_equal(
             old, raw.iloc[: len(old)], check_dtype=False, check_exact=True
         )
-        info = next(m for m in parent["models"] if m["model"] == "incremental")
-        watermark = dates.get_loc(pd.Timestamp(info["update"]["last_consumed"]))
+        tag = (
+            "incremental"
+            if parent.get("competition", {}).get("incremental_eligible")
+            else "fold-4"
+        )
+        info = next(m for m in parent["models"] if m["model"] == tag)
+        watermark = dates.get_loc(pd.Timestamp(info["boundaries"]["train"][1]))
         lineage = (
-            parent_run + "/incremental",
+            parent_run + "/" + tag,
             watermark,
-            root / "runs" / parent_run / "models" / "incremental",
+            root / "runs" / parent_run / "models" / tag,
         )
     contract = dict(
         PROTOCOL,
@@ -290,6 +346,21 @@ def research(
         columns=names,
     )
     frame.reset_index().to_parquet(out / "features.parquet", index=False)
+    targets = horizon_targets(panel, active)
+    resume = None
+    if trial:
+        resume = (
+            root / "checkpoints" / trial["job"],
+            dict(
+                snapshot=meta["snapshot"],
+                axis=axis,
+                names=names,
+                source=source_hash,
+                torch=contract["torch"],
+                numpy=contract["numpy"],
+                trial=trial["spec"],
+            ),
+        )
     predictions, extra, tags, models = train_models(
         out,
         x,
@@ -304,7 +375,9 @@ def research(
         progress,
         check,
         active,
+        targets,
         lineage,
+        resume=resume,
     )
     tests, paper, interval = evaluate_strategies(
         out, panel, predictions, extra, first, historical, len(dates), progress, check
@@ -343,6 +416,28 @@ def research(
     )
 
     result = apply_verdict(result, audit)
+    progress("复核逐折退化、模型对照、因子与资金容量")
+    from .data import load
+
+    card = load(out / "models" / "fold-1" / "model.json")["comparison"]
+    stats = competition.diagnostics(
+        predictions, extra, x, y, active, names, first, historical, targets, card
+    )
+    contest = competition.conclude(
+        stats,
+        models,
+        paper,
+        annual_cost_usd,
+        robustness.stress(panel, predictions, first, historical, tests, check),
+    )
+    result = competition.veto(result, contest)
+    from . import conditional
+
+    if conditional.registered(contract, result):
+        progress("按预登记补充一次条件分布对照，不参与审批")
+        contest["followup"] = conditional.automatic(
+            out, panel, x, y, names, active, check
+        )
 
     def collect(records, a, b):
         return {
@@ -369,6 +464,7 @@ def research(
         "coverage": coverage(active, first, historical),
         "models": models,
         "diagnostics": overall,
+        "competition": contest,
         "limits": LIMITATIONS,
         "gate": result,
         "reconciled": joined,
@@ -406,10 +502,13 @@ def train_models(
     progress,
     check,
     active,
+    targets,
     lineage=None,
+    *,
+    resume=None,
 ):
     dates = cal.index
-    predictions = {"momentum": x[:, :, names.index("momentum_skip")]}
+    predictions = competition.baselines(x, names, seed)
     tags = np.empty(len(dates), dtype=object)
     models = []
     previous = None
@@ -433,6 +532,8 @@ def train_models(
             axis,
             check,
             active,
+            targets=targets,
+            resume=resume,
         )
         for k, v in outputs.items():
             if k not in predictions:
@@ -458,6 +559,8 @@ def train_models(
         check,
         active,
         previous,
+        targets=targets,
+        resume=resume,
     )
     models.append(info)
     extra = {k: v.copy() for k, v in predictions.items()}
@@ -471,16 +574,24 @@ def evaluate_strategies(
 ):
     progress("历史回测与成本压力测试")
     tests = {}
-    for name in STRATEGIES:
+    for name in COMPARISONS:
         check()
-        result = replay(panel, predictions, first, historical - 1, name, target=TARGET)
+        result = replay(
+            panel,
+            predictions,
+            first,
+            historical - 1,
+            name,
+            target=TARGET,
+            exposures=True,
+        )
         tests[name] = result
         save(out / f"backtest-{name}.json", result)
 
     interval = bootstrap(tests["ensemble"]["nav"], tests["equal"]["nav"])
     progress("本地模拟撮合与对账")
     paper = {}
-    for key in (*STRATEGIES, "incremental"):
+    for key in (*COMPARISONS, "incremental"):
         check()
         res = replay(
             panel,
@@ -489,6 +600,7 @@ def evaluate_strategies(
             total - 1,
             key,
             restart=True,
+            exposures=True,
             target=TARGET,
         )
         paper[key] = res

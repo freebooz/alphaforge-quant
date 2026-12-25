@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([switch]$Verify, [switch]$ConfigOnly, [switch]$Offline, [switch]$OpenBrowser)
+param([switch]$Verify, [switch]$ConfigOnly, [switch]$Offline, [switch]$OpenBrowser, [switch]$Watch, [switch]$Automatic)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
 
@@ -41,6 +41,13 @@ Invoke-AfqDocker compose version
 Initialize-AfqConfig
 Invoke-AfqDocker compose config --quiet
 if ($ConfigOnly) { Write-Output 'Compose config OK'; return }
+. "$PSScriptRoot\release-inputs.ps1"
+[void][IO.Directory]::CreateDirectory("$PWD\.dev")
+$isolated=$env:COMPOSE_PROJECT_NAME -eq 'alphaforge-quant-v12-verify'
+$lockName=if ($isolated) {'release-v12-verify.lock'} else {'release.lock'}
+$deploymentLock = [IO.File]::Open("$PWD\.dev\$lockName",'OpenOrCreate','ReadWrite','None')
+try {
+$revision=Get-AfqReleaseFingerprint
 if ($Verify -and $Offline) { throw '-Verify requires online access. Use -Offline separately.' }
 Write-Output ("Host UTC {0:o} | CPUs {1} | Drive free {2:N1} GB" -f [DateTime]::UtcNow,[Environment]::ProcessorCount,($PWD.Drive.Free/1GB))
 function Get-AfqEngineOS {
@@ -73,33 +80,48 @@ if (!$Offline) {
         $env:HTTPS_PROXY = $previousProxy
     }
 }
+if ($Automatic) {
+    if ($revision -ne (Get-AfqReleaseFingerprint)) { throw 'Source changed while building. Will publish the new revision.' }
+    $dbRunning = Invoke-AfqDocker compose ps --status running -q db
+    if ($dbRunning) {
+        $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM jobs WHERE state IN ('running','queued')"
+        if ($count -ne '0') { throw 'Deployment deferred while training tasks are active.' }
+    }
+}
 Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240
 function Get-AfqReadyUrl {
+    if ($isolated) {
+        Invoke-AfqDocker compose exec -T api python -m afq.smoke --read-only
+        return 'container loopback (no host port)'
+    }
     $endpoint = (Invoke-AfqDocker compose port api 8000 | Select-Object -First 1).Trim()
-    if ($endpoint -notmatch '^127\.0\.0\.1:\d+$') { throw 'Unexpected binding' }
+    if ($endpoint -ne '127.0.0.1:8888') { throw 'Unexpected binding' }
     $url = "http://$endpoint"
     $health = Invoke-RestMethod -Uri "$url/health/ready" -TimeoutSec 15
     if (!$health.ready -or $health.environment -ne 'paper' -or $health.live_trading -ne $false) { throw 'Invalid mode or unavailable service' }
-    if ((Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 15).Content -notmatch 'id="app"') { throw 'Web application unavailable' }
+    $index=Invoke-WebRequest -UseBasicParsing -Uri $url -TimeoutSec 15 -Headers @{'Cache-Control'='no-cache'}
+    if ($index.Content -notmatch 'afq-workbench' -or $index.Content -notmatch 'src="(/assets/index-[\w-]+\.js)"') { throw 'Wrong UI version. Rebuild the application.' }
+    $bundle=$Matches[1]
+    $served=Invoke-WebRequest -UseBasicParsing -Uri "$url$bundle" -TimeoutSec 15
+    $served.RawContentStream.Position=0
+    $hash=(Get-FileHash -Algorithm SHA256 -InputStream $served.RawContentStream).Hash
+    $expected=((Invoke-AfqDocker compose exec -T api sha256sum "/app/web/dist$bundle") -split ' ')[0]
+    if ($hash -ne $expected) { throw 'Published application does not match the Docker image.' }
+    Write-Host "Verified UI $bundle SHA256 $hash"
     return $url
 }
 $base = Get-AfqReadyUrl
 Invoke-AfqDocker compose exec -T worker python -m afq doctor
 if ($Verify) {
     Invoke-AfqDocker compose exec -T worker python -m pytest -q -p no:cacheprovider
-    if ($env:COMPOSE_PROJECT_NAME -eq 'alphaforge-quant-verify') {
-        $output = Invoke-AfqDocker compose exec -T api python -m afq.smoke --fixture
-        Write-Output $output
-        if (($output -join ' ') -notmatch 'HTTP OK \| ([a-f0-9]{32}) \|') { throw 'Missing verification run' }
-        $rid = $Matches[1]
-        Invoke-AfqDocker compose restart api worker
-        Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240
-        $base = Get-AfqReadyUrl
-        Invoke-AfqDocker compose exec -T worker python -m afq check-worker
-        Invoke-AfqDocker compose exec -T api python -m afq.smoke --resume $rid
-    } else {
-        Invoke-AfqDocker compose exec -T api python -m afq.smoke
-    }
+    Invoke-AfqDocker compose exec -T api python -m afq.smoke --read-only
 }
 Write-Output "Ready $base | Simulation only"
+if (!$Offline -and !$isolated) { [IO.File]::WriteAllText("$PWD\.dev\release-version.txt",$revision) }
+} finally {
+    $deploymentLock.Dispose()
+}
+if ($Watch) {
+    Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSScriptRoot + '\watch.ps1"')) -WorkingDirectory $PWD -WindowStyle Hidden
+}
 if ($OpenBrowser) { Start-Process -FilePath $base }

@@ -11,7 +11,7 @@ type Bar = {symbol:string; status:string; member:boolean; eligible:boolean; clos
 type Quality = {stream:string;cutoff:string;expected:number;received:number;eligible:number;missing:string[];revisions:Record<string,string>}
 const auditSource=ref(""), auditMarket=ref("XNYS")
 const quality=ref<Quality>(),startDay=ref(""),endDay=ref(""),asOf=ref("")
-const props = defineProps<{api:Api}>()
+const props = defineProps<{api:Api;editable:boolean}>()
 const endpoint = "data/partitions"
 const market=ref("XSHE"), day=ref(""), source=ref(""), symbols=ref(""), previous=ref("")
 const file=ref<File>(), consent=ref(false), busy=ref(false), error=ref("")
@@ -67,7 +67,7 @@ onMounted(()=>safely(load))
     <button class="plain" :disabled="busy" @click="safely(load)">刷新分区</button>
   </div>
   <p>逐日保存原始文件、成分资格及停牌状态。分区仅供数据核验，不触发下单或增加前瞻天数。深市暂按沪市交易日历校验。</p>
-  <details>
+  <details v-if="editable">
     <summary>登记或修订日线分区</summary>
     <p class="fields">date,symbol,open,high,low,close,volume,member,status,available_at</p>
     <p>使用 UTF-8 CSV。成分填 1 或 0，交易状态填 open、halt、prelisting 或 delisted。非交易记录量价留空，可见时间须含时区并晚于或等于收盘。</p>
@@ -111,5 +111,5 @@ onMounted(()=>safely(load))
 </section>
 </template>
 <style scoped>
-section{overflow-wrap:anywhere}form{margin:16px 0}input,label{min-width:0;max-width:100%}label:not(:has([type="checkbox"])){display:grid;gap:4px;font-size:13px;color:#425c70}.scroll{max-height:385px}
+section{overflow-wrap:anywhere}form{margin:16px 0}input,label{min-width:0;max-width:100%}label:not(:has([type="checkbox"])){display:grid;gap:4px;font-size:13px;color:var(--sub)}.scroll{max-height:385px}
 </style>

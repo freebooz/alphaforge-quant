@@ -139,7 +139,9 @@ def economics(
     execution_checks=False,
     annual_cost_usd=None,
 ):
-    grid = cost_scenarios(panel, pred, first, stop, tests, check)
+    grid = cost_scenarios(
+        panel, pred, first, stop, tests, check, strategies=tuple(tests)
+    )
     primary = tests["ensemble"]
     equal = tests["equal"]
     band = risk_adjusted_band(primary["nav"], equal["nav"])

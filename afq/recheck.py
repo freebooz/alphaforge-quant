@@ -11,7 +11,9 @@ from .data import features, reopen, HORIZON, load, sessions, symbol_axis
 from .models import Forecast
 from .evidence import verify, LEGACY
 from .research import replay, diagnostic, bootstrap, gate
-from .policy import STRATEGIES, TAGS, COST_BP, FEE
+from .policy import STRATEGIES, COMPARISONS, TAGS, COST_BP, FEE
+from . import competition, robustness
+from .outcomes import horizon_targets
 
 
 def recheck(rid):
@@ -45,6 +47,9 @@ def recheck(rid):
     if data.id.duplicated().any() or set(data.model) != set(models):
         raise ValueError("重复记录或缺失模型")
     forecasts = {"momentum": x[:, :, names.index("momentum_skip")]}
+    modern = protocol.get("competition") == competition.PROTOCOL
+    if modern:
+        forecasts = competition.baselines(x, names, protocol["seed"])
     matured = 0
     for j, model in enumerate(models):
         a = first + 252 * j if j < 3 else historical
@@ -69,6 +74,13 @@ def recheck(rid):
             raise ValueError("原始预测键、时点或样本量不一致")
         net = Forecast.reload(out / "models" / model, names, None if legacy else axis)
         pred = net.predict(x, ids, names, active=active)
+        if modern:
+            stable = ids[:-HORIZON]
+            result = competition.compare_models(
+                {k: v[:-HORIZON] for k, v in pred.items()}, y[stable], active[stable]
+            )
+            if result != report["models"][j]["contest"]:
+                raise ValueError("逐折诊断不一致")
         if active is not None:
             np.testing.assert_array_equal(
                 rows.eligible.to_numpy(),
@@ -110,7 +122,9 @@ def recheck(rid):
         challenger = {k: v.copy() for k, v in forecasts.items()}
         for k, v in pred.items():
             challenger[k][historical:] = v
-        validate_replay(out, report, panel, forecasts, challenger, y, first, historical)
+        validate_replay(
+            out, report, panel, forecasts, challenger, y, first, historical, x, names
+        )
     print("reloaded predictions verified", len(data), "matured", matured, flush=True)
 
 
@@ -133,21 +147,27 @@ def verify_prefix(raw, dates, ids, full, net, names, prediction, pit=False):
             )
 
 
-def validate_replay(out, report, panel, forecast, challenger, y, first, historical):
+def validate_replay(
+    out, report, panel, forecast, challenger, y, first, historical, x, names
+):
     runs = {}
     paper = {}
     pit = report["protocol"]["version"] == VERSION
     target = TARGET if pit else GROSS
     active = eligibility(panel) if pit else None
+    modern = report["protocol"].get("competition") == competition.PROTOCOL
+    strategies = COMPARISONS if modern else STRATEGIES
     for phase, a, b in [("backtest", first, historical), ("paper", historical, len(y))]:
         if (
             report[phase]["dates"]
             != panel["close"].index[a:b].strftime("%Y-%m-%d").tolist()
         ):
             raise ValueError("回测日期不一致")
-        for strategy in (*STRATEGIES, *(["incremental"] if phase == "paper" else [])):
+        for strategy in (*strategies, *(["incremental"] if phase == "paper" else [])):
             pred = challenger if strategy == "incremental" else forecast
-            rebuilt = replay(panel, pred, a, b - 1, strategy, target=target)
+            rebuilt = replay(
+                panel, pred, a, b - 1, strategy, target=target, exposures=modern
+            )
             if load(out / f"{phase}-{strategy}.json") != rebuilt:
                 raise ValueError(f"逐日账本重放不一致 {phase} {strategy}")
             if phase == "backtest":
@@ -202,6 +222,36 @@ def validate_replay(out, report, panel, forecast, challenger, y, first, historic
         ):
             raise ValueError("资格、成本或验证证据不一致")
         expected = apply_verdict(expected, audit)
+    if modern:
+        card = load(out / "models" / "fold-1" / "model.json")["comparison"]
+        stats = competition.diagnostics(
+            forecast,
+            challenger,
+            x,
+            y,
+            active,
+            names,
+            first,
+            historical,
+            horizon_targets(panel, active),
+            card,
+        )
+        contest = competition.conclude(
+            stats,
+            report["models"],
+            paper,
+            report["protocol"]["annual_cost_usd"],
+            robustness.stress(panel, forecast, first, historical, runs, lambda: None),
+        )
+        from . import conditional
+
+        expected = competition.veto(expected, contest)
+        if conditional.registered(report["protocol"], expected):
+            contest["followup"] = conditional.automatic(
+                out, panel, x, y, names, active, verify=True
+            )
+        if contest != report["competition"]:
+            raise ValueError("模型对照或容量证据不一致")
     if (
         band != report["interval"]
         or diag != report["diagnostics"]

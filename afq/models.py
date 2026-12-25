@@ -12,6 +12,7 @@ from scipy.special import expit
 from scipy.stats import rankdata
 
 from .data import HORIZON, WINDOW, save, load, digest
+from .outcomes import design, logistic, ridge, scaler, predict_targets
 
 
 class Tiny(nn.Module):
@@ -102,6 +103,31 @@ def calibrate(logits, y):
     )
 
 
+def guarded_calibration(logits, y):
+    """Keep raw probabilities if the calibration fit would destroy discrimination."""
+    candidate = calibrate(logits, y)
+    raw = expit(np.asarray(logits, dtype=float))
+    fitted = expit(candidate[0] * np.asarray(logits, dtype=float) + candidate[1])
+    labels = np.asarray(y) > 0
+    raw_brier = float(np.mean((raw - labels) ** 2))
+    fitted_brier = float(np.mean((fitted - labels) ** 2))
+    reject = (
+        not candidate[2]
+        or candidate[0] <= 0.05
+        or fitted.std() < 0.001
+        or fitted_brier >= raw_brier
+    )
+    audit = dict(
+        proposal=candidate,
+        rejected=bool(reject),
+        raw_brier=raw_brier,
+        fitted_brier=fitted_brier,
+        up_share=float(labels.mean()),
+        count=int(labels.size),
+    )
+    return ([1.0, 0.0, False] if reject else candidate), audit
+
+
 class Forecast:
     def __init__(self, names, avg, sd):
         self.names = names
@@ -109,6 +135,67 @@ class Forecast:
         self.sd = sd
         self.net = Tiny(len(names))
         self.cal = [1.0, 0.0, False]
+        self.comparison = None
+        self.targets = {}
+        self.checkpoint = None
+        self.resumed_epochs = 0
+
+    def fit_controls(self, x, y, train, val, active, seed, check):
+        """Same decisions, labels and validation boundary as the causal network."""
+        xt, yt = x[train][active[train]], y[train][active[train]].astype(float)
+        xv, yv = x[val][active[val]], y[val][active[val]].astype(float)
+        card = scaler(xt)
+        z = design(xt, card)
+        card.update(
+            logistic=logistic(z, yt),
+            ridge=ridge(z, yt, 100.0, np.ones(len(z))).tolist(),
+            up_share=float((yt > 0).mean()),
+            count=int(len(yt)),
+            seed=seed,
+        )
+        recent = train[train >= train[-1] - 755]
+        sample = x[recent][active[recent]]
+        obs = y[recent][active[recent]].astype(float)
+        window = scaler(sample)
+        matrix = design(sample, window)
+        window.update(
+            logistic=logistic(matrix, obs),
+            ridge=ridge(matrix, obs, 100.0, np.ones(len(obs))).tolist(),
+            start=int(recent[0]),
+            end=int(recent[-1]),
+            samples=len(obs),
+        )
+        card["rolling"] = window
+        self.controls = {}
+        for name, objective in (("probability", "binary"), ("return", "regression")):
+
+            def samples(a, b):
+                return lgb.Dataset(
+                    a,
+                    label=(b > 0).astype(float) if objective == "binary" else b,
+                    feature_name=self.names,
+                )
+
+            tree = lgb.train(
+                dict(
+                    objective=objective,
+                    seed=seed,
+                    deterministic=True,
+                    force_col_wise=True,
+                    learning_rate=0.05,
+                    num_leaves=7,
+                    min_data_in_leaf=60,
+                    num_threads=2,
+                    verbosity=-1,
+                ),
+                samples(xt, yt),
+                num_boost_round=60,
+                valid_sets=[samples(xv, yv)],
+                callbacks=[lgb.early_stopping(8, verbose=False), lambda _: check()],
+            )
+            self.controls[name] = tree
+            card[name + "_tree"] = tree.model_to_string()
+        self.comparison = card
 
     def transform(self, x):
         return np.clip((x - self.avg) / self.sd, -8.0, 8.0).astype("float32")
@@ -135,7 +222,18 @@ class Forecast:
         feats = windows(self.transform(x[: max(train) + 1]))
         best, wait, state = float("inf"), 0, None
         self.history = []
-        for epoch in range(epochs):
+        saved = self.checkpoint.read() if self.checkpoint else None
+        if saved:
+            self.net.load_state_dict(saved["current"])
+            optimizer.load_state_dict(saved["optimizer"])
+            rng.bit_generator.state = saved["rng"]
+            torch.set_rng_state(saved["torch_rng"])
+            self.history, self.best_epoch = saved["history"], saved["best_epoch"]
+            self.resumed_epochs = len(self.history)
+            best, wait, state = saved["best"], saved["wait"], saved["state"]
+        for epoch in range(len(self.history), epochs):
+            if wait >= 5:
+                break
             check()
             self.net.train()
             costs = []
@@ -176,8 +274,20 @@ class Forecast:
                 self.best_epoch = epoch + 1
             else:
                 wait += 1
-                if wait >= 5:
-                    break
+            if self.checkpoint:
+                self.checkpoint.write(
+                    dict(
+                        current=self.net.state_dict(),
+                        optimizer=optimizer.state_dict(),
+                        rng=rng.bit_generator.state,
+                        torch_rng=torch.get_rng_state(),
+                        history=self.history,
+                        best_epoch=self.best_epoch,
+                        best=best,
+                        wait=wait,
+                        state=state,
+                    )
+                )
         if state is None:
             raise ValueError("未产生有效检查点")
         self.net.load_state_dict(state)
@@ -201,9 +311,10 @@ class Forecast:
             raise ValueError("标签未成熟")
         self.train_tcn(x, y, train, val, epochs, seed, check, active)
         check()
-        self.cal = calibrate(
+        self.cal, self.calibration_audit = guarded_calibration(
             self.neural(x, cal)[..., 0][active[cal]], y[cal][active[cal]]
         )
+        self.fit_controls(x, y, train, val, active, seed, check)
 
         def grouped(ids):
             ids = ids[active[ids].sum(axis=1) >= 2]
@@ -268,6 +379,30 @@ class Forecast:
         outputs["ensemble"] = (ranks(tree) + ranks(p[..., 2])) / (
             2 * use.sum(axis=1, keepdims=True).clip(min=1)
         )
+        if self.comparison is not None:
+            card = self.comparison
+            z = design(x[ids], card)
+            outputs["linear"] = z @ card["ridge"]
+            outputs["linear_probability"] = expit(z @ card["logistic"])
+            rolling = card["rolling"]
+            short = design(x[ids], rolling)
+            outputs["rolling"] = short @ rolling["ridge"]
+            outputs["rolling_probability"] = expit(short @ rolling["logistic"])
+            for key, booster in self.controls.items():
+                outputs["lightgbm_" + key] = booster.predict(
+                    x[ids].reshape(-1, x.shape[-1]), num_threads=2
+                ).reshape(len(ids), n)
+            outputs["tcn_probability"] = outputs["probability"]
+            outputs["tcn_return"] = outputs["expected_return"]
+            outputs["probability"] = (
+                outputs["tcn_probability"]
+                + outputs["linear_probability"]
+                + outputs["lightgbm_probability"]
+            ) / 3
+            outputs["expected_return"] = (
+                outputs["tcn_return"] + outputs["linear"] + outputs["lightgbm_return"]
+            ) / 3
+            outputs.update(predict_targets(x[ids], self.targets))
         if not all(np.isfinite(v).all() for v in outputs.values()):
             raise ValueError("模型产生无效预测")
         return outputs
@@ -278,6 +413,10 @@ class Forecast:
         self.tree.save_model(str(path / "ranker.txt"))
         meta = dict(
             extra,
+            comparison=self.comparison,
+            horizons=self.targets,
+            calibration_audit=self.calibration_audit,
+            resumed_epochs=self.resumed_epochs,
             names=self.names,
             mean=self.avg.tolist(),
             sd=self.sd.tolist(),
@@ -309,5 +448,12 @@ class Forecast:
             torch.load(path / "weights.pt", map_location="cpu", weights_only=True)
         )
         obj.cal = meta["calibration"]
+        obj.targets = meta.get("horizons", {})
+        obj.comparison = meta.get("comparison")
+        if obj.comparison is not None:
+            obj.controls = {
+                k: lgb.Booster(model_str=obj.comparison[k + "_tree"])
+                for k in ("probability", "return")
+            }
         obj.tree = lgb.Booster(model_file=str(path / "ranker.txt"))
         return obj

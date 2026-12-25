@@ -1,0 +1,232 @@
+<script setup lang="ts">
+import { computed, ref } from "vue";
+import TradeTrace from "./TradeTrace.vue";
+import EquityChart from "./EquityChart.vue";
+import Attribution from "./Attribution.vue";
+import ForwardPanel from "./ForwardPanel.vue";
+import {
+  type Api,
+  type Report,
+  type Fill,
+  type Phase,
+  names,
+  pct,
+  money,
+  comparablePair,
+} from "./research";
+const props = defineProps<{
+  api: Api;
+  report: Report;
+  fills: Fill[];
+  selected: string;
+  editable: boolean;
+}>();
+const section = ref<Phase>("backtest");
+const period = computed(() => props.report[section.value]);
+const target = computed(() => period.value.strategies.ensemble.metrics);
+const trace = ref<Fill>();
+</script>
+<template>
+  <section class="top controls">
+    <div class="row segment">
+      <button
+        :class="{ chosen: section === 'backtest' }"
+        @click="section = 'backtest'"
+      >
+        滚动回测</button
+      ><button
+        :class="{ chosen: section === 'paper' }"
+        @click="section = 'paper'"
+      >
+        历史模拟
+      </button>
+    </div>
+
+    <small>回测和历史模拟独立记账，均不计入真实前瞻。</small>
+  </section>
+  <div class="kpis">
+    <div class="card">
+      <small
+        >融合净收益{{
+          period.strategies.ensemble.frozen ? " · 已冻结" : ""
+        }}</small
+      ><b :class="target.net_return < 0 ? 'minus' : 'plus'">{{
+        pct(target.net_return)
+      }}</b>
+    </div>
+    <div class="card">
+      <small>等权基准</small
+      ><b>{{
+        period.strategies.equal.metrics.trades
+          ? pct(period.strategies.equal.metrics.net_return)
+          : "未成交"
+      }}</b>
+    </div>
+    <div class="card">
+      <small>最大回撤</small><b>{{ pct(target.max_drawdown) }}</b>
+    </div>
+    <div class="card">
+      <small>期末净值 · USD</small><b>{{ money(target.final_usd) }}</b>
+    </div>
+  </div>
+  <div class="grid">
+    <EquityChart :period="period" />
+    <section class="card">
+      <h2>准入检查</h2>
+      <b class="verdict">{{
+        report.gate.status === "rejected" ? "未通过" : "未晋升"
+      }}</b>
+      <p>{{ report.gate.reason }}</p>
+      <hr />
+      <p class="minus" v-if="!comparablePair(report.backtest)">
+        基础情景含冻结或无成交的组合，无法认定有效超额。
+      </p>
+      <p v-else>
+        滚动回测净收益差 <b>{{ pct(report.interval.excess) }}</b
+        ><br />95% 区间 {{ pct(report.interval.low) }} 至
+        {{ pct(report.interval.high) }}
+      </p>
+      <p>
+        账本{{ report.reconciled ? "已对平" : "异常" }} · 封存时前瞻
+        {{ report.forward_days }} 天
+      </p>
+      <small>模拟账户独立起算，历史回放不计为真实前瞻。</small>
+    </section>
+  </div>
+  <section class="card">
+    <h2>策略对照</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>策略</th>
+            <th>净收益</th>
+            <th>最大回撤</th>
+            <th>夏普比率</th>
+            <th>成交笔数</th>
+            <th>佣金及滑点 / USD</th>
+            <th>风险状态</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="(s, k) in period.strategies"
+            :key="k"
+            :class="{ focus: k === 'ensemble' }"
+          >
+            <td>{{ names[k] || k }}</td>
+            <td>
+              {{
+                (k === "spy" || k === "equal") && !s.metrics.trades
+                  ? "未成交"
+                  : pct(s.metrics.net_return)
+              }}
+            </td>
+            <td>{{ pct(s.metrics.max_drawdown) }}</td>
+            <td>{{ s.metrics.sharpe?.toFixed(2) ?? "—" }}</td>
+            <td>{{ s.metrics.trades }}</td>
+            <td>{{ money(s.metrics.fee_usd + s.metrics.impact_usd) }}</td>
+            <td>
+              {{
+                s.frozen
+                  ? "只允许减仓"
+                  : k !== "cash" && !s.metrics.trades
+                    ? "未建仓"
+                    : "正常"
+              }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <Attribution
+    :key="report.run_id"
+    :api="api"
+    :rid="report.run_id"
+    :phase="section"
+  />
+  <ForwardPanel
+    v-if="section === 'paper' && report.snapshot.schema === 2 && editable"
+    :key="report.run_id"
+    :rid="report.run_id"
+    :sid="report.snapshot.snapshot"
+    :selected="selected"
+    :editable="editable"
+    :api="api"
+  />
+  <section class="card" v-if="section === 'paper'">
+    <h2>模拟成交与预测追溯</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>成交日</th>
+            <th>股票</th>
+            <th>成交数量</th>
+            <th>价格</th>
+            <th>剩余现金</th>
+            <th>依据</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="e in fills" :key="e.id">
+            <td>{{ e.day }}</td>
+            <td>{{ e.symbol }}</td>
+            <td>{{ e.quantity }}</td>
+            <td>{{ money(e.price_cents / 100) }}</td>
+            <td>{{ money(e.cash_cents / 100) }}</td>
+            <td>
+              <button class="link" @click="trace = e">追溯</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <TradeTrace
+      v-if="trace"
+      :api="api"
+      :rid="report.run_id"
+      :event="trace"
+      :fallback="trace.symbol"
+      @close="trace = undefined"
+    />
+  </section>
+  <section class="card">
+    <h2>数据与验证边界</h2>
+    <p>
+      本次实验使用 {{ report.snapshot.source }}，{{ report.snapshot.start }} 至
+      {{ report.snapshot.end }}，共
+      {{ report.snapshot.rows.toLocaleString() }} 条。
+    </p>
+    <p>
+      样本外成熟预测 {{ report.diagnostics.count }} 条，方向准确率
+      {{ pct(report.diagnostics.hit_rate) }}，同期上涨占比
+      {{ pct(report.diagnostics.up_share) }}。双倍成本时净收益
+      {{ pct(report.stress["2"].net_return) }}。
+    </p>
+    <p
+      v-if="report.diagnostics.direction_ok !== undefined"
+      :class="{ alert: !report.diagnostics.direction_ok }"
+    >
+      <strong>{{
+        report.diagnostics.direction_ok ? "方向检查通过" : "方向检查未通过"
+      }}</strong>
+      · 多数类基线
+      {{ pct(report.diagnostics.majority_accuracy ?? null) }} · 预测上涨占比
+      {{ pct(report.diagnostics.predicted_up_share ?? null) }} · 平衡准确率
+      {{ pct(report.diagnostics.balanced_accuracy ?? null) }} · AUC
+      {{ report.diagnostics.auc?.toFixed(3) ?? "—" }} · MCC
+      {{ report.diagnostics.mcc?.toFixed(3) ?? "—" }}
+    </p>
+    <details>
+      <summary>查看模型与限制</summary>
+      <p v-for="m in report.models" :key="m.model">
+        {{ m.model }} · {{ m.parameters }} 参数 · 最佳轮次
+        {{ m.best_epoch }}
+      </p>
+      <p v-for="line in report.limits" :key="line">{{ line }}</p>
+    </details>
+  </section>
+</template>

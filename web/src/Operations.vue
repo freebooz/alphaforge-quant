@@ -1,0 +1,150 @@
+<script setup lang="ts">
+import { ref, watch } from "vue";
+import JobsTable from "./JobsTable.vue";
+import {
+  type Api,
+  type Page,
+  type Workbench,
+  type Ops,
+  type Job,
+  roles,
+  when,
+} from "./research";
+const props = defineProps<{
+  api: Api;
+  page: Page;
+  bench: Workbench;
+  ops?: Ops;
+  jobs: Job[];
+}>();
+defineEmits<{ open: [id: string] }>();
+const entries = ref<{ at_utc: string; job_id: string; action: string }[]>([]),
+  error = ref(""),
+  search = ref("");
+watch(
+  () => props.bench,
+  async () => {
+    if (props.page !== "audit") return;
+    try {
+      entries.value = await props.api("workbench/audit");
+      error.value = "";
+    } catch (e) {
+      error.value = String(e);
+    }
+  },
+  { immediate: true },
+);
+</script>
+<template>
+  <section class="card" v-if="page === 'resources'">
+    <h2>执行资源</h2>
+    <div class="facts">
+      <span
+        >逻辑核心<b>{{ ops?.cpu_count ?? "—" }}</b></span
+      ><span
+        >CPU 限额<b>{{ ops?.cpu_limit ?? "—" }}</b></span
+      ><span
+        >进程峰值内存 / MB<b>{{ ops?.memory_mb ?? "—" }}</b></span
+      ><span
+        >GPU<b>{{
+          ops?.gpu_available == null
+            ? "未检测"
+            : ops.gpu_available
+              ? "可用"
+              : "不可用"
+        }}</b></span
+      ><span
+        >训练并发<b>{{ ops?.training_concurrency ?? "—" }}</b></span
+      ><span
+        >训练超时 / 秒<b>{{ ops?.max_seconds ?? "—" }}</b></span
+      >
+    </div>
+    <p>
+      后台任务租约 {{ bench.active_lease ? "已占用" : "空闲" }} · Worker 心跳
+      {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }} ·
+      容器内存限额 {{ ops?.container_memory_mb ?? "—" }} MB · 训练内存上限
+      {{ ops?.max_memory_mb ?? "—" }} MB · 最低剩余磁盘
+      {{ ops?.min_free_mb ?? "—" }} MB
+    </p>
+    <h3>最近任务</h3>
+    <JobsTable :jobs="jobs" @open="(id) => $emit('open', id)" />
+  </section>
+  <section class="card" v-if="page === 'audit'">
+    <div class="top">
+      <h2>当前身份 · {{ roles[bench.role] }}</h2>
+      <input
+        type="search"
+        v-model.trim="search"
+        aria-label="查找审计记录"
+        placeholder="事件或对象编号"
+      />
+    </div>
+    <p>
+      实验审批需要独立验证员，回退与风险恢复需要独立风控。最近 100
+      条审计事件仅展示时间、对象和操作。
+    </p>
+    <p v-if="error" class="alert">{{ error }}</p>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>本地时间</th>
+            <th>对象编号</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr
+            v-for="(e, i) in entries.filter((x) =>
+              (x.action + ' ' + x.job_id).includes(search),
+            )"
+            :key="i"
+          >
+            <td>{{ when(e.at_utc) }}</td>
+            <td>{{ e.job_id }}</td>
+            <td>{{ e.action }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="card" v-if="page === 'settings'">
+    <h2>运行环境</h2>
+    <div class="facts">
+      <span
+        >API<b>{{ bench.version }}</b></span
+      ><span
+        >实验协议<b>{{ bench.protocol }}</b></span
+      ><span
+        >数据库<b>{{ bench.storage }}</b></span
+      ><span
+        >Python<b>{{ bench.python }}</b></span
+      ><span
+        >Rust 核心<b>{{ bench.rust ? "已加载" : "未加载" }}</b></span
+      >
+    </div>
+    <p>
+      实盘关闭 · {{ bench.role === "dev" ? "本机免登录" : "身份认证" }} ·
+      影子验证要求 {{ bench.required_days }} 个合格日
+    </p>
+    <p>
+      剩余磁盘 {{ (bench.free_bytes / 2 ** 30).toFixed(2) }} GiB · Worker 心跳
+      {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }}
+    </p>
+    <h3>备份核验</h3>
+    <p v-if="ops?.backup?.available">
+      {{
+        ops.backup.verified_at ? when(ops.backup.verified_at) : "时间未登记"
+      }}
+      · {{ ops.backup.runs ?? "—" }} 个运行
+    </p>
+    <p v-else>当前环境未登记可核验备份。恢复须在独立目录或卷完成。</p>
+    <div class="row">
+      <a class="link" href="/health/ready" target="_blank" rel="noopener"
+        >服务就绪检查</a
+      ><a class="link" href="/health/live" target="_blank" rel="noopener"
+        >进程检查</a
+      ><a class="link" href="/docs" target="_blank" rel="noopener">接口文档</a>
+    </div>
+  </section>
+</template>

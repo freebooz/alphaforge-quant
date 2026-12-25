@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 type Plan = {
+  requested?:boolean;snapshot?:string;submitted_snapshot?:string;trigger?:string[];monitor?:{matured?:number;regime?:string;drift?:number;brier?:number}
   configured: boolean;
   enabled: boolean;
   version: number;
@@ -72,6 +73,7 @@ const props = defineProps<{
   seed: string;
   epochs: number;
   expand?:boolean;
+  editable:boolean;
   annualCost?:number|null;
 }>();
 const emit = defineEmits<{ changed: [] }>();
@@ -126,7 +128,7 @@ async function refresh() {
   account.value = a;
 }
 async function run(action = "") {
-  if (busy.value) return;
+  if (busy.value || (action && !props.editable)) return;
   busy.value = true;
   error.value = "";
   try {
@@ -256,7 +258,8 @@ onBeforeUnmount(() => clearInterval(timer));
             }}</span
           >。夜间补录仅用于研究和到期核验。
         </p>
-        <div class="row">
+        <p v-if="plan.monitor">成熟标签 {{plan.monitor.matured??"—"}} · 市场状态 {{plan.monitor.regime??"—"}} · 漂移 {{plan.monitor.drift??"—"}} · Brier {{plan.monitor.brier??"—"}}</p><p v-if="plan.trigger?.length">训练触发 · {{plan.trigger.join("、")}}</p>
+        <div class="row" v-if="editable">
           <button
             class="plain"
             :disabled="busy || !plan.enabled"
@@ -271,6 +274,7 @@ onBeforeUnmount(() => clearInterval(timer));
           >
             {{ plan.enabled ? "暂停调度" : "继续调度" }}
           </button>
+          <button class="plain" :disabled="busy||!plan.enabled||plan.requested||plan.training?.state!=='done'||plan.submitted_snapshot===plan.snapshot" title="需完成上一轮训练并取得新行情" @click="run('train')">提交重训</button>
           <button
             v-if="['failed', 'cancelled'].includes(plan.training?.state || '')"
             :disabled="busy"
@@ -284,7 +288,7 @@ onBeforeUnmount(() => clearInterval(timer));
           {{ plan.interval_seconds }}
           秒检查一次。暂停会停止后续自动推进，已提交的训练和在途模拟委托保留。新模型先独立观察，不能自行晋升。
         </p>
-        <details>
+        <details v-if="editable">
           <summary>接入下一交易日的行情</summary>
           <p>
             仅使用已获授权的 {{ plan.source }} 日线。服务读取数据目录内的
@@ -376,7 +380,7 @@ onBeforeUnmount(() => clearInterval(timer));
           <p v-if="account.frozen_reason" class="alert">
             已冻结 · {{ account.frozen_reason }}
           </p>
-          <details v-else>
+          <details v-else-if="editable">
             <summary>模拟账户风险控制</summary>
             <p>
               冻结会撤销该账户的在途委托，停止新增敞口并重置连续观察期。恢复需要独立风控复核。
@@ -409,9 +413,9 @@ onBeforeUnmount(() => clearInterval(timer));
       </p>
       <p>
         起始快照 {{ seed || "请先选择已校验的快照" }} ·
-        绑定后保持同一标的池与账户历史。
+        训练 {{epochs}} 轮，年度增量运营费 {{annualCost==null?"未登记":annualCost+" 美元"}}。可在「训练任务」调整实验参数。绑定后保持同一标的池与账户历史。
       </p>
-      <button :disabled="busy || !seed || !Number.isInteger(epochs) || epochs<1 || epochs>50" @click="run('start')">
+      <button v-if="editable" :disabled="busy || !seed || !Number.isInteger(epochs) || epochs<1 || epochs>50" @click="run('start')">
         启用自动模拟
       </button>
     </template>
@@ -472,5 +476,3 @@ onBeforeUnmount(() => clearInterval(timer));
   }
 }
 </style>
-
-

@@ -41,7 +41,7 @@ async def lifespan(_app):
         await asyncio.gather(runner, collector)
 
 
-app = FastAPI(title="AlphaForge Quant", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="AlphaForge Quant", version="1.2.0", lifespan=lifespan)
 
 
 @app.get("/health/live")
@@ -195,12 +195,14 @@ def workbench(request: Request):
         age = None
     with jobs.connect() as db:
         active = jobs.sql(
-            db, "SELECT 1 FROM jobs WHERE state='running' AND lease>? LIMIT 1",
+            db,
+            "SELECT 1 FROM jobs WHERE state='running' AND lease>? LIMIT 1",
             (time.time(),),
         ).fetchone()
         registry = jobs.sql(
-            db, """SELECT m.run_id,m.state,m.version,m.reason FROM model_registry m
-                   JOIN jobs j ON m.run_id=j.run_id ORDER BY j.created_at DESC LIMIT 50"""
+            db,
+            """SELECT m.run_id,m.state,m.version,m.reason FROM model_registry m
+                   JOIN jobs j ON m.run_id=j.run_id ORDER BY j.created_at DESC LIMIT 50""",
         ).fetchall()
     return {
         "role": request.state.role,
@@ -224,9 +226,54 @@ def workbench_audit():
         return [
             dict(row)
             for row in jobs.sql(
-                db, "SELECT at_utc,job_id,action FROM audit ORDER BY at_utc DESC LIMIT 100"
+                db,
+                "SELECT at_utc,job_id,action FROM audit ORDER BY at_utc DESC LIMIT 100",
             )
         ]
+
+
+@api.get("/operations")
+def operations():
+    """Report the container limits rather than the Docker VM's total memory."""
+    cgroup = Path("/sys/fs/cgroup")
+    cpu_limit = memory_mb = None
+    try:
+        quota, period = (cgroup / "cpu.max").read_text().split()
+        if quota != "max" and int(period) > 0:
+            cpu_limit = round(int(quota) / int(period), 2)
+    except (OSError, ValueError):
+        pass
+    try:
+        memory_mb = int((cgroup / "memory.max").read_text()) // 2**20
+    except (OSError, ValueError):
+        pass
+    from .resources import status
+
+    info = status(jobs.ROOT)
+    info.update(container_memory_mb=memory_mb, container_cpus=cpu_limit)
+    if cpu_limit is not None:
+        info["cpu_limit"] = min(info["cpu_limit"] or cpu_limit, cpu_limit)
+    return info
+
+
+@api.get("/data/dynamic")
+def dynamic_results():
+    from .dynamic import summary
+
+    try:
+        return summary(jobs.ROOT)
+    except (OSError, ValueError, KeyError) as exc:
+        raise HTTPException(409, "动态研究结果不完整或校验未通过") from exc
+
+
+@api.get("/data/dynamic/day")
+def dynamic_day(day: str, as_of: str, size: int | None = None):
+    from .dynamic import day_asof
+
+    try:
+        return day_asof(jobs.ROOT, day, as_of, size)
+    except (OSError, ValueError, KeyError, TypeError):
+        raise HTTPException(409, "动态样本不可用，请核对日期、股票池或摘要") from None
 
 
 @api.get("/history")
@@ -496,5 +543,16 @@ api.include_router(paper_api.router)
 api.include_router(auto_api.router)
 app.include_router(api)
 dist = Path(__file__).resolve().parents[1] / "web" / "dist"
+
+
+class WorkspaceFiles(StaticFiles):
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if path in (".", "", "index.html"):
+            # Always revalidate the entry point after deploying a new asset bundle.
+            response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        return response
+
+
 if dist.is_dir():
-    app.mount("/", StaticFiles(directory=dist, html=True), name="web")
+    app.mount("/", WorkspaceFiles(directory=dist, html=True), name="web")

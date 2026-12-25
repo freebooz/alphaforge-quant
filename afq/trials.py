@@ -25,9 +25,15 @@ def encode(x):
 
 
 def submit(db, job_id, params):
+    from .competition import RULES, PROTOCOL
+    from .conditional import SPEC
+
     spec = encode(
         dict(
             version=VERSION,
+            competition=PROTOCOL,
+            followup=SPEC,
+            rules=RULES,
             job_parameters_sha256=digest(params.encode()),
             benchmark="equal",
             primary="ensemble",
@@ -160,6 +166,13 @@ def require_entry(db, run, report):
         raise ValueError("缺少冻结试验登记或已超过研究族预算")
     if not report["snapshot"].get("point_in_time"):
         raise ValueError("缺少逐日历史成分证据，仅供研究")
+    from .competition import RULES, PROTOCOL
+
+    if (
+        trial["spec"].get("competition") != PROTOCOL
+        or trial["spec"].get("rules") != RULES
+    ):
+        raise ValueError("未按当前版本冻结模型对照和退化规则")
     audit = report["validation"]
     if (
         not audit["passed"]

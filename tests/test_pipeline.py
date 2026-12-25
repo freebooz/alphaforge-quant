@@ -333,6 +333,15 @@ def test_import_and_selection(monkeypatch, tmp_path):
         assert a == b and len(c.get("/api/v1/snapshots").json()) == 1
         s = a["snapshot"]
         assert c.get("/api/v1/snapshots/" + s).json() == a
+        bars = f"/api/v1/snapshots/{s}/bars"
+        rows = c.get(bars, params={"symbol": "SPY", "limit": 3}).raise_for_status().json()
+        assert len(rows) == 3 and rows[-1]["date"][:10] == a["end"]
+        assert all(r["symbol"] == "SPY" for r in rows)
+        assert c.get(bars, params={"symbol": "UNKNOWN"}).status_code == 404
+        assert c.get(bars, params={"symbol": "SPY", "limit": 253}).status_code == 422
+        status = c.get("/api/v1/workbench").raise_for_status().json()
+        assert status["role"] == "dev" and status["storage"] == "SQLite"
+        assert not status["registry"] and not status["active_lease"]
         res = c.post(
             "/api/v1/training-runs",
             json={"snapshot_id": s},
@@ -340,5 +349,7 @@ def test_import_and_selection(monkeypatch, tmp_path):
         )
         assert res.status_code == 202
         local = jobs.claim(res.json()["id"])[2]["local"]
+        events = c.get("/api/v1/workbench/audit").raise_for_status().json()
+        assert events and set(events[0]) == {"action", "at_utc", "job_id"}
         _, meta = snapshot(tmp_path, local, True)
         assert meta == a

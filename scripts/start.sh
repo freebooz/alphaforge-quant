@@ -32,12 +32,12 @@ else
   docker compose up -d --no-build --wait --wait-timeout 240
 fi
 base="http://$(docker compose port api 8000)"
-[[ "$base" == http://127.0.0.1:* ]]
+[[ "$base" == http://127.0.0.1:8888 ]]
 curl --noproxy '*' -fsS "$base/health/ready" | grep -q '"ready":true'
-curl --noproxy '*' -fsS "$base/" | grep -q 'id="app"'
+curl --noproxy '*' -fsS "$base/" | grep -q 'afq-workbench'
 docker compose exec -T worker python -m afq doctor
 if [[ "${1:-}" == "--verify" ]]; then
   docker compose exec -T worker python -m pytest -q -p no:cacheprovider
-  docker compose exec -T api python -m afq.smoke
+  docker compose exec -T api python -m afq.smoke --read-only
 fi
 echo "Ready $base | Simulation only"

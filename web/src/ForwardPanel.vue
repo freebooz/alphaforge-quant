@@ -17,8 +17,10 @@ const props = defineProps<{
   rid: string;
   sid: string;
   selected: string;
+  editable:boolean;
   api: <T>(path: string, options?: RequestInit) => Promise<T>;
 }>();
+const emit=defineEmits<{updated:[]}>()
 const busy = ref(false),
   error = ref(""),
   state = ref<State>();
@@ -36,6 +38,7 @@ async function refresh(update = false) {
           }),
         })
       : await props.api<State>(path + "/forward");
+    if(update)emit("updated")
   } catch (e) {
     error.value = String(e);
   } finally {
@@ -67,13 +70,13 @@ onMounted(() => refresh());
         冻结原因 · {{ state.frozen_reason }}
       </p>
       <p v-if="state.managed">
-        此账户由自动计划维护。请在「计划与信号」查看当日记录或提交日线。
+        此账户由自动计划维护。请在「自动交易计划」查看当日记录或提交日线。
       </p>
       <p v-else>
-        从「数据与快照」选择包含相同历史记录的后续快照。历史补录不累计前瞻天数，冲突数据将冻结账户。
+        从「数据快照」选择包含相同历史记录的后续快照。历史补录不累计前瞻天数，冲突数据将冻结账户。
       </p>
       <button
-        v-if="!state.managed"
+        v-if="!state.managed && editable"
         :disabled="busy || !selected || state.snapshot === selected"
         @click="refresh(true)"
       >
@@ -84,7 +87,7 @@ onMounted(() => refresh());
       <p>
         从实验结束日建立独立账户，跟踪主模型和增量模型的未到期预测。未获准入的模型仅做观察。
       </p>
-      <button :disabled="busy" @click="refresh(true)">初始化观察账户</button>
+      <button v-if="editable" :disabled="busy" @click="refresh(true)">初始化观察账户</button>
     </template>
     <p v-else-if="busy">正在核对账户…</p>
   </section>

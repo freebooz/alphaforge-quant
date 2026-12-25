@@ -7,7 +7,7 @@ from uuid import uuid4
 import httpx
 
 
-def smoke(*, fixture=False, resume=None):
+def smoke(*, fixture=False, resume=None, read_only=False):
     origin = os.environ.get("AFQ_URL", "http://127.0.0.1:8000")
     if httpx.URL(origin).host not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("只允许本机验证")
@@ -24,6 +24,18 @@ def smoke(*, fixture=False, resume=None):
 
         def get(path):
             return client.get("/api/v1/" + path).raise_for_status().json()
+
+        if read_only:
+            assert get("workbench")["storage"] == "PostgreSQL"
+            runs = [j["run_id"] for j in get("jobs") if j["state"] == "done"]
+            if runs:
+                rid = runs[0]
+                report = get("evaluations/" + rid)
+                assert report["run_id"] == rid and not report["live_enabled"]
+                assert get("evaluations/" + rid + "/evidence")["snapshot"] == report["snapshot"]["snapshot"]
+                get("paper/" + rid + "/ledger")
+            print("HTTP OK | read only | completed experiments", len(runs))
+            return
 
         headers = {"Idempotency-Key": uuid4().hex}
         params = {"epochs": 1}
@@ -111,5 +123,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--fixture", action="store_true")
     parser.add_argument("--resume")
+    parser.add_argument("--read-only", action="store_true")
     opts = parser.parse_args()
-    smoke(fixture=opts.fixture, resume=opts.resume)
+    smoke(fixture=opts.fixture, resume=opts.resume, read_only=opts.read_only)

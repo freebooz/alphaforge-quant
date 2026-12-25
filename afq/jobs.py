@@ -13,7 +13,8 @@ import threading
 import time
 import traceback
 from uuid import uuid4
-from .data import utc, save, snapshot, digest, load
+from .data import utc, snapshot, digest, load
+from .resources import resident_mb, worker_state
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = Path(os.getenv("AFQ_DATA_DIR", BASE / "afq-data")).resolve()
@@ -176,7 +177,20 @@ def cancel(jid):
 
 def claim(job=None):
     with connect() as db:
+        # Serialize admission only, never hold a database lock while training.
+        if isinstance(db, sqlite3.Connection):
+            db.execute("BEGIN IMMEDIATE")
+        elif not sql(
+            db, "SELECT pg_try_advisory_xact_lock(120042) AS owned"
+        ).fetchone()["owned"]:
+            return None
         current = time.time()
+        if sql(
+            db,
+            "SELECT 1 FROM jobs WHERE state='running' AND lease>=? LIMIT 1",
+            (current,),
+        ).fetchone():
+            return None
         query = (
             "SELECT * FROM jobs WHERE (state='queued' OR (state='running' AND lease<?))"
         )
@@ -184,7 +198,12 @@ def claim(job=None):
         if job:
             query += " AND id=?"
             args.append(job)
-        row = sql(db, query + " ORDER BY created_at LIMIT 1", tuple(args)).fetchone()
+        row = sql(
+            db,
+            query
+            + " ORDER BY CASE WHEN job_key LIKE 'auto-%' THEN 0 ELSE 1 END,created_at LIMIT 1",
+            tuple(args),
+        ).fetchone()
         if not row:
             return None
         token = uuid4().hex
@@ -209,6 +228,7 @@ class Budget:
         self.job, self.owner = job, owner
         self.deadline = time.monotonic() + int(os.getenv("AFQ_MAX_SECONDS", "3600"))
         self.minimum = int(os.getenv("AFQ_MIN_FREE_MB", "512")) * 1024**2
+        self.max_memory = int(os.getenv("AFQ_MAX_MEMORY_MB", "3072"))
         self.next_poll = 0.0
 
     def check(self):
@@ -220,6 +240,8 @@ class Budget:
         self.next_poll = now + 1
         if shutil.disk_usage(ROOT).free < self.minimum:
             raise RuntimeError("磁盘余量不足，停止训练")
+        if (resident_mb() or 0) > self.max_memory:
+            raise RuntimeError("工作进程内存超出预算，停止训练")
         with connect() as db:
             if not sql(
                 db,
@@ -263,6 +285,7 @@ def run_one(jid=None):
 
     def heartbeat():
         while not stop.wait(30):
+            worker_state(ROOT)
             with connect() as db:
                 res = sql(
                     db,
@@ -313,6 +336,6 @@ def run_one(jid=None):
 
 def worker():
     while True:
-        save(ROOT / "worker.json", {"time": time.time(), "mode": "paper"})
+        worker_state(ROOT)
         if not run_one():
             time.sleep(2)

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed} from 'vue'
-import {type Report,pct,pp,gates,gateHint,limit,comparable} from './research'
+import {type Report,pct,pp,gates,gateHint,limit,comparablePair} from './research'
 import Icon from './Icon.vue'
 const props=defineProps<{report:Report}>()
 defineEmits<{profit:[];rules:[]}>()
@@ -10,7 +10,7 @@ const rows=computed(()=>{
     ['账本一致性',r.reconciled?'已对平':'异常',r.reconciled],
     ['方向验证',d.direction_ok==null?'无记录':d.direction_ok?'已通过':d.hit_rate<=(d.majority_accuracy??0)?'未超过基线':'方向退化',d.direction_ok],
     ['回撤低于 '+pct(limit(r)).replace('.00%','%'),pct(dd),dd<limit(r)],
-    ['95% 区间下界',comparable(r.backtest)?pp(r.interval.low)+' pp':'等权未成交',comparable(r.backtest)&&r.interval.low>0],
+    ['95% 区间下界',comparablePair(r.backtest)?pp(r.interval.low)+' pp':'不可比',comparablePair(r.backtest)&&r.interval.low>0],
     ['真实前瞻',r.forward_days+' / 126 日',r.forward_days>=126],
   ] as const
 })

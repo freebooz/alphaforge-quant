@@ -19,9 +19,18 @@ def main():
         sock.bind(("127.0.0.1", 0))
         os.environ.pop("AFQ_DB_HOST", None)
         os.environ.update(AFQ_MODE="paper", AFQ_DATA_DIR=temp, AFQ_DEV_MODE="1")
-        from afq.api import app
+        from afq.api import app, WorkspaceFiles
         from afq import jobs
         from tests.test_pipeline import fixture
+
+        if build := os.getenv("AFQ_TEST_WEB_DIST"):
+            dist = Path(build).resolve(strict=True)
+            if not (dist / "index.html").is_file():
+                raise FileNotFoundError(dist / "index.html")
+            app.router.routes[:] = [
+                route for route in app.router.routes if getattr(route, "name", None) != "web"
+            ]
+            app.mount("/", WorkspaceFiles(directory=dist, html=True), name="web")
 
         jobs.migrate()
         assert jobs.ROOT == Path(temp).resolve()

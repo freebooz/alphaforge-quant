@@ -7,7 +7,7 @@ import re
 import numpy as np
 import pandas as pd
 
-from . import jobs
+from . import jobs, monitor
 from .data import HORIZON, features, reopen, sessions, utc, validate, symbol_axis
 from .execution import Ledger, Order, execute
 from .data import digest
@@ -18,6 +18,78 @@ from .signals import decide
 
 def encode(value):
     return json.dumps(value, ensure_ascii=False, allow_nan=False, sort_keys=True)
+
+
+def stop_status(db=None):
+    if db is None:
+        with jobs.connect() as db:
+            return stop_status(db)
+    row = jobs.sql(
+        db, "SELECT version,frozen,reason FROM paper_stop WHERE id=1"
+    ).fetchone()
+    if not row:
+        raise ValueError("全局风险状态缺失")
+    return dict(
+        version=row["version"], frozen=bool(row["frozen"]), reason=row["reason"]
+    )
+
+
+def lock_stop(db, stop):
+    # Serialize account commits with emergency stops, including a freeze-resume race.
+    if not jobs.sql(
+        db,
+        "UPDATE paper_stop SET version=version WHERE id=1 AND version=? AND frozen=?",
+        (stop["version"], int(stop["frozen"])),
+    ).rowcount:
+        raise ValueError("全局风控版本已变化")
+
+
+def emergency(version, action, reason, actor):
+    """Global release never clears the individual account freeze."""
+    if action not in ("freeze", "resume") or not reason.strip():
+        raise ValueError("需要有效操作和原因")
+    if actor not in ("risk", "research", "dev") or (
+        action == "resume" and actor != "risk"
+    ):
+        raise ValueError("全局恢复需要独立风控权限")
+    frozen = int(action == "freeze")
+    with jobs.connect() as db:
+        if not jobs.sql(
+            db,
+            """UPDATE paper_stop SET version=version+1,frozen=?,reason=?
+                   WHERE id=1 AND version=? AND frozen<>?""",
+            (frozen, reason, version, frozen),
+        ).rowcount:
+            raise ValueError("全局控制版本或状态冲突")
+        if frozen:
+            rows = jobs.sql(
+                db, "SELECT run_id,version,body FROM paper_accounts ORDER BY run_id"
+            ).fetchall()
+            for row in rows:
+                run = row["run_id"]
+                try:
+                    state = json.loads(row["body"])
+                    book = Ledger.restore(state["ledger"])
+                    book.freeze("全局紧急停止 · " + reason)
+                    state.update(
+                        pending=None,
+                        ledger=book.dump(),
+                        qualified_days=0,
+                        risk_epoch=state.get("risk_epoch", 0) + 1,
+                    )
+                    replace(db, run, row["version"], state)
+                except (KeyError, TypeError, ValueError, OverflowError):
+                    # A damaged account may not prevent the global kill switch.
+                    jobs.audit(
+                        db, run, "freeze-conflict", "全局冻结生效，个别账本需单独复核"
+                    )
+        jobs.audit(
+            db,
+            "paper",
+            "global-" + action,
+            encode(dict(actor=actor, reason=reason, version=version)),
+        )
+        return stop_status(db)
 
 
 def status(run):
@@ -53,6 +125,14 @@ def status(run):
             pending=counts["total"] - counts["matured"],
             matured=counts["matured"],
             nav_cents=state["nav"],
+            net_return=state["nav"] / CAPITAL - 1,
+            daily_return=state.get("daily_return"),
+            daily_pnl_cents=state.get("daily_pnl_cents"),
+            max_drawdown=state.get("max_drawdown", 0 if row["version"] == 0 else None),
+            gross_exposure=(state["nav"] - book.cash - book.receivable) / state["nav"],
+            loss_streak=state.get("loss_streak", 0),
+            model_health=state.get("feedback"),
+            global_stop=stop_status(db),
             cash_cents=book.cash,
             receivable_cents=book.receivable,
             positions=dict(zip(state["axis"], book.qty, strict=True)),
@@ -96,6 +176,8 @@ def initialize(run, report):
         forward_days=0,
         nav=CAPITAL,
         peak=CAPITAL,
+        max_drawdown=0.0,
+        loss_streak=0,
         pending=None,
         ledger=Ledger(CAPITAL, len(axis)).dump(),
     )
@@ -151,7 +233,7 @@ def mature(db, run, dates, axis, y, sid, stamp):
         )
 
 
-def update_book(book, panel, i, day, pending, axis):
+def update_book(book, panel, i, day, pending, axis, *, prior_nav=None):
     def field(name):
         return panel[name].iloc[i].tolist()
 
@@ -173,15 +255,23 @@ def update_book(book, panel, i, day, pending, axis):
         order = Order(**pending["order"])
         order.quantity = [q * s for q, s in zip(order.quantity, splits, strict=True)]
         limits = [v * s for v, s in zip(pending["capacity"], splits, strict=True)]
-        events = execute(
-            book,
-            order,
-            [round(p * 100) for p in field("open")],
-            limits,
-            axis,
-            day,
-            pending["decision"],
-        )
+        opens = [round(p * 100) for p in field("open")]
+        relevant = [q or h for q, h in zip(order.quantity, book.qty, strict=True)]
+        if monitor.abnormal(panel, i, "open", np.array(relevant, dtype=bool)):
+            book.freeze("开盘异常跳空，暂停模拟交易")
+        if prior_nav and book.nav(opens) <= prior_nav * (1 - monitor.DAILY_STOP):
+            book.freeze("开盘损失达到限制")
+        if book.frozen_reason:
+            events.append(
+                dict(
+                    day=day,
+                    decision=pending["decision"],
+                    status="cancelled",
+                    reason=book.frozen_reason,
+                )
+            )
+        else:
+            events = execute(book, order, opens, limits, axis, day, pending["decision"])
     for event in events:
         if "quantity" in event:
             positions[axis.index(event["symbol"])] += event["quantity"]
@@ -238,6 +328,17 @@ def fingerprint(state):
                 nav=state["nav"],
                 peak=state["peak"],
                 ledger=ledger,
+                **{
+                    k: state[k]
+                    for k in (
+                        "loss_streak",
+                        "max_drawdown",
+                        "feedback",
+                        "daily_return",
+                        "daily_pnl_cents",
+                    )
+                    if k in state
+                },
             )
         ).encode()
     )
@@ -360,9 +461,16 @@ def process(run, sid, report, version, state, entry, owner):
     if stamp < cal.close.iloc[0] + pd.Timedelta(minutes=5):
         raise ValueError("未到收盘决策时刻")
     book = Ledger.restore(state["ledger"])
+    stop = stop_status()
+    if stop["frozen"]:
+        book.freeze("全局紧急停止 · " + stop["reason"])
     state["target"] = report["protocol"].get(
         "target_exposure", TARGET if report["protocol"]["version"] == VERSION else GROSS
     )
+    blockers = report.get("competition", {}).get("blockers", [])
+    approved = report["diagnostics"]["direction_ok"] and not blockers
+    if not approved and entry["state"] == "paper":
+        book.freeze("模型准入或退化检查未通过")
     if state["pending"] and (
         entry["state"] != "paper"
         or state["pending"].get("model_version") != entry["version"]
@@ -372,14 +480,22 @@ def process(run, sid, report, version, state, entry, owner):
     for i in range(dates.get_loc(pd.Timestamp(state["day"])) + 1, len(dates)):
         day = str(dates[i].date())
         unverified = bool(state["pending"]) and (
-            "archive" in meta.get("feed", {})
+            bool(book.frozen_reason)
+            or state["pending"].get("stop_version", 0) != stop["version"]
+            or "archive" in meta.get("feed", {})
             or i != len(dates) - 1
             or not timely(
                 meta, state["snapshot"], stamp, cal.close.iloc[0], cal.open.iloc[1]
             )
         )
         events = update_book(
-            book, panel, i, day, None if unverified else state["pending"], axis
+            book,
+            panel,
+            i,
+            day,
+            None if unverified else state["pending"],
+            axis,
+            prior_nav=state["nav"],
         )
         if unverified:
             events.append(
@@ -387,19 +503,30 @@ def process(run, sid, report, version, state, entry, owner):
                     day=day,
                     decision=state["pending"]["decision"],
                     status="cancelled",
-                    reason="缺少及时批次，取消在途模拟委托",
+                    reason="行情或风控状态不允许执行，取消在途模拟委托",
                 )
             )
             book.freeze("未核验行情不能模拟在途成交")
         closes = np.rint(panel["close"].iloc[i].to_numpy() * 100).astype(int).tolist()
         nav = book.nav(closes)
-        state.update(pending=None, nav=nav, peak=max(nav, state["peak"]), day=day)
-        if nav <= state["peak"] * (1 - FREEZE):
-            book.freeze("模拟账户达到最大回撤限制")
+        state.update(pending=None, day=day)
+        breach = monitor.mark_to_market(state, nav)
+        if breach:
+            book.freeze(breach)
+        if monitor.abnormal(panel, i, "close", np.asarray(book.qty) > 0):
+            book.freeze("持仓出现异常行情")
         records.append(
             dict(
                 day=day,
                 events=events,
+                daily_pnl_cents=state["daily_pnl_cents"],
+                daily_return=state["daily_return"],
+                max_drawdown=state["max_drawdown"],
+                loss_streak=state["loss_streak"],
+                gross_exposure=(nav - book.cash - book.receivable) / nav,
+                transaction_cost_cents=sum(
+                    e.get("fee_cents", 0) + e.get("impact_cents", 0) for e in events
+                ),
                 nav_cents=nav,
                 cash_cents=book.cash,
                 receivable_cents=book.receivable,
@@ -413,6 +540,10 @@ def process(run, sid, report, version, state, entry, owner):
     prior_days = state.get("qualified_days", 0)
     state["qualified_days"] = 0
     archive = "archive" in meta.get("feed", {})
+    health = monitor.feedback(run, panel, names, x, y, report)
+    state["feedback"] = health
+    if health["blockers"] and entry["state"] == "paper":
+        book.freeze("模型保护 · " + health["blockers"][0])
     if stamp < cal.open.iloc[1] or archive:
         forecasts = predict(run, report, axis, x, names, day, sid, stamp.isoformat())
         generated = pd.Timestamp(utc())
@@ -420,6 +551,8 @@ def process(run, sid, report, version, state, entry, owner):
             raise ValueError("超过下次开盘时间")
         for p in forecasts:
             p["recorded_at"] = generated.isoformat()
+            p["as_of"] = pd.Timestamp(new["available_at"].max()).isoformat()
+            p["expires_at"] = cal.open.iloc[1].isoformat()
             if archive:
                 p["environment"] = "archive-replay"
         if not archive:
@@ -429,7 +562,12 @@ def process(run, sid, report, version, state, entry, owner):
         on_time = len(records) == 1 and timely(
             meta, state["snapshot"], stamp, cal.close.iloc[0], cal.open.iloc[1]
         )
-        qualified = on_time and entry["state"] == "shadow" and not book.frozen_reason
+        qualified = (
+            on_time
+            and entry["state"] == "shadow"
+            and not book.frozen_reason
+            and approved
+        )
         if qualified:
             state["qualified_days"] = prior_days + 1
         records[-1].update(
@@ -445,17 +583,26 @@ def process(run, sid, report, version, state, entry, owner):
                 closes,
                 str(cal.index[1].date()),
                 entry,
-                report["diagnostics"]["direction_ok"],
+                approved,
                 on_time,
             ),
         )
+        if state["pending"]:
+            state["pending"]["stop_version"] = stop["version"]
     state.update(snapshot=sid, ledger=book.dump())
-    records[-1].update(checkpoint=fingerprint(state), pending=state["pending"])
+    records[-1].update(
+        checkpoint=fingerprint(state),
+        pending=state["pending"],
+        frozen_reason=book.frozen_reason,
+        model_health=health,
+        stop_version=stop["version"],
+    )
     with jobs.connect() as db:
         if owner:
             from .automation import assert_owner
 
             assert_owner(db, owner)
+        lock_stop(db, stop)
         if not jobs.sql(
             db,
             "UPDATE model_registry SET version=version WHERE run_id=? AND version=? AND state=?",
@@ -489,6 +636,9 @@ def control(run, version, action, reason, actor):
     elif action == "resume" and actor == "risk" and book.frozen_reason:
         from .registry import get
 
+        stop = stop_status()
+        if stop["frozen"]:
+            raise ValueError("全局紧急停止尚未解除")
         if get(run)["state"] in ("rejected", "quarantined"):
             raise ValueError("候选模型未获准入")
         reconcile(run, state, jobs.sealed_report(run))
@@ -505,6 +655,8 @@ def control(run, version, action, reason, actor):
         raise ValueError("无效状态或无权操作")
     state["ledger"] = book.dump()
     with jobs.connect() as db:
+        if action == "resume":
+            lock_stop(db, stop)
         replace(db, run, version, state)
         jobs.audit(
             db, run, action, encode(dict(actor=actor, reason=reason, version=version))

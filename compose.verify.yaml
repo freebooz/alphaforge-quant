@@ -1,0 +1,4 @@
+# Isolated tests run on the container loopback and never publish a second port.
+services:
+  api:
+    ports: !reset []

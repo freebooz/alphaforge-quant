@@ -48,6 +48,7 @@ def configure(db):
     db.execute("GRANT SELECT,INSERT,UPDATE ON automation,market_checks TO afq_api")
     db.execute("GRANT SELECT,INSERT ON daily_feed,archive_receipts TO afq_api")
     db.execute("GRANT SELECT,INSERT,UPDATE ON paper_accounts TO afq_api")
+    db.execute("GRANT SELECT,UPDATE ON paper_stop TO afq_api")
     db.execute(
         "GRANT SELECT,INSERT ON paper_days,paper_forecasts,paper_actuals TO afq_api"
     )

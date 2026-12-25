@@ -24,7 +24,7 @@ class Start(BaseModel):
 class Action(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     version: int = Field(ge=0)
-    action: Literal["pause", "continue", "retry"]
+    action: Literal["pause", "continue", "retry", "train"]
 
 
 class DayBatch(BaseModel):
