@@ -239,6 +239,13 @@ def test_contiguous_shadow_requires_mature_results_and_excess(tmp_path, monkeypa
     symbols = meta["axis"][:-1]
     _, account = forward.account(rid)
 
+    from afq import trials
+
+    before = str((dates[0] - pd.Timedelta(days=1)).date())
+    with jobs.connect() as db:
+        trials.reserve(db, rid, before, before + "T17:00:00Z")
+    report["protocol"]["execution_checks"] = True
+
     # Immutable synthetic days allow an independent mature-label recomputation.
     def predictions():
         shape = (len(dates), len(symbols))
@@ -289,6 +296,7 @@ def test_contiguous_shadow_requires_mature_results_and_excess(tmp_path, monkeypa
                 pid = f"{rid}-{day}-{s}-forward"
                 p = dict(
                     id=pid,
+                    eligible=True,
                     decision=day,
                     symbol=s,
                     model="fold-4",
@@ -312,6 +320,15 @@ def test_contiguous_shadow_requires_mature_results_and_excess(tmp_path, monkeypa
     )
     assert not result["passed"] and not result["diagnostics"]["direction_ok"]
     assert result["ensemble"]["trades"] > 0 and result["interval"]["excess"] == 0
+    assert not result["sealed"]
+    supervision.finalize(rid, report)
+    supervision.finalize(rid, report)
+    assert supervision.review(rid, report)["sealed"]
+    with jobs.connect() as db:
+        assert (
+            jobs.sql(db, "SELECT count(*) AS n FROM forward_verdicts").fetchone()["n"]
+            == 1
+        )
     with jobs.connect() as db:
         jobs.sql(db, "DELETE FROM paper_actuals WHERE run_id=?", (rid,))
     with pytest.raises(ValueError, match="到期预测"):

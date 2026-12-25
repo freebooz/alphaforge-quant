@@ -62,7 +62,7 @@ def _verify(root, run, expected_seal):
     legacy = protocol["version"] == LEGACY
     if (
         not legacy
-        and protocol["version"] not in (VERSION,PREVIOUS)
+        and protocol["version"] not in (VERSION, PREVIOUS)
         or protocol != report["protocol"]
         or run != report["run_id"]
         or run != protocol["run_id"]
@@ -81,10 +81,16 @@ def _verify(root, run, expected_seal):
         or (not legacy and axis != protocol["axis"])
     ):
         raise ValueError("行情快照与研究协议不一致")
-    if protocol["version"]==VERSION:
-        if set(report["validation"]["costs"])!={"0","1","2","3"} or not report["coverage"]["mature_oos"]:
+    if protocol["version"] == VERSION:
+        if (
+            set(report["validation"]["costs"]) != {"0", "1", "2", "3"}
+            or not report["coverage"]["mature_oos"]
+        ):
             raise ValueError("缺少时点样本或成本对照")
-        if report["gate"]["status"]=="candidate" and not report["validation"]["passed"]:
+        if (
+            report["gate"]["status"] == "candidate"
+            and not report["validation"]["passed"]
+        ):
             raise ValueError("盈利验证与候选状态不一致")
     notes = load(out / "models.json")
     if notes != report["models"] or [m["model"] for m in notes] != list(TAGS):

@@ -76,6 +76,14 @@ try {
   await page.getByText(/年化跟踪误差/).waitFor();
   await text("分年收益、回撤与拒单分析").click();
   await text("数据与快照").click();
+  await text("跨市场日线分区").waitFor();
+  const archive = page.getByTitle("核对该来源的交易日").first();
+  if (await archive.count()) {
+    await archive.click();
+    await page.getByTestId("coverage").waitFor();
+    await page.getByTestId("market-data").locator("tbody tr").first().locator("button").last().click();
+    await page.getByText(/校验通过 ·/).first().waitFor();
+  }
   await text("可用快照").waitFor();
   await text("选用").click();
   await text("取消选择").click();
@@ -86,6 +94,11 @@ try {
   const file = await download;
   assert.equal(file.suggestedFilename(), "AFQ-" + id + ".md");
   assert.equal(await readFile(await file.path(), "utf8"), evidence.report);
+  await text("盈利验证").click();
+  await text("成本、风险与模型增益").waitFor();
+  if ((await get("/api/v1/evaluations/"+id)).validation) {
+    await text("3 倍").waitFor();
+  }
   await text("风控与账本").click();
   let rejected = false;
   for (const job of experiments.slice(0, 10)) {
@@ -94,6 +107,8 @@ try {
     await page.getByLabel("选择实验").selectOption(job.run_id);
     await text("查看输入").click();
     await text("查看决策日特征").waitFor();
+    await page.keyboard.press("Escape");
+    await page.locator("dialog").waitFor({state:"hidden"});
     rejected = true;
     break;
   }

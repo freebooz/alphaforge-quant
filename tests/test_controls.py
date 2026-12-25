@@ -99,19 +99,23 @@ def test_checkpoint_cancel_and_time_budget(tmp_path, monkeypatch):
 def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
     local_env(monkeypatch, tmp_path)
     jobs.migrate()
-    jid=jobs.submit("review-capabilities",1,True)
-    _,run,params=jobs.claim(jid)
+    jid = jobs.submit("review-capabilities", 1, True)
+    _, run, params = jobs.claim(jid)
     with jobs.connect() as db:
-        jobs.sql(db,"UPDATE jobs SET run_id=?,state='done' WHERE id=?",(run,jid))
+        jobs.sql(db, "UPDATE jobs SET run_id=?,state='done' WHERE id=?", (run, jid))
         jobs.sql(
             db,
             "INSERT INTO model_registry VALUES(?,?,?,?)",
             (run, "candidate", 0, "test"),
         )
     report = {
-        "protocol": {"version": VERSION, "trial":params["trial"]},
-        "snapshot": {"end":"2020-01-01","point_in_time":True},
-        "validation":{"passed":True,"blockers":[],"costs":{k:{"passed":True} for k in ("1","2","3")}},
+        "protocol": {"version": VERSION, "trial": params["trial"]},
+        "snapshot": {"end": "2020-01-01", "point_in_time": True},
+        "validation": {
+            "passed": True,
+            "blockers": [],
+            "costs": {k: {"passed": True} for k in ("1", "2", "3")},
+        },
         "diagnostics": {"direction_ok": True},
         "gate": {"status": "candidate"},
         "interval": {"low": 0.03},

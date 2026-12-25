@@ -90,7 +90,9 @@ def test_nightly_backfill_never_enters_order_queue(tmp_path, monkeypatch):
         ).fetchone()
         assert json.loads(observed["body"])["environment"] == "archive-replay"
         assert (
-            jobs.sql(db, "SELECT COUNT(*) AS n FROM feed_candidates WHERE lane='archive'").fetchone()["n"]
+            jobs.sql(
+                db, "SELECT COUNT(*) AS n FROM feed_candidates WHERE lane='archive'"
+            ).fetchone()["n"]
             == 1
         )
 

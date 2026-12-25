@@ -63,19 +63,50 @@ def write_report(out, r):
                     ]
                 )
     if "validation" in r:
-        v=r["validation"]
-        eligible=r["coverage"]
-        lines.extend(["","## 时点资格与研究记录","",
-            f"当日成分样本 {eligible['eligible_cells']} / {eligible['total_cells']}，成熟样本外 {eligible['mature_oos']}。月末成熟决策 {v['mature_decisions']} 次。",
-            f"本次目标 {r['protocol']['target_exposure']:.0%}，硬上限 {r['protocol']['gross_budget']:.0%}。历史回放不具备独立终检资格。",
-            f"研究族校正下界 {v['adjusted_interval']['low']:.2%}。未扣订阅、计算与其他运营成本。",
-            "","## 同成本压力对照",""])
-        for multiplier,g in v["costs"].items():
-            rows=g["strategies"]
-            a,b=[rows[k]["metrics"] for k in ("ensemble","equal")]
-            lines.append(f"- {multiplier} 倍。融合 {a['net_return']:.2%}，等权 {b['net_return']:.2%}，差额 {percent(g['excess'])}，融合拒单 {a['rejects']} 笔。")
-        lines.extend(["",*[f"- 阻断原因 · {msg}" for msg in v["blockers"]]])
-        lines.extend(["",f"增量相对全量历史模拟差额 {v['evolution']['difference']:.2%}。未自动晋升。"])
+        v = r["validation"]
+        eligible = r["coverage"]
+        lines.extend(
+            [
+                "",
+                "## 时点资格与研究记录",
+                "",
+                f"当日成分样本 {eligible['eligible_cells']} / {eligible['total_cells']}，成熟样本外 {eligible['mature_oos']}。月末成熟决策 {v['mature_decisions']} 次。",
+                f"本次目标 {r['protocol']['target_exposure']:.0%}，硬上限 {r['protocol']['gross_budget']:.0%}。历史回放不具备独立终检资格。",
+                f"研究族校正下界 {v['adjusted_interval']['low']:.2%}。各策略收益表只扣交易成本。",
+                "",
+                "## 同成本压力对照",
+                "",
+            ]
+        )
+        for multiplier, g in v["costs"].items():
+            rows = g["strategies"]
+            a, b = [rows[k]["metrics"] for k in ("ensemble", "equal")]
+            lines.append(
+                f"- {multiplier} 倍。融合 {a['net_return']:.2%}，等权 {b['net_return']:.2%}，差额 {percent(g['excess'])}，融合拒单 {a['rejects']} 笔。"
+            )
+        for key, title in [
+            ("one_session_late", "延迟一交易日"),
+            ("capacity_half", "容量减半"),
+            ("open_gap_100bp", "开盘价上移 1%"),
+        ]:
+            scenario = v.get("execution", {}).get(key)
+            if scenario:
+                lines.append(
+                    f"- {title}，相对等权 {percent(scenario['excess'])}，{'通过' if scenario['passed'] else '未通过'}。"
+                )
+        if v["operational_costs_included"]:
+            lines.append(
+                f"- 另扣年度增量运营费用 {v['annual_cost_usd']} 美元，按 252 日折算。主策略收益 {percent(v['after_operations_return'])}，相对等权 {percent(v['after_operations_excess'])}。"
+            )
+        else:
+            lines.append("- 未登记年度运营成本，不能推断全成本盈利。")
+        lines.extend(["", *[f"- 阻断原因 · {msg}" for msg in v["blockers"]]])
+        lines.extend(
+            [
+                "",
+                f"增量相对全量历史模拟差额 {v['evolution']['difference']:.2%}。未自动晋升。",
+            ]
+        )
     lines.extend(
         [
             "",

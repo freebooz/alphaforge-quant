@@ -65,23 +65,29 @@ def review(run, report):
     if state is None:
         return result
     reconcile(run, state, report)
-    plan=trials.plan(run)
-    result.update(plan=plan,sealed=False)
-    if plan and state["day"]>plan["last_day"]:
-        result["reason"]="已超过冻结终检窗口，禁止滑动重测"
+    plan = trials.plan(run)
+    result.update(plan=plan, sealed=False)
+    prior = None
+    if plan:
         with jobs.connect() as db:
-            prior=jobs.sql(db,"SELECT evidence FROM forward_verdicts WHERE run_id=?",(run,)).fetchone()
+            prior = jobs.sql(
+                db, "SELECT evidence FROM forward_verdicts WHERE run_id=?", (run,)
+            ).fetchone()
+    if plan and state["day"] > plan["last_day"]:
+        result["reason"] = "已超过冻结终检窗口，禁止滑动重测"
         if prior:
-            result.update(sealed=True,previous_verdict=json.loads(prior["evidence"]))
+            result.update(sealed=True, previous_verdict=json.loads(prior["evidence"]))
         return result
     days = window(run, state)
     if plan:
-        days=[d for d in days if d[0]>=plan["first_day"]]
+        days = [d for d in days if d[0] >= plan["first_day"]]
     result["qualified"] = len(days)
     if len(days) < FORWARD_MIN:
+        if prior:
+            result.update(sealed=True, previous_verdict=json.loads(prior["evidence"]))
         return result
-    if plan and (days[0][0]!=plan["first_day"] or days[-1][0]!=plan["last_day"]):
-        result["reason"]="实际日期与冻结终检不一致"
+    if plan and (days[0][0] != plan["first_day"] or days[-1][0] != plan["last_day"]):
+        result["reason"] = "实际日期与冻结终检不一致"
         return result
     raw, _ = reopen(jobs.ROOT, state["snapshot"])
     panel, names, x, y = features(raw)
@@ -105,8 +111,8 @@ def review(run, report):
     from .models import Forecast
 
     net = Forecast.reload(jobs.ROOT / "runs" / run / "models" / "fold-4", names, axis)
-    active=eligibility(panel)
-    extras={"active":active} if "member" in panel else {}
+    active = eligibility(panel)
+    extras = {"active": active} if "member" in panel else {}
     predictions = net.predict(x, np.arange(start, len(dates)), names, **extras)
     for i, row in enumerate(rows):
         t, j = divmod(i, len(axis) - 1)
@@ -119,7 +125,7 @@ def review(run, report):
             or p["decision"] != day
             or p["symbol"] != axis[j]
             or p["recorded_at"] != recorded
-            or (plan and bool(p.get("eligible"))!=bool(active[start+t,j]))
+            or (plan and bool(p.get("eligible")) != bool(active[start + t, j]))
             or any(
                 not np.isclose(p[k], v[t, j], atol=1e-6, rtol=1e-5)
                 for k, v in predictions.items()
@@ -138,28 +144,60 @@ def review(run, report):
         elif actual:
             raise ValueError("存在提前到期样本")
     stats = diagnostic(
-        {k: v[:-HORIZON] for k, v in predictions.items()}, y[start:-HORIZON],active[start:-HORIZON]
+        {k: v[:-HORIZON] for k, v in predictions.items()},
+        y[start:-HORIZON],
+        active[start:-HORIZON],
     )
     scores = np.full(y.shape, np.nan, dtype=float)
     scores[start:] = predictions["ensemble"]
-    candidate = replay(panel, {"ensemble": scores}, start, len(dates) - 1, "ensemble",target=TARGET)
-    base = replay(panel, {}, start, len(dates) - 1, "equal",target=TARGET)
+    candidate = replay(
+        panel, {"ensemble": scores}, start, len(dates) - 1, "ensemble", target=TARGET
+    )
+    base = replay(panel, {}, start, len(dates) - 1, "equal", target=TARGET)
     band = bootstrap(candidate["nav"], base["nav"])
-    grid=cost_scenarios(panel,{"ensemble":scores},start,len(dates),{"ensemble":candidate,"equal":base},strategies=("ensemble","equal"))
+    grid = cost_scenarios(
+        panel,
+        {"ensemble": scores},
+        start,
+        len(dates),
+        {"ensemble": candidate, "equal": base},
+        strategies=("ensemble", "equal"),
+    )
+    from .validation import execution_stress, compare
+
+    scenarios = {}
+    drag = 0.0
+    if plan and report["protocol"].get("execution_checks"):
+        scenarios, drag = execution_stress(
+            panel,
+            {"ensemble": scores},
+            start,
+            len(dates),
+            lambda: None,
+            report["protocol"].get("annual_cost_usd"),
+        )
+        result["execution_checks"] = {k: v["passed"] for k, v in scenarios.items()}
+        result["operations_drag"] = (
+            drag if report["protocol"].get("annual_cost_usd") is not None else None
+        )
     # Count disjoint, mature signal horizons, not adjacent daily observations.
-    last=-HORIZON
-    periods=0
+    last = -HORIZON
+    periods = 0
     for decision in candidate["decisions"]:
-        t=dates.get_loc(pd.Timestamp(decision["date"]))
-        if decision["weights"] and t-last>=HORIZON and t+HORIZON<len(dates):
-            periods+=1
-            last=t
-    result.update(periods=periods,cost_excess={k:g["excess"] for k,g in grid.items()})
+        t = dates.get_loc(pd.Timestamp(decision["date"]))
+        if decision["weights"] and t - last >= HORIZON and t + HORIZON < len(dates):
+            periods += 1
+            last = t
+    result.update(
+        periods=periods, cost_excess={k: g["excess"] for k, g in grid.items()}
+    )
     passed = (
-        plan is not None and periods>=MIN_PERIODS
-        and all(grid[m]["passed"] for m in ("1","2","3"))
+        plan is not None
+        and periods >= MIN_PERIODS
+        and all(compare(grid[m]["strategies"], drag)["passed"] for m in ("1", "2", "3"))
+        and all(item["passed"] for item in scenarios.values())
         and stats["direction_ok"]
-        and band["low"] > 0
+        and band["low"] > drag
         and band["excess"] > 0
         and all(
             r["reconciled"]
@@ -179,28 +217,29 @@ def review(run, report):
         if passed
         else "前瞻方向、成交、扣费后超额或风险未通过",
     )
-    if plan:
-        with jobs.connect() as db:
-            record=jobs.sql(db,"SELECT evidence FROM forward_verdicts WHERE run_id=?",(run,)).fetchone()
-        if record:
-            if json.loads(record["evidence"])!=result:
-                raise ValueError("当前终检与封存结果不一致")
-            result["sealed"]=True
+    if prior:
+        if json.loads(prior["evidence"]) != result:
+            raise ValueError("当前终检与封存结果不一致")
+        result["sealed"] = True
     return result
 
 
-def finalize(run,report):
-    plan=trials.plan(run)
+def finalize(run, report):
+    plan = trials.plan(run)
     if not plan:
         return
-    version,state=account(run)
-    if not state or state["day"]!=plan["last_day"]:
+    version, state = account(run)
+    if not state or state["day"] < plan["last_day"]:
         return
-    outcome=review(run,report)
+    outcome = review(run, report)
     if outcome.get("sealed"):
         return
     with jobs.connect() as db:
-        if not jobs.sql(db,"UPDATE paper_accounts SET version=version WHERE run_id=? AND version=?",(run,version)).rowcount:
+        if not jobs.sql(
+            db,
+            "UPDATE paper_accounts SET version=version WHERE run_id=? AND version=?",
+            (run, version),
+        ).rowcount:
             raise ValueError("终检期间账户已更新")
-        trials.finish(db,run,outcome)
-        jobs.audit(db,run,"holdout","passed" if outcome["passed"] else "blocked")
+        if trials.finish(db, run, outcome):
+            jobs.audit(db, run, "holdout", "passed" if outcome["passed"] else "blocked")

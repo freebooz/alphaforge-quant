@@ -36,11 +36,13 @@ class Tiny(nn.Module):
 
 
 def losses(pred, y, active=None):
-    keep = torch.ones_like(y,dtype=torch.bool) if active is None else active.bool()
+    keep = torch.ones_like(y, dtype=torch.bool) if active is None else active.bool()
     if not keep.any():
         raise ValueError("无有效的训练样本")
     target = y / 0.10
-    direction = F.binary_cross_entropy_with_logits(pred[..., 0][keep], (y[keep] > 0).float())
+    direction = F.binary_cross_entropy_with_logits(
+        pred[..., 0][keep], (y[keep] > 0).float()
+    )
     returns = F.huber_loss(pred[..., 1][keep], target[keep])
     gap = pred[:, :, 2].unsqueeze(2) - pred[:, :, 2].unsqueeze(1)
     valid = (y.unsqueeze(2) > y.unsqueeze(1)) & keep.unsqueeze(2) & keep.unsqueeze(1)
@@ -158,7 +160,8 @@ class Forecast:
                 costs.append(terms.detach().tolist())
             loss = losses(
                 torch.from_numpy(self.neural(x, val)),
-                torch.tensor(y[val], dtype=torch.float32), torch.tensor(active[val]),
+                torch.tensor(y[val], dtype=torch.float32),
+                torch.tensor(active[val]),
             )
             score = loss.mean().item()
             self.history.append(
@@ -179,13 +182,15 @@ class Forecast:
             raise ValueError("未产生有效检查点")
         self.net.load_state_dict(state)
 
-    def fit(self, x, y, train, val, cal, epochs, seed, check=lambda: None, *, active=None):
+    def fit(
+        self, x, y, train, val, cal, epochs, seed, check=lambda: None, *, active=None
+    ):
         if active is None:
             active = np.ones(y.shape, dtype=bool)
         if active.shape != y.shape:
             raise ValueError("训练成分维度不匹配")
-        train,val,cal=(part[active[part].any(axis=1)] for part in (train,val,cal))
-        if any(not len(part) for part in (train,val,cal)):
+        train, val, cal = (part[active[part].any(axis=1)] for part in (train, val, cal))
+        if any(not len(part) for part in (train, val, cal)):
             raise ValueError("训练或校准没有当日有效成分")
         n = x.shape[1]
         if not 3 <= n <= 31:
@@ -196,17 +201,21 @@ class Forecast:
             raise ValueError("标签未成熟")
         self.train_tcn(x, y, train, val, epochs, seed, check, active)
         check()
-        self.cal = calibrate(self.neural(x, cal)[..., 0][active[cal]], y[cal][active[cal]])
+        self.cal = calibrate(
+            self.neural(x, cal)[..., 0][active[cal]], y[cal][active[cal]]
+        )
 
         def grouped(ids):
-            ids=ids[active[ids].sum(axis=1)>=2]
+            ids = ids[active[ids].sum(axis=1) >= 2]
             if not len(ids):
                 raise ValueError("排序学习至少需要两只有效股票")
-            use=active[ids]
-            labels=rankdata(np.where(use,y[ids],np.nan),axis=1,method="min",nan_policy="omit")
+            use = active[ids]
+            labels = rankdata(
+                np.where(use, y[ids], np.nan), axis=1, method="min", nan_policy="omit"
+            )
             return lgb.Dataset(
                 x[ids][use],
-                label=(labels[use]-1).astype(int),
+                label=(labels[use] - 1).astype(int),
                 group=use.sum(axis=1).astype(np.int32),
                 feature_name=self.names,
             )
@@ -249,10 +258,16 @@ class Forecast:
             "q10": p[..., 3] * 0.1,
             "lightgbm": tree,
         }
-        use = np.ones(tree.shape,dtype=bool) if active is None else active[ids]
+        use = np.ones(tree.shape, dtype=bool) if active is None else active[ids]
+
         def ranks(values):
-            return np.nan_to_num(rankdata(np.where(use,values,np.nan),axis=1,nan_policy="omit"))
-        outputs["ensemble"]=(ranks(tree)+ranks(p[...,2]))/(2*use.sum(axis=1,keepdims=True).clip(min=1))
+            return np.nan_to_num(
+                rankdata(np.where(use, values, np.nan), axis=1, nan_policy="omit")
+            )
+
+        outputs["ensemble"] = (ranks(tree) + ranks(p[..., 2])) / (
+            2 * use.sum(axis=1, keepdims=True).clip(min=1)
+        )
         if not all(np.isfinite(v).all() for v in outputs.values()):
             raise ValueError("模型产生无效预测")
         return outputs

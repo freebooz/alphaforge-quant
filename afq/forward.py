@@ -90,7 +90,7 @@ def initialize(run, report):
     axis = report["protocol"]["axis"]
     state = dict(
         snapshot=meta["snapshot"],
-        target=report["protocol"].get("target_exposure",TARGET),
+        target=report["protocol"].get("target_exposure", TARGET),
         axis=axis,
         day=meta["end"],
         forward_days=0,
@@ -199,12 +199,16 @@ def predict(run, report, axis, x, names, day, sid, stamp):
     from .models import Forecast
 
     model = Forecast.reload(jobs.ROOT / "runs" / run / "models" / "fold-4", names, axis)
-    active=None
-    if report["protocol"]["version"]==VERSION:
-        raw,_=reopen(jobs.ROOT,sid)
+    active = None
+    if report["protocol"]["version"] == VERSION:
+        raw, _ = reopen(jobs.ROOT, sid)
         if "member" in raw:
-            active=raw.pivot(index="date",columns="symbol",values="member")[axis[:-1]].to_numpy(bool)
-    outputs = model.predict(x, np.array([len(x) - 1]), report["protocol"]["names"], active=active)
+            active = raw.pivot(index="date", columns="symbol", values="member")[
+                axis[:-1]
+            ].to_numpy(bool)
+    outputs = model.predict(
+        x, np.array([len(x) - 1]), report["protocol"]["names"], active=active
+    )
     return [
         dict(
             id=f"{run}-{day}-{s}-forward",
@@ -214,7 +218,7 @@ def predict(run, report, axis, x, names, day, sid, stamp):
             recorded_at=stamp,
             as_of=stamp,
             model="fold-4",
-            eligible=bool(active is None or active[-1,j]),
+            eligible=bool(active is None or active[-1, j]),
             environment="shadow",
             horizon=HORIZON,
             **{k: float(v[0, j]) for k, v in outputs.items()},
@@ -311,9 +315,10 @@ def advance(run, sid, *, owner=None):
             process(run, sid, report, version, state, entry, owner)
         else:
             reopen(jobs.ROOT, sid)
-        if entry["state"]=="shadow":
+        if entry["state"] == "shadow":
             from .supervision import finalize
-            finalize(run,report)
+
+            finalize(run, report)
     except (
         ValueError,
         AssertionError,
@@ -355,7 +360,9 @@ def process(run, sid, report, version, state, entry, owner):
     if stamp < cal.close.iloc[0] + pd.Timedelta(minutes=5):
         raise ValueError("未到收盘决策时刻")
     book = Ledger.restore(state["ledger"])
-    state["target"]=report["protocol"].get("target_exposure",TARGET if report["protocol"]["version"]==VERSION else GROSS)
+    state["target"] = report["protocol"].get(
+        "target_exposure", TARGET if report["protocol"]["version"] == VERSION else GROSS
+    )
     if state["pending"] and (
         entry["state"] != "paper"
         or state["pending"].get("model_version") != entry["version"]
@@ -365,11 +372,24 @@ def process(run, sid, report, version, state, entry, owner):
     for i in range(dates.get_loc(pd.Timestamp(state["day"])) + 1, len(dates)):
         day = str(dates[i].date())
         unverified = bool(state["pending"]) and (
-            "archive" in meta.get("feed",{}) or i!=len(dates)-1 or
-            not timely(meta,state["snapshot"],stamp,cal.close.iloc[0],cal.open.iloc[1]))
-        events = update_book(book, panel, i, day, None if unverified else state["pending"], axis)
+            "archive" in meta.get("feed", {})
+            or i != len(dates) - 1
+            or not timely(
+                meta, state["snapshot"], stamp, cal.close.iloc[0], cal.open.iloc[1]
+            )
+        )
+        events = update_book(
+            book, panel, i, day, None if unverified else state["pending"], axis
+        )
         if unverified:
-            events.append(dict(day=day,decision=state["pending"]["decision"],status="cancelled",reason="缺少及时批次，取消在途模拟委托"))
+            events.append(
+                dict(
+                    day=day,
+                    decision=state["pending"]["decision"],
+                    status="cancelled",
+                    reason="缺少及时批次，取消在途模拟委托",
+                )
+            )
             book.freeze("未核验行情不能模拟在途成交")
         closes = np.rint(panel["close"].iloc[i].to_numpy() * 100).astype(int).tolist()
         nav = book.nav(closes)

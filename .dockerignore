@@ -2,6 +2,9 @@
 .dev
 .venv
 .env
+.env.*
+docs
+.ruff_cache
 **/__pycache__
 **/node_modules
 **/.pytest_cache

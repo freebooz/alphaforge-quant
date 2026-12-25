@@ -52,7 +52,7 @@ def connect():
 
 def sql(db, statement, values=()):
     if not isinstance(db, sqlite3.Connection):
-        statement = statement.replace("?", "%s")
+        statement = statement.replace("%", "%%").replace("?", "%s")
     return db.execute(statement, values)
 
 
@@ -68,11 +68,30 @@ def migrate():
             configure(db)
 
 
-def sealed_report(run, root=None):
+def sealed_report(run, root=None, *, readonly=False):
     from .evidence import verify, LEGACY
 
-    with connect() as db:
-        seal = sql(db, "SELECT sha256 FROM run_seals WHERE run_id=?", (run,)).fetchone()
+    if readonly and not os.getenv("AFQ_DB_HOST"):
+        from contextlib import closing
+
+        uri = ((root or ROOT) / "jobs.db").resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            exists = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='run_seals'"
+            ).fetchone()
+            seal = (
+                db.execute(
+                    "SELECT sha256 FROM run_seals WHERE run_id=?", (run,)
+                ).fetchone()
+                if exists
+                else None
+            )
+    else:
+        with connect() as db:
+            seal = sql(
+                db, "SELECT sha256 FROM run_seals WHERE run_id=?", (run,)
+            ).fetchone()
     report = verify(root or ROOT, run, seal["sha256"] if seal else None)
     if not seal and report["protocol"]["version"] != LEGACY:
         raise ValueError("新版本缺少独立复核签章")
@@ -83,19 +102,32 @@ def audit(db, job, action, note):
     sql(db, "INSERT INTO audit VALUES(?,?,?,?)", (utc(), job, action, note))
 
 
-def submit(key, epochs, offline=False, local=None, *, db=None, parent_run=None):
+def submit(
+    key,
+    epochs,
+    offline=False,
+    local=None,
+    *,
+    db=None,
+    parent_run=None,
+    annual_cost_usd=None,
+):
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", key) or not 1 <= epochs <= 50:
         raise ValueError("无效任务标识或轮数")
     check_mode()
     if local is not None:
         _, meta = snapshot(ROOT, local, True)
         local = str(ROOT / "snapshots" / meta["snapshot"] / "bars.parquet")
-    arguments=dict(epochs=epochs,offline=offline,local=local)
+    arguments = dict(epochs=epochs, offline=offline, local=local)
+    if annual_cost_usd is not None:
+        if type(annual_cost_usd) is not int or not 0 <= annual_cost_usd <= 100000000:
+            raise ValueError("年度增量运营成本须为非负美元整数")
+        arguments["annual_cost_usd"] = annual_cost_usd
     if parent_run:
         if not re.fullmatch(r"[a-f0-9]{32}", parent_run) or not key.startswith("auto-"):
             raise ValueError("自动候选的父版本无效")
-        arguments["parent_run"]=parent_run
-    params=json.dumps(arguments,sort_keys=True)
+        arguments["parent_run"] = parent_run
+    params = json.dumps(arguments, sort_keys=True)
     jid = uuid4().hex
     now = utc()
     with connect() if db is None else nullcontext(db) as db:
@@ -110,7 +142,8 @@ def submit(key, epochs, offline=False, local=None, *, db=None, parent_run=None):
             raise ValueError("幂等键已绑定不同参数")
         if rec["id"] == jid:
             from . import trials
-            trials.submit(db,jid,params)
+
+            trials.submit(db, jid, params)
             audit(db, jid, "queued", key)
         return rec["id"]
 
@@ -165,8 +198,9 @@ def claim(job=None):
             return None
         audit(db, row["id"], "claim", token)
         from . import trials
-        params=json.loads(row["params"])
-        params["trial"]=trials.begin(db,row["id"],token,row["params"])
+
+        params = json.loads(row["params"])
+        params["trial"] = trials.begin(db, row["id"], token, row["params"])
         return row["id"], token, params
 
 

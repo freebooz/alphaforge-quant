@@ -101,9 +101,23 @@ def weights(name, score, symbols, active=None, *, target=GROSS):
 
 
 def replay(
-    panel, preds, start, end, strategy, cost_bp=COST_BP, fee=FEE, *, restart=False, target=GROSS
+    panel,
+    preds,
+    start,
+    end,
+    strategy,
+    cost_bp=COST_BP,
+    fee=FEE,
+    *,
+    restart=False,
+    target=GROSS,
+    participation=ADV,
+    delay=0,
+    gap_bps=0,
 ):
     """Decision after close, quantity frozen before next opening price."""
+    if not 0 < participation <= ADV or delay not in (0, 1) or not 0 <= gap_bps <= 1000:
+        raise ValueError("压力测试参数超限")
     symbols = symbol_axis(panel["close"].columns)
     if symbols != list(panel["close"].columns):
         raise ValueError("证券顺序错误")
@@ -142,28 +156,33 @@ def replay(
                     audit_cash += paid
                     audit_receivable -= paid
             if pending is not None:
-                order, capacity, source = pending
+                order, capacity, source, due = pending
                 pending = None
                 order.quantity = [int(q * s) for q, s in zip(order.quantity, splits)]
-                batch = execute(
-                    book,
-                    order,
-                    px["open"][i].tolist(),
-                    capacity * splits,
-                    symbols,
-                    day,
-                    source,
-                    cost_bp=cost_bp,
-                    fee=fee,
-                    limit=limit,
-                )
-                events.extend(batch)
-                for row in batch:
-                    if "quantity" in row:
-                        audit_cash -= (
-                            row["quantity"] * row["price_cents"] + row["fee_cents"]
-                        )
-                        audit_qty[symbols.index(row["symbol"])] += row["quantity"]
+                if i < due:
+                    pending = (order, capacity * splits, source, due)
+                else:
+                    batch = execute(
+                        book,
+                        order,
+                        np.rint(px["open"][i] * (1 + gap_bps / 10000))
+                        .astype(int)
+                        .tolist(),
+                        capacity * splits,
+                        symbols,
+                        day,
+                        source,
+                        cost_bp=cost_bp,
+                        fee=fee,
+                        limit=limit,
+                    )
+                    events.extend(batch)
+                    for row in batch:
+                        if "quantity" in row:
+                            audit_cash -= (
+                                row["quantity"] * row["price_cents"] + row["fee_cents"]
+                            )
+                            audit_qty[symbols.index(row["symbol"])] += row["quantity"]
             current = book.nav(px["close"][i])
             if (
                 book.cash != audit_cash
@@ -214,8 +233,8 @@ def replay(
             limit,
             bool(book.frozen_reason),
         )
-        capacity = np.floor(volume[i] * ADV).astype(np.int64)
-        pending = (order, capacity, day)
+        capacity = np.floor(volume[i] * participation).astype(np.int64)
+        pending = (order, capacity, day, i + 1 + delay)
         decisions.append(
             dict(
                 date=day,
@@ -251,7 +270,7 @@ def bootstrap(primary, benchmark, seed=42, reps=1000, block=20, *, alpha=0.05):
         :, : len(a)
     ]
     delta = np.exp(a[idx].sum(axis=1)) - np.exp(b[idx].sum(axis=1))
-    lo, hi = np.quantile(delta, [alpha/2, 1-alpha/2])
+    lo, hi = np.quantile(delta, [alpha / 2, 1 - alpha / 2])
     return dict(
         reps=reps,
         block=block,
@@ -267,16 +286,22 @@ def diagnostic(pred, y, active=None):
         if not active.any():
             raise ValueError("没有符合成分资格的成熟标签")
         # Flatten only for pointwise metrics. Spearman ranks stay within a decision day.
-        selected={k: v[active][None,:] for k,v in pred.items()}
-        result=diagnostic(selected, y[active][None,:])
+        selected = {k: v[active][None, :] for k, v in pred.items()}
+        result = diagnostic(selected, y[active][None, :])
         for k in result["rank_ic"]:
+
             def centered(v):
-                rank=rankdata(np.where(active,v,np.nan),axis=1,nan_policy="omit")
-                return np.nan_to_num(rank-(active.sum(axis=1,keepdims=True)+1)/2)
-            a,b=centered(pred[k]), centered(y)
-            norm=np.linalg.norm(a,axis=1)*np.linalg.norm(b,axis=1)
-            use=norm>0
-            result["rank_ic"][k]=float(np.mean((a*b).sum(axis=1)[use]/norm[use])) if use.any() else None
+                rank = rankdata(np.where(active, v, np.nan), axis=1, nan_policy="omit")
+                return np.nan_to_num(rank - (active.sum(axis=1, keepdims=True) + 1) / 2)
+
+            a, b = centered(pred[k]), centered(y)
+            norm = np.linalg.norm(a, axis=1) * np.linalg.norm(b, axis=1)
+            use = norm > 0
+            result["rank_ic"][k] = (
+                float(np.mean((a * b).sum(axis=1)[use] / norm[use]))
+                if use.any()
+                else None
+            )
         return result
     if not len(y):
         raise ValueError("没有成熟的预测")
@@ -342,9 +367,9 @@ def drift(x, train, test, active=None):
     a = x[train].reshape(-1, x.shape[-1])
     b = x[test].reshape(-1, x.shape[-1])
     if active is not None:
-        a,b=x[train][active[train]],x[test][active[test]]
+        a, b = x[train][active[train]], x[test][active[test]]
         if not len(a) or not len(b):
-            raise ValueError('缺少漂移评估的有效样本')
+            raise ValueError("缺少漂移评估的有效样本")
     out = []
     for av, bv in zip(a.T, b.T):
         cuts = np.unique(np.quantile(av, np.arange(0.1, 1, 0.1)))

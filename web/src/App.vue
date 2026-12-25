@@ -5,64 +5,11 @@ import Workbench from "./Workbench.vue";
 import { computed, ref, onMounted, onBeforeUnmount } from "vue";
 import EquityChart from "./EquityChart.vue";
 import ForwardPanel from "./ForwardPanel.vue";
+import ValidationPanel from './ValidationPanel.vue'
+import type {Job,Report} from './research'
 import "./theme.css";
+import "./validation.css";
 
-type Job = {
-  id: string;
-  state: string;
-  note: string;
-  created_at: string;
-  run_id: string | null;
-};
-type Metrics = {
-  net_return: number;
-  max_drawdown: number;
-  trades: number;
-  final_usd: number;
-  sharpe: number | null;
-  fee_usd: number;
-  impact_usd: number;
-};
-type Period = {
-  dates: string[];
-  strategies: Record<
-    string,
-    { metrics: Metrics; nav: number[]; frozen: boolean }
-  >;
-};
-type Report = {
-  run_id: string;
-  backtest: Period;
-  paper: Period;
-  snapshot: {
-    snapshot: string;
-    schema?: number;
-    source: string;
-    start: string;
-    end: string;
-    rows: number;
-  };
-  diagnostics: {
-    hit_rate: number;
-    up_share: number;
-    predicted_up_share?: number;
-    majority_accuracy?: number;
-    balanced_accuracy?: number | null;
-    auc?: number | null;
-    mcc?: number;
-    direction_ok?: boolean;
-    mae: number;
-    count: number;
-  };
-  forward_days: number;
-  reconciled: boolean;
-  interval: { low: number; high: number; excess: number };
-  gate: { status: string; reason: string };
-  limits: string[];
-  stress: Record<string, Metrics>;
-  models: { model: string; parameters: number; best_epoch: number }[];
-  pending: number;
-};
 type Fill = {
   id: string;
   day: string;
@@ -123,7 +70,9 @@ const token = ref(""),
   useArchive = ref(true),
   selected = ref(""),
   error = ref(""),
-  epochs = ref(5);
+  epochs = ref(5),
+  annualCost = ref("");
+const cost = computed(() => annualCost.value.trim() === "" ? null : Number(annualCost.value));
 const jobs = ref<Job[]>([]),
   report = ref<Report>(),
   history = ref<History>(),
@@ -205,6 +154,7 @@ async function refresh() {
     latest = id;
   }
 }
+function configure(){ document.querySelector<HTMLInputElement>(".title input[type=number]")?.focus() }
 async function start() {
   const key = crypto.randomUUID();
   await api("training-runs", {
@@ -212,6 +162,7 @@ async function start() {
     headers: { "Idempotency-Key": key },
     body: JSON.stringify({
       epochs: epochs.value,
+      annual_cost_usd: cost.value,
       offline: offline.value,
       archive:
         !selected.value && !!history.value?.available && useArchive.value,
@@ -331,23 +282,23 @@ function logout() {
               min="1"
               max="50"
               required /></label
-          ><label v-if="!selected && history?.available"
+          ><label>年度增量运营费（USD）
+            <input aria-label="年度增量运营费" v-model="annualCost" inputmode="numeric" placeholder="未登记" size="9" maxlength="9" pattern="[0-9]{1,9}" /></label>
+          <label v-if="!selected && history?.available"
             ><input type="checkbox" v-model="useArchive" /> 归档子集</label
           ><label v-if="!selected && (!history?.available || !useArchive)"
             ><input type="checkbox" v-model="offline" /> 仅用缓存</label
           ><button :disabled="busy || !!active">启动实验</button>
         </form>
       </div>
-      <Workbench
-        :api="api"
-        :rid="report?.run_id"
-        :selected="selected"
-        @select="(id) => (selected = id)"
-      />
+      <ValidationPanel :api="api" :report="report" :selected="selected">
+        <Workbench :api="api" :archive="history" :selected="selected" @select="(id) => selected=id" @create="configure"/>
+      </ValidationPanel>
       <AutomationPanel
         :api="api"
         :seed="selected || report?.snapshot.snapshot || ''"
         :epochs="epochs"
+        :annual-cost="cost"
         @changed="guard(refresh)"
       />
       <div v-if="active" class="card top notice" role="status">
@@ -410,7 +361,7 @@ function logout() {
         </section>
         <div class="kpis">
           <div class="card">
-            <small>融合净收益</small
+            <small>融合净收益{{ period.strategies.ensemble.frozen ? " · 已冻结" : "" }}</small
             ><b :class="target.net_return < 0 ? 'minus' : 'plus'">{{
               pct(target.net_return)
             }}</b>
@@ -431,14 +382,7 @@ function logout() {
           </div>
         </div>
         <div class="grid">
-          <section class="card">
-            <h2>账户净值 <small>USD</small></h2>
-            <small
-              >{{ period.dates[0] }} 至 {{ period.dates.at(-1) }} ·
-              {{ period.dates.length }} 个交易日</small
-            >
-            <EquityChart :period="period" :names="names" :money="money" />
-          </section>
+          <EquityChart :period="period" />
           <section class="card">
             <h2>准入检查</h2>
             <b class="verdict">{{
@@ -446,7 +390,10 @@ function logout() {
             }}</b>
             <p>{{ report.gate.reason }}</p>
             <hr />
-            <p>
+            <p class="minus" v-if="report.validation && !report.validation.costs['1'].comparable">
+              基础情景含冻结或无成交的组合，无法认定有效超额。
+            </p>
+            <p v-else>
               滚动回测净收益差 <b>{{ pct(report.interval.excess) }}</b
               ><br />95% 区间 {{ pct(report.interval.low) }} 至
               {{ pct(report.interval.high) }}

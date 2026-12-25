@@ -61,7 +61,7 @@ def status():
     )
 
 
-def start(snapshot_id, source, epochs, every):
+def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
     if os.getenv("AFQ_MODE", "paper") != "paper":
         raise ValueError("自动运行只支持本地模拟环境")
     bars, meta = reopen(jobs.ROOT, snapshot_id)
@@ -78,6 +78,7 @@ def start(snapshot_id, source, epochs, every):
         raise ValueError("需要已收盘、至少 1437 个交易日且最多 32 只证券的 v2 快照")
     config = dict(
         seed=snapshot_id,
+        annual_cost_usd=annual_cost_usd,
         source=source,
         epochs=epochs,
         every=every,
@@ -106,7 +107,8 @@ def start(snapshot_id, source, epochs, every):
                 ]
             )
             if any(
-                config[k] != existing[k] for k in ("seed", "source", "epochs", "every")
+                config[k] != existing.get(k)
+                for k in ("seed", "source", "epochs", "every", "annual_cost_usd")
             ):
                 raise ValueError("已绑定其他自动计划，禁止覆盖账户")
     return status()
@@ -147,17 +149,33 @@ def control(version, action):
 
 
 def schedule(cfg, owner):
+    from .trials import protected
+
+    if protected("1900-01-01", cfg["day"]):
+        return "独立影子终检尚未封存，继续接收行情并暂停重训"
     key = f"auto-{VERSION}-{cfg['snapshot']}-{cfg['epochs']}-{cfg['attempt']}"
     local = jobs.ROOT / "snapshots" / cfg["snapshot"] / "bars.parquet"
-    parent=cfg["challenger"] or cfg["run"]
+    parent = cfg["challenger"] or cfg["run"]
     if parent:
         from .registry import get
-        if get(parent)["state"]=="quarantined" or jobs.sealed_report(parent)["protocol"]["version"]!=VERSION:
-            parent=None
+
+        if (
+            get(parent)["state"] == "quarantined"
+            or jobs.sealed_report(parent)["protocol"]["version"] != VERSION
+        ):
+            parent = None
     with jobs.connect() as db:
         assert_owner(db, owner)
-        cfg["job"] = jobs.submit(key, cfg["epochs"], True, str(local), db=db, parent_run=parent)
-    cfg["research_parent"]=parent
+        cfg["job"] = jobs.submit(
+            key,
+            cfg["epochs"],
+            True,
+            str(local),
+            db=db,
+            parent_run=parent,
+            annual_cost_usd=cfg.get("annual_cost_usd"),
+        )
+    cfg["research_parent"] = parent
     cfg.update(submitted=cfg["count"], submitted_snapshot=cfg["snapshot"])
     return "已提交自动训练与历史模拟"
 
@@ -180,7 +198,7 @@ def step(cfg, owner):
             cfg["run"] = rid
         else:
             cfg["challenger"] = rid
-        cfg["last_evolution"]=report["validation"]["evolution"]
+        cfg["last_evolution"] = report["validation"]["evolution"]
         return "训练复核完成，已接入独立观察账户"
     if cfg["run"]:
         meta = feeds.next_batch(cfg)

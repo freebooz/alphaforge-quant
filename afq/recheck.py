@@ -24,7 +24,7 @@ def recheck(rid):
     dates = panel["close"].index
     protocol = report["protocol"]
     legacy = protocol["version"] == LEGACY
-    active=eligibility(panel) if protocol["version"]==VERSION else None
+    active = eligibility(panel) if protocol["version"] == VERSION else None
     if names != protocol["names"]:
         raise ValueError("特征版本不一致")
     frame = pd.read_parquet(out / "features.parquet").set_index(["date", "symbol"])
@@ -70,7 +70,10 @@ def recheck(rid):
         net = Forecast.reload(out / "models" / model, names, None if legacy else axis)
         pred = net.predict(x, ids, names, active=active)
         if active is not None:
-            np.testing.assert_array_equal(rows.eligible.to_numpy(),active[idx,np.tile(np.arange(len(axis)-1),len(ids))])
+            np.testing.assert_array_equal(
+                rows.eligible.to_numpy(),
+                active[idx, np.tile(np.arange(len(axis) - 1), len(ids))],
+            )
         if not legacy:
             verify_prefix(raw, dates, ids, x, net, names, pred, active is not None)
         for k, values in pred.items():
@@ -111,7 +114,7 @@ def recheck(rid):
     print("reloaded predictions verified", len(data), "matured", matured, flush=True)
 
 
-def verify_prefix(raw, dates, ids, full, net, names, prediction,pit=False):
+def verify_prefix(raw, dates, ids, full, net, names, prediction, pit=False):
     """Remove the future, then rebuild and compare inference at two decision times."""
     for j in (0, len(ids) // 2):
         i = int(ids[j])
@@ -121,7 +124,9 @@ def verify_prefix(raw, dates, ids, full, net, names, prediction,pit=False):
         np.testing.assert_allclose(
             part, full[: i + 1], equal_nan=True, rtol=1e-6, atol=1e-7
         )
-        recalculated = net.predict(part, np.array([i]), columns,active=eligibility(partial) if pit else None)
+        recalculated = net.predict(
+            part, np.array([i]), columns, active=eligibility(partial) if pit else None
+        )
         for k, values in recalculated.items():
             np.testing.assert_allclose(
                 values[0], prediction[k][j], rtol=1e-5, atol=1e-6
@@ -130,10 +135,10 @@ def verify_prefix(raw, dates, ids, full, net, names, prediction,pit=False):
 
 def validate_replay(out, report, panel, forecast, challenger, y, first, historical):
     runs = {}
-    paper={}
-    pit=report["protocol"]["version"]==VERSION
-    target=TARGET if pit else GROSS
-    active=eligibility(panel) if pit else None
+    paper = {}
+    pit = report["protocol"]["version"] == VERSION
+    target = TARGET if pit else GROSS
+    active = eligibility(panel) if pit else None
     for phase, a, b in [("backtest", first, historical), ("paper", historical, len(y))]:
         if (
             report[phase]["dates"]
@@ -148,7 +153,7 @@ def validate_replay(out, report, panel, forecast, challenger, y, first, historic
             if phase == "backtest":
                 runs[strategy] = rebuilt
             else:
-                paper[strategy]=rebuilt
+                paper[strategy] = rebuilt
     for mult in (2, 3):
         metrics = replay(
             panel,
@@ -157,13 +162,18 @@ def validate_replay(out, report, panel, forecast, challenger, y, first, historic
             historical - 1,
             "ensemble",
             COST_BP * mult,
-            FEE * mult,target=target,
+            FEE * mult,
+            target=target,
         )["metrics"]
         if metrics != report["stress"][str(mult)]:
             raise ValueError("压力测试不一致")
     band = bootstrap(runs["ensemble"]["nav"], runs["equal"]["nav"])
     test = slice(first, historical - HORIZON)
-    diag = diagnostic({k: v[test] for k, v in forecast.items()}, y[test], active[test] if pit else None)
+    diag = diagnostic(
+        {k: v[test] for k, v in forecast.items()},
+        y[test],
+        active[test] if pit else None,
+    )
     expected = gate(
         band["excess"],
         band["low"],
@@ -173,11 +183,25 @@ def validate_replay(out, report, panel, forecast, challenger, y, first, historic
         diag["direction_ok"],
     )
     if pit:
-        audit=economics(panel,forecast,first,historical,runs,paper,active,y)
-        if (audit!=report.get("validation") or coverage(active,first,historical)!=report.get("coverage")
-            or report["protocol"]["target_exposure"]!=TARGET):
+        audit = economics(
+            panel,
+            forecast,
+            first,
+            historical,
+            runs,
+            paper,
+            active,
+            y,
+            execution_checks=report["protocol"].get("execution_checks", False),
+            annual_cost_usd=report["protocol"].get("annual_cost_usd"),
+        )
+        if (
+            audit != report.get("validation")
+            or coverage(active, first, historical) != report.get("coverage")
+            or report["protocol"]["target_exposure"] != TARGET
+        ):
             raise ValueError("资格、成本或验证证据不一致")
-        expected=apply_verdict(expected,audit)
+        expected = apply_verdict(expected, audit)
     if (
         band != report["interval"]
         or diag != report["diagnostics"]

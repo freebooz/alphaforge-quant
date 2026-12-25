@@ -294,7 +294,11 @@ def poll():
         if (
             pd.Timestamp(utc()) < feeds.clock(day)[0] + pd.Timedelta(minutes=5)
             or (jobs.ROOT / "inbox" / (day + ".csv")).exists()
-            or jobs.sql(db, "SELECT 1 FROM feed_candidates WHERE stream_id=? AND day=?", (feeds.stream(cfg), day)).fetchone()
+            or jobs.sql(
+                db,
+                "SELECT 1 FROM feed_candidates WHERE stream_id=? AND day=?",
+                (feeds.stream(cfg), day),
+            ).fetchone()
         ):
             return
         if not jobs.sql(

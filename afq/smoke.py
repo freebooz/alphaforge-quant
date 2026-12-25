@@ -1,12 +1,13 @@
 """Exercise the deployed service through its loopback HTTP interface."""
 
+import argparse
 import os
 import time
 from uuid import uuid4
 import httpx
 
 
-def smoke():
+def smoke(*, fixture=False, resume=None):
     origin = os.environ.get("AFQ_URL", "http://127.0.0.1:8000")
     if httpx.URL(origin).host not in ("localhost", "127.0.0.1", "::1"):
         raise ValueError("只允许本机验证")
@@ -25,11 +26,31 @@ def smoke():
             return client.get("/api/v1/" + path).raise_for_status().json()
 
         headers = {"Idempotency-Key": uuid4().hex}
+        params = {"epochs": 1}
+        if fixture and not resume:
+            from tests.test_pipeline import fixture as bars
+
+            sample = bars(1450).to_csv(index=False).encode("utf8")
+            snapshot = (
+                client.post(
+                    "/api/v1/imports?declared=true&source=docker-verification-fixture",
+                    headers={"Content-Type": "text/csv"},
+                    content=sample,
+                )
+                .raise_for_status()
+                .json()
+            )
+            params.update(snapshot_id=snapshot["snapshot"], offline=True)
+        if resume:
+            if not any(
+                j["run_id"] == resume and j["state"] == "done" for j in get("jobs")
+            ):
+                raise RuntimeError("重启后未找到已完成的实验")
+            check_run(client, get, resume, init=False, require_account=True)
+            return
 
         def submit():
-            r = client.post(
-                "/api/v1/training-runs", headers=headers, json={"epochs": 1}
-            )
+            r = client.post("/api/v1/training-runs", headers=headers, json=params)
             assert r.status_code == 202, r.status_code
             return r.json()["id"]
 
@@ -47,22 +68,48 @@ def smoke():
                 raise RuntimeError(state["note"])
             time.sleep(2)
         rid = state["run_id"]
-        report = get("evaluations/" + rid)
-        assert report["reconciled"] and not report["live_enabled"]
-        book = get("paper/" + rid + "/ledger")
-        event = next(e for e in book["events"] if e.get("quantity"))
-        pid = "-".join([rid, event["decision"], event["symbol"]])
-        trace = get("predictions/" + pid + "/trace")
-        assert event in trace["events"] and trace["prediction"]["id"] == pid
-        print(
-            "HTTP OK |",
-            rid,
-            "| paper fills",
-            book["metrics"]["trades"],
-            "|",
-            report["gate"]["status"],
+        check_run(client, get, rid, init=fixture)
+
+
+def check_run(client, get, rid, init, require_account=False):
+    report = get("evaluations/" + rid)
+    assert set(report["validation"]["costs"]) == {"0", "1", "2", "3"}
+    assert not report["protocol"]["trial"]["historical_independent"]
+    if init:
+        client.post(
+            "/api/v1/paper/" + rid + "/sync",
+            json={"snapshot_id": report["snapshot"]["snapshot"]},
+        ).raise_for_status()
+    account = get("paper/" + rid + "/forward")
+    if require_account or init:
+        assert (
+            account["initialized"]
+            and account["snapshot"] == report["snapshot"]["snapshot"]
         )
+        assert (
+            not account["live_trading"]
+            and not account["qualified_days"]
+            and not account["outstanding"]
+        )
+    assert report["reconciled"] and not report["live_enabled"]
+    book = get("paper/" + rid + "/ledger")
+    event = next(e for e in book["events"] if e.get("quantity"))
+    pid = "-".join([rid, event["decision"], event["symbol"]])
+    trace = get("predictions/" + pid + "/trace")
+    assert event in trace["events"] and trace["prediction"]["id"] == pid
+    print(
+        "HTTP OK |",
+        rid,
+        "| paper fills",
+        book["metrics"]["trades"],
+        "|",
+        report["gate"]["status"],
+    )
 
 
 if __name__ == "__main__":
-    smoke()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--fixture", action="store_true")
+    parser.add_argument("--resume")
+    opts = parser.parse_args()
+    smoke(fixture=opts.fixture, resume=opts.resume)

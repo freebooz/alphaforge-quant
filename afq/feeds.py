@@ -57,7 +57,11 @@ def publish(payload, day, source, *, archive=None):
         if not source or source != config["source"]:
             raise ValueError("行情来源与登记不一致")
         sid = stream(config)
-        prior = jobs.sql(db, "SELECT sha256 FROM feed_candidates WHERE stream_id=? AND day=? AND lane=?", (sid,day,lane)).fetchone()
+        prior = jobs.sql(
+            db,
+            "SELECT sha256 FROM feed_candidates WHERE stream_id=? AND day=? AND lane=?",
+            (sid, day, lane),
+        ).fetchone()
         if prior:
             if prior["sha256"] != checksum:
                 raise ValueError("同日同类行情内容冲突，禁止覆盖")
@@ -69,9 +73,20 @@ def publish(payload, day, source, *, archive=None):
         received = utc()
         if pd.Timestamp(received) < batch.available_at.max():
             raise ValueError("行情尚不可见")
-        jobs.sql(db, "INSERT INTO feed_candidates VALUES(?,?,?,?,?,?,?,?)",
-            (sid,day,lane,source,received,checksum,payload.decode("utf8"),
-             json.dumps(archive,sort_keys=True) if archive is not None else None))
+        jobs.sql(
+            db,
+            "INSERT INTO feed_candidates VALUES(?,?,?,?,?,?,?,?)",
+            (
+                sid,
+                day,
+                lane,
+                source,
+                received,
+                checksum,
+                payload.decode("utf8"),
+                json.dumps(archive, sort_keys=True) if archive is not None else None,
+            ),
+        )
         jobs.audit(db, "automation", "feed", f"{sid} {day} {lane} {checksum}")
     return dict(day=day, lane=lane, duplicate=False)
 
@@ -86,11 +101,24 @@ def choose(config, day):
         now = pd.Timestamp(stamp)
         if now < close + pd.Timedelta(minutes=5):
             return None
-        rows = {r["lane"]:r for r in jobs.sql(db,"SELECT * FROM feed_candidates WHERE stream_id=? AND day=?", (sid,day))}
-        choice = jobs.sql(db,"SELECT * FROM feed_choices WHERE stream_id=? AND day=?", (sid,day)).fetchone()
+        rows = {
+            r["lane"]: r
+            for r in jobs.sql(
+                db,
+                "SELECT * FROM feed_candidates WHERE stream_id=? AND day=?",
+                (sid, day),
+            )
+        }
+        choice = jobs.sql(
+            db, "SELECT * FROM feed_choices WHERE stream_id=? AND day=?", (sid, day)
+        ).fetchone()
         if choice:
             row = rows.get(choice["lane"])
-            if not row or choice["sha256"]!=row["sha256"] or choice["parent_id"]!=config["snapshot"]:
+            if (
+                not row
+                or choice["sha256"] != row["sha256"]
+                or choice["parent_id"] != config["snapshot"]
+            ):
                 raise ValueError("已冻结的行情选择与父快照不一致")
         else:
             row = rows.get("timely")
@@ -100,21 +128,51 @@ def choose(config, day):
                 row = rows.get("archive")
             if not row:
                 return None
-            jobs.sql(db,"INSERT INTO feed_choices VALUES(?,?,?,?,?,?)",
-                (sid,day,row["lane"],row["sha256"],config["snapshot"],stamp))
-            jobs.audit(db,"automation","selected",f"{sid} {day} {row['lane']} {row['sha256']}")
-        if digest(row["payload"].encode("utf8")) != row["sha256"] or row["source"] != config["source"]:
+            jobs.sql(
+                db,
+                "INSERT INTO feed_choices VALUES(?,?,?,?,?,?)",
+                (sid, day, row["lane"], row["sha256"], config["snapshot"], stamp),
+            )
+            jobs.audit(
+                db,
+                "automation",
+                "selected",
+                f"{sid} {day} {row['lane']} {row['sha256']}",
+            )
+        if (
+            digest(row["payload"].encode("utf8")) != row["sha256"]
+            or row["source"] != config["source"]
+        ):
             raise ValueError("当日行情证据不一致")
         return dict(row)
 
 
 def inventory(config, day):
-    sid=stream(config)
+    sid = stream(config)
     with jobs.connect() as db:
-        records=[dict(r) for r in jobs.sql(db,"SELECT lane,received,sha256 FROM feed_candidates WHERE stream_id=? AND day=? ORDER BY lane",(sid,day))]
-        choice=jobs.sql(db,"SELECT lane FROM feed_choices WHERE stream_id=? AND day=?",(sid,day)).fetchone()
-    return dict(stream=sid, receipts=records, selected=choice["lane"] if choice else None,
-        cutoff=clock(day)[1].isoformat(), awaiting_timely=bool(records and not choice and all(r["lane"]=="archive" for r in records) and pd.Timestamp(utc())<clock(day)[1]))
+        records = [
+            dict(r)
+            for r in jobs.sql(
+                db,
+                "SELECT lane,received,sha256 FROM feed_candidates WHERE stream_id=? AND day=? ORDER BY lane",
+                (sid, day),
+            )
+        ]
+        choice = jobs.sql(
+            db, "SELECT lane FROM feed_choices WHERE stream_id=? AND day=?", (sid, day)
+        ).fetchone()
+    return dict(
+        stream=sid,
+        receipts=records,
+        selected=choice["lane"] if choice else None,
+        cutoff=clock(day)[1].isoformat(),
+        awaiting_timely=bool(
+            records
+            and not choice
+            and all(r["lane"] == "archive" for r in records)
+            and pd.Timestamp(utc()) < clock(day)[1]
+        ),
+    )
 
 
 def next_batch(config):
@@ -130,13 +188,15 @@ def next_batch(config):
         ):
             raise ValueError("收件目录文件无效")
         publish(path.read_bytes(), day, config["source"])
-    row = choose(config,day)
+    row = choose(config, day)
     if not row:
         return None
     raw = row["payload"].encode("utf-8")
     base, _ = reopen(jobs.ROOT, config["snapshot"])
     batch = decode(raw, day, base)
-    feed = {k: row[k] for k in ("day", "received", "sha256", "source", "lane", "stream_id")}
+    feed = {
+        k: row[k] for k in ("day", "received", "sha256", "source", "lane", "stream_id")
+    }
     feed["parent"] = config["snapshot"]
     if row["proof"] is not None:
         feed["archive"] = json.loads(row["proof"])
@@ -165,10 +225,13 @@ def timely(meta, parent, stamp, close, next_open):
     ):
         return False
     with jobs.connect() as db:
-        saved = jobs.sql(db, """SELECT f.* FROM feed_candidates f JOIN feed_choices c
+        saved = jobs.sql(
+            db,
+            """SELECT f.* FROM feed_candidates f JOIN feed_choices c
             ON f.stream_id=c.stream_id AND f.day=c.day AND f.lane=c.lane AND f.sha256=c.sha256
             WHERE f.stream_id=? AND f.day=? AND f.lane='timely' AND c.parent_id=?""",
-            (feed.get("stream_id"),feed["day"],parent)).fetchone()
+            (feed.get("stream_id"), feed["day"], parent),
+        ).fetchone()
     return bool(
         saved
         and all(saved[k] == feed[k] for k in ("source", "received", "sha256"))

@@ -11,7 +11,7 @@ RUN npm ci --no-audit --no-fund
 COPY web/ ./
 RUN npm run build
 
-FROM python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm AS dependencies
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 OMP_NUM_THREADS=2 OPENBLAS_NUM_THREADS=1 \
     POLARS_MAX_THREADS=2 AFQ_DATA_DIR=/var/lib/afq AFQ_REQUIRE_RUST=1 HOME=/tmp
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libgomp1 \
@@ -20,8 +20,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && install -d -m 0750 -o afq -g afq /var/lib/afq
 WORKDIR /app
 COPY requirements.txt .
-RUN python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu' \
-    && python -m pip install --no-cache-dir -r requirements.txt && python -m pip check
+RUN --mount=type=cache,target=/tmp/.cache/pip \
+    python -m pip install --timeout 90 --index-url https://download.pytorch.org/whl/cpu 'torch==2.11.0+cpu'
+RUN --mount=type=cache,target=/tmp/.cache/pip \
+    python -m pip install --timeout 90 -r requirements.txt && python -m pip check
+
+FROM dependencies AS runtime
 COPY --from=core /build/target/release/libafq_core.so ./target/release/
 COPY --from=ui /build/dist ./web/dist
 COPY crates ./crates

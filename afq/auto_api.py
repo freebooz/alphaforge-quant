@@ -18,6 +18,7 @@ class Start(BaseModel):
     source: str = Field(min_length=2, max_length=80, pattern=r"^[\w.（）()·-]+$")
     epochs: int = Field(default=5, ge=1, le=50)
     every: int = Field(default=20, ge=5, le=252)
+    annual_cost_usd: int | None = Field(None, ge=0, le=100000000)
 
 
 class Action(BaseModel):
@@ -27,30 +28,54 @@ class Action(BaseModel):
 
 
 class DayBatch(BaseModel):
-    model_config=ConfigDict(strict=True, extra="forbid")
-    source:str=Field(min_length=2,max_length=64)
-    symbols:list[str]=Field(min_length=1,max_length=12000)
-    csv:str=Field(min_length=1,max_length=8*1024*1024)
-    previous:str|None=Field(default=None,pattern="^[a-f0-9]{24}$")
-    declared:Literal[True]
+    model_config = ConfigDict(strict=True, extra="forbid")
+    source: str = Field(min_length=2, max_length=64)
+    symbols: list[str] = Field(min_length=1, max_length=12000)
+    csv: str = Field(min_length=1, max_length=8 * 1024 * 1024)
+    previous: str | None = Field(default=None, pattern="^[a-f0-9]{24}$")
+    declared: Literal[True]
+
+
+@router.get("/data/coverage/{market}")
+def market_coverage(
+    market: Literal["XSHE", "XSHG", "XNYS"],
+    source: str,
+    start: str,
+    end: str,
+    as_of: str | None = None,
+):
+    from .partitions import coverage
+
+    return invoke(coverage, market, source, start, end, as_of)
 
 
 @router.get("/data/partitions")
 def partitions():
     from .partitions import catalog
+
     return catalog()
 
 
 @router.get("/data/partitions/{sid}")
-def partition(sid:str):
+def partition(sid: str):
     from .partitions import inspect
-    return invoke(inspect,sid)
+
+    return invoke(inspect, sid)
 
 
-@router.post("/data/partitions/{market}/{day}",status_code=201)
-def publish(market:Literal["XSHG","XSHE","XNYS"],day:str,body:DayBatch):
+@router.post("/data/partitions/{market}/{day}", status_code=201)
+def publish(market: Literal["XSHG", "XSHE", "XNYS"], day: str, body: DayBatch):
     from .partitions import publish as register
-    return invoke(register,market,day,body.source,body.csv.encode("utf8"),body.symbols,body.previous)
+
+    return invoke(
+        register,
+        market,
+        day,
+        body.source,
+        body.csv.encode("utf8"),
+        body.symbols,
+        body.previous,
+    )
 
 
 @router.get("/automation")
@@ -61,12 +86,20 @@ def status():
 @router.get("/research/trials")
 def trials():
     from .trials import summary
+
     return summary()
 
 
 @router.post("/automation/start")
 def start(body: Start):
-    invoke(automation.start, body.snapshot_id, body.source, body.epochs, body.every)
+    invoke(
+        automation.start,
+        body.snapshot_id,
+        body.source,
+        body.epochs,
+        body.every,
+        body.annual_cost_usd,
+    )
     automation.tick()
     return automation.status()
 

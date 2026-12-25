@@ -32,9 +32,15 @@ def configure(db):
     db.execute(
         "GRANT UPDATE(state,note,updated_at,owner,lease,run_id) ON jobs TO afq_worker"
     )
-    for role in ("afq_api","afq_worker"):
-        db.execute(sql.SQL("GRANT SELECT ON trial_registry,trial_attempts,forward_plans,forward_slots,forward_verdicts,feed_candidates,feed_choices,market_partitions TO {}").format(sql.Identifier(role)))
-    db.execute("GRANT INSERT ON trial_registry,forward_plans,forward_slots,forward_verdicts,feed_candidates,feed_choices,market_partitions TO afq_api")
+    for role in ("afq_api", "afq_worker"):
+        db.execute(
+            sql.SQL(
+                "GRANT SELECT ON trial_registry,trial_attempts,forward_plans,forward_slots,forward_verdicts,feed_candidates,feed_choices,market_partitions TO {}"
+            ).format(sql.Identifier(role))
+        )
+    db.execute(
+        "GRANT INSERT ON trial_registry,forward_plans,forward_slots,forward_verdicts,feed_candidates,feed_choices,market_partitions TO afq_api"
+    )
     db.execute("GRANT SELECT,INSERT,UPDATE ON trial_counters TO afq_worker")
     db.execute("GRANT INSERT ON trial_attempts,trial_registry TO afq_worker")
     db.execute("GRANT INSERT ON run_seals,model_registry TO afq_worker")

@@ -19,12 +19,36 @@ def test_end_to_end(monkeypatch, tmp_path):
     src = tmp_path / "fixture.csv"
     pd.concat([frame, extra], ignore_index=True).to_csv(src, index=False)
     jobs.migrate()
-    jid = jobs.submit("fixture", 1, True, str(src))
+    jid = jobs.submit("fixture", 1, True, str(src), annual_cost_usd=120)
     assert jobs.run_one(jid)
     rec = jobs.jobs(jid)[0]
     assert rec["state"] == "done"
     rid = rec["run_id"]
     result = verify(tmp_path, rid)
+    proof = result["validation"]
+    assert set(proof["execution"]) == {
+        "one_session_late",
+        "capacity_half",
+        "open_gap_100bp",
+    }
+    assert (
+        proof["operational_costs_included"]
+        and result["protocol"]["trial"]["spec"]["annual_cost_usd"] == 120
+    )
+    assert proof["after_operations_return"] == pytest.approx(
+        result["backtest"]["strategies"]["ensemble"]["metrics"]["net_return"] - 0.0036
+    )
+    assert set(proof["costs"]) == {"0", "1", "2", "3"} and len(proof["folds"]) == 3
+    assert all(
+        set(v["strategies"]) == set(result["backtest"]["strategies"]) - {"cash"}
+        for v in proof["costs"].values()
+    )
+    assert result["protocol"]["trial"]["ordinal"] == 1
+    assert not result["protocol"]["trial"]["historical_independent"]
+    assert result["protocol"]["target_exposure"] < result["protocol"]["gross_budget"]
+    assert not proof["evolution"]["auto_promoted"]
+    if proof["blockers"]:
+        assert result["gate"]["status"] in ("quarantined", "rejected")
     assert result["pending"] == 80 and not result["live_enabled"]
     assert len(result["models"]) == 5 and result["models"][-1]["parent"] == "fold-3"
     with TestClient(app, headers={"Authorization": "Bearer " + TOKEN}) as client:

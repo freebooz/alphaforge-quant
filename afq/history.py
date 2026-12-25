@@ -367,39 +367,49 @@ def research_inputs(root, universe=None, start=None):
     if checksum(path) != report["checksums"]["universe.parquet"]:
         raise ValueError("标的池归档校验失败")
     since = date.fromisoformat(start or "2010-01-04")
-    calendar=sessions(since, report["members"]["end"]).index
+    calendar = sessions(since, report["members"]["end"]).index
     if calendar.empty:
         raise ValueError("没有可用的研究日期")
     if universe:
         # Rebuild from vendor bars, never from the subset of today's index members.
         import re
-        stocks=sorted(set(universe)-{"SPY"})
-        if not 3<=len(stocks)<=31 or not all(re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}",s) for s in stocks):
+
+        stocks = sorted(set(universe) - {"SPY"})
+        if not 3 <= len(stocks) <= 31 or not all(
+            re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}", s) for s in stocks
+        ):
             raise ValueError("研究池需要 3 到 31 个不同的有效证券代码")
-        selected=stocks+["SPY"]
-        archive=root/"raw"/"history"
-        cache=archive/report["raw_cache"]
-        if cache.resolve().parent!=archive.resolve():
+        selected = stocks + ["SPY"]
+        archive = root / "raw" / "history"
+        cache = archive / report["raw_cache"]
+        if cache.resolve().parent != archive.resolve():
             raise ValueError("无效的行情缓存")
-        for name in ("prices.parquet","membership_intervals.parquet","no_trade_days.csv","recycled_tickers.csv"):
-            if checksum(cache/name)!=report["sources"][name]["sha256"]:
-                raise ValueError("原始行情校验失败 "+name)
-        recycled=pd.read_csv(cache/"recycled_tickers.csv")
+        for name in (
+            "prices.parquet",
+            "membership_intervals.parquet",
+            "no_trade_days.csv",
+            "recycled_tickers.csv",
+        ):
+            if checksum(cache / name) != report["sources"][name]["sha256"]:
+                raise ValueError("原始行情校验失败 " + name)
+        recycled = pd.read_csv(cache / "recycled_tickers.csv")
         if "ticker" not in recycled or recycled.ticker.isin(selected).any():
             raise ValueError("复用代码需先核定证券身份")
-        with duckdb.connect(config={"threads":2,"memory_limit":"1024MB"}) as db:
-            db.from_parquet(str(cache/"prices.parquet")).create_view("bars")
-            db.from_parquet(str(cache/"membership_intervals.parquet")).create_view("membership")
-            db.read_csv(str(cache/"no_trade_days.csv")).create_view("halted")
-            db.register("calendar",pd.DataFrame({"day":calendar}))
+        with duckdb.connect(config={"threads": 2, "memory_limit": "1024MB"}) as db:
+            db.from_parquet(str(cache / "prices.parquet")).create_view("bars")
+            db.from_parquet(str(cache / "membership_intervals.parquet")).create_view(
+                "membership"
+            )
+            db.read_csv(str(cache / "no_trade_days.csv")).create_view("halted")
+            db.register("calendar", pd.DataFrame({"day": calendar}))
             db.execute("""CREATE VIEW observations AS SELECT b.*,
                 (b.source='yahoo' AND h.kind IS NULL AND b.close>0) AS actual_price,
                 (b.open>0 AND b.low>0 AND b.volume>0 AND b.high>=greatest(b.open,b.close)) AS valid_bar
                 FROM bars b JOIN calendar c ON b.date=c.day
                 LEFT JOIN halted h ON b.ticker=h.ticker AND b.date=h.date""")
-            frame=vendor_panel(db,calendar,selected)
+            frame = vendor_panel(db, calendar, selected)
     else:
-        selected=report["universe"]
+        selected = report["universe"]
         frame = pd.read_parquet(path)
         frame = frame.loc[frame.date >= str(since)]
     if "tail_scale" not in frame:
@@ -418,7 +428,12 @@ def research_inputs(root, universe=None, start=None):
     filename = "ohlcv-v2.parquet"
     if universe or start:
         from .data import digest
-        filename="pool-"+digest((str(since)+"|"+",".join(selected)).encode())[:24]+".parquet"
+
+        filename = (
+            "pool-"
+            + digest((str(since) + "|" + ",".join(selected)).encode())[:24]
+            + ".parquet"
+        )
     dataset = root / "research-inputs" / key / filename
     if not dataset.is_file():
         atomic(dataset, result.to_parquet(index=False))

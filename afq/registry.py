@@ -66,11 +66,11 @@ def transition(run, version, target, actor, reason):
         )
         if not result.rowcount:
             raise ValueError("候选已更新")
-        if target in ("validated","shadow","paper"):
-            trials.require_entry(db,run,report)
-        if target=="shadow":
-            trials.reserve(db,run,report["snapshot"]["end"])
-        if target=="paper":
+        if target in ("validated", "shadow", "paper"):
+            trials.require_entry(db, run, report)
+        if target == "shadow":
+            trials.reserve(db, run, report["snapshot"]["end"])
+        if target == "paper":
             if not summary.get("plan") or not summary.get("sealed"):
                 raise ValueError("未完成独立影子终检")
         if (
@@ -83,6 +83,20 @@ def transition(run, version, target, actor, reason):
         ):
             raise ValueError("评估后账户发生变化，请复核")
         if target in ("quarantined", "rejected"):
+            if (
+                old == "shadow"
+                and jobs.sql(
+                    db, "SELECT 1 FROM forward_plans WHERE run_id=?", (run,)
+                ).fetchone()
+                and not jobs.sql(
+                    db, "SELECT 1 FROM forward_verdicts WHERE run_id=?", (run,)
+                ).fetchone()
+            ):
+                trials.finish(
+                    db,
+                    run,
+                    dict(passed=False, reason="独立终检提前终止", target=target),
+                )
             import json
 
             rec = jobs.sql(

@@ -23,6 +23,17 @@ export type Period = {
 };
 export type Report = {
   run_id: string;
+  coverage?:{eligible_cells:number;total_cells:number;excluded_cells:number;mature_oos:number};
+  validation?:{
+    costs:Record<string,{strategies:Record<string,{metrics:Metrics}>;comparable:boolean;excess:number|null;passed:boolean}>;
+    adjusted_interval:{low:number;high:number};mature_decisions:number;
+    operational_costs_included:boolean;annual_cost_usd?:number|null
+    after_operations_return?:number|null;after_operations_excess?:number|null
+    execution?:Record<string,{comparable:boolean;excess:number|null;passed:boolean}>
+
+    evolution:{full:number;incremental:number;difference:number};
+    blockers:string[];
+  };
   backtest: Period;
   paper: Period;
   snapshot: {
@@ -51,9 +62,9 @@ export type Report = {
   gate: { status: string; reason: string };
   limits: string[];
   stress: Record<string, Metrics>;
-  models:(Evidence["models"][number] & {reload_match?: boolean; psi?:Record<string,number>})[];
+  models:(Evidence["models"][number] & {update?:{recent:number;replay:number;last_consumed:string};reload_match?: boolean; psi?:Record<string,number>})[];
   pending:number; finished:string; runtime_seconds:number;
-  protocol:{version:string;capital_usd:number;epochs:number;core:string;max_drawdown_freeze:number;gross_budget:number;weight_cap:number;max_participation_adv20:number;horizon:number;window:number};
+  protocol:{version:string;target_exposure?:number;capital_usd:number;epochs:number;core:string;max_drawdown_freeze:number;gross_budget:number;weight_cap:number;max_participation_adv20:number;horizon:number;window:number};
 };
 export type Fill = {
   reason:string; id: string;

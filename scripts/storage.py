@@ -43,6 +43,8 @@ def verify(directory):
             or signature(resolved) != expected
         ):
             raise ValueError(f"文件校验失败 {name}")
+    if "jobs.db" not in manifest["files"]:
+        raise ValueError("备份清单缺少数据库")
     db = sqlite3.connect((directory / "jobs.db").as_uri() + "?mode=ro", uri=True)
     try:
         if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
@@ -59,6 +61,8 @@ def verify(directory):
             env=env,
             check=True,
         )
+    if signature(directory / "jobs.db") != manifest["files"]["jobs.db"]:
+        raise ValueError("验证期间备份数据库被修改")
     return len(runs)
 
 

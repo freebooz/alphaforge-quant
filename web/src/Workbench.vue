@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {ref,onMounted} from 'vue'
+import MarketData from './MarketData.vue'
 import {type Api,type Snapshot,type Archive} from './research'
 defineOptions({name:"DataWorkbench"})
 const props=defineProps<{api:Api;selected:string;archive?:Archive}>()
@@ -53,6 +54,7 @@ function trainable(item: Snapshot) {
 
 </script>
 <template>
+<MarketData :api="api"/>
 <section v-if="archive?.available" class="card">
 <div class="top"><h2>历史行情归档</h2><span class="badge">截至 {{archive.members.end}}</span></div>
 <p>指数覆盖 {{archive.index.start}} 至 {{archive.index.end}}。归档实验使用预选子集，完整覆盖情况如下。</p>

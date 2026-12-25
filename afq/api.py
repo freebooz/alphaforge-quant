@@ -4,6 +4,9 @@ import asyncio
 import json
 import os
 import re
+import shutil
+import sys
+import time
 from pathlib import Path
 from contextlib import asynccontextmanager
 
@@ -38,7 +41,7 @@ async def lifespan(_app):
         await asyncio.gather(runner, collector)
 
 
-app = FastAPI(title="AlphaForge Quant", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="AlphaForge Quant", version="1.1.0", lifespan=lifespan)
 
 
 @app.get("/health/live")
@@ -70,6 +73,7 @@ class Run(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     epochs: int = Field(5, ge=1, le=50)
     offline: bool = False
+    annual_cost_usd: int | None = Field(None, ge=0, le=100000000)
     archive: bool = False
     snapshot_id: str | None = Field(default=None, pattern="^[a-f0-9]{20}$")
 
@@ -98,7 +102,13 @@ def submit(
             from .history import research_inputs
 
             local = str(research_inputs(jobs.ROOT))
-        jid = jobs.submit(idempotency_key, body.epochs, body.offline, local)
+        jid = jobs.submit(
+            idempotency_key,
+            body.epochs,
+            body.offline,
+            local,
+            annual_cost_usd=body.annual_cost_usd,
+        )
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
     url = "/api/v1/jobs/" + jid
@@ -153,6 +163,70 @@ def snapshot(sid: str):
     if not re.fullmatch("[0-9a-f]{20}", sid) or not path.is_file():
         raise HTTPException(404, "快照不存在")
     return load(path)
+
+
+@api.get("/snapshots/{sid}/bars")
+def snapshot_bars(sid: str, symbol: str, limit: int = 64):
+    """Read only a verified research snapshot. Preserve the original prices."""
+    from .data import reopen
+
+    if not re.fullmatch(r"[a-f0-9]{20}", sid) or not 1 <= limit <= 252:
+        raise HTTPException(422, "请选择有效快照和 1 至 252 个交易日")
+    try:
+        frame, meta = reopen(jobs.ROOT, sid)
+    except FileNotFoundError:
+        raise HTTPException(404, "快照不存在") from None
+    except (KeyError, ValueError, OSError):
+        raise HTTPException(409, "快照校验未通过") from None
+    if symbol not in meta["symbols"]:
+        raise HTTPException(404, "标的不在此快照中")
+    recent = frame.loc[frame.symbol == symbol].sort_values("date").tail(limit)
+    return json.loads(recent.to_json(orient="records", date_format="iso"))
+
+
+@api.get("/workbench")
+def workbench(request: Request):
+    from .execution import CORE
+    from .policy import FORWARD_MIN, VERSION
+
+    try:
+        age = max(0, int(time.time() - load(jobs.ROOT / "worker.json")["time"]))
+    except (OSError, ValueError, TypeError, KeyError):
+        age = None
+    with jobs.connect() as db:
+        active = jobs.sql(
+            db, "SELECT 1 FROM jobs WHERE state='running' AND lease>? LIMIT 1",
+            (time.time(),),
+        ).fetchone()
+        registry = jobs.sql(
+            db, """SELECT m.run_id,m.state,m.version,m.reason FROM model_registry m
+                   JOIN jobs j ON m.run_id=j.run_id ORDER BY j.created_at DESC LIMIT 50"""
+        ).fetchall()
+    return {
+        "role": request.state.role,
+        "version": app.version,
+        "protocol": VERSION,
+        "storage": "PostgreSQL" if os.environ.get("AFQ_DB_HOST") else "SQLite",
+        "free_bytes": shutil.disk_usage(jobs.ROOT).free,
+        "worker_age": age,
+        "active_lease": bool(active),
+        "python": sys.version.split()[0],
+        "rust": bool(CORE),
+        "required_days": FORWARD_MIN,
+        "registry": [dict(row) for row in registry],
+    }
+
+
+@api.get("/workbench/audit")
+def workbench_audit():
+    # Notes can contain lease tokens and client-supplied text. Keep them private.
+    with jobs.connect() as db:
+        return [
+            dict(row)
+            for row in jobs.sql(
+                db, "SELECT at_utc,job_id,action FROM audit ORDER BY at_utc DESC LIMIT 100"
+            )
+        ]
 
 
 @api.get("/history")

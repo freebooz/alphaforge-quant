@@ -6,11 +6,8 @@ import numpy as np
 
 from . import jobs
 from .execution import intent
-from .policy import ADV, SINGLE
+from .policy import ADV, SINGLE, TARGET, GROSS
 from .research import weights
-
-
-from .policy import TARGET, GROSS
 
 
 def describe(predictions, axis, active=None, quantity=None, *, exposure=TARGET):
@@ -18,7 +15,7 @@ def describe(predictions, axis, active=None, quantity=None, *, exposure=TARGET):
     if len(rows) != len(predictions) or set(rows) != set(axis[:-1]):
         raise ValueError("预测证券与账户不符")
     score = [rows[s]["ensemble"] for s in axis[:-1]]
-    target = weights("ensemble", score, axis, active,target=exposure)
+    target = weights("ensemble", score, axis, active, target=exposure)
     signals = []
     for i, s in enumerate(axis[:-1]):
         p = rows[s]
@@ -45,7 +42,7 @@ def describe(predictions, axis, active=None, quantity=None, *, exposure=TARGET):
 def decide(panel, state, book, forecasts, closes, next_day, entry, approved, timely):
     axis = state["axis"]
     active = panel["member"].iloc[-1, :-1].to_numpy() if "member" in panel else None
-    signals, w = describe(forecasts, axis, active,exposure=state.get("target",TARGET))
+    signals, w = describe(forecasts, axis, active, exposure=state.get("target", TARGET))
     day = state["day"]
     result = dict(
         signals=signals,
@@ -69,7 +66,13 @@ def decide(panel, state, book, forecasts, closes, next_day, entry, approved, tim
         )
         result["reason"] = order.rejected or order.restriction or "通过模拟风控"
         if not order.rejected:
-            result["signals"], _ = describe(forecasts, axis, active, order.quantity,exposure=state.get("target",TARGET))
+            result["signals"], _ = describe(
+                forecasts,
+                axis,
+                active,
+                order.quantity,
+                exposure=state.get("target", TARGET),
+            )
             result["executable"] = any(order.quantity)
             if result["executable"]:
                 capacity = (
@@ -153,7 +156,12 @@ def latest(run):
     raw, _ = reopen(jobs.ROOT, report["snapshot"]["snapshot"])
     tail = raw.loc[raw.date == day].set_index("symbol").loc[axis[:-1]]
     active = tail.member.to_numpy() if "member" in tail else None
-    signals, _ = describe([json.loads(r["body"]) for r in rows], axis, active,exposure=report["protocol"].get("target_exposure", GROSS))
+    signals, _ = describe(
+        [json.loads(r["body"]) for r in rows],
+        axis,
+        active,
+        exposure=report["protocol"].get("target_exposure", GROSS),
+    )
     return dict(
         day=day,
         source="paper-replay",

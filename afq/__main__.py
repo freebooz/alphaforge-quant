@@ -27,7 +27,7 @@ def main():
         ],
     )
     p.add_argument("--as-of")
-    p.add_argument("--start",help="研究样本起始日，配合 --archive 与 --universe 使用")
+    p.add_argument("--start", help="研究样本起始日，配合 --archive 与 --universe 使用")
     p.add_argument(
         "--refresh",
         action="append",
@@ -52,7 +52,7 @@ def main():
             p.error("--archive 仅适用于不指定 --local 的采集或训练")
         from .history import research_inputs
 
-        args.local = research_inputs(jobs.ROOT,args.universe,args.start)
+        args.local = research_inputs(jobs.ROOT, args.universe, args.start)
     if args.op == "history":
         from .history import history
 
@@ -78,7 +78,9 @@ def main():
                 ).fetchone():
                     raise RuntimeError("任务进程失去心跳")
         return
-    if args.op == "migrate" or not os.environ.get("AFQ_DB_HOST"):
+    if args.op == "migrate" or (
+        args.op != "verify" and not os.environ.get("AFQ_DB_HOST")
+    ):
         jobs.migrate()
     if args.op == "migrate":
         return
@@ -117,7 +119,7 @@ def main():
         print(json.dumps(meta, indent=2, ensure_ascii=False))
         return
     if args.op == "verify":
-        report = jobs.sealed_report(args.run or "")
+        report = jobs.sealed_report(args.run or "", readonly=True)
         print("OK", report["run_id"], report["gate"])
         return
     jid = jobs.submit(

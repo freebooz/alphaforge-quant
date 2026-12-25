@@ -1,6 +1,7 @@
 .dev/
 .venv/
 .env
+.env.*.tmp
 afq-data/
 Saved/
 __pycache__/

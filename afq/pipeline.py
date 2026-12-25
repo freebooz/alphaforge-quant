@@ -51,7 +51,7 @@ PROTOCOL = {
     "trial_budget": TRIAL_BUDGET,
     "selection_adjustment": "Bonferroni",
     "target_exposure": TARGET,
-    "cost_multipliers": [0,1,2,3],
+    "cost_multipliers": [0, 1, 2, 3],
     "holdout": "prospective shadow only",
     "version": VERSION,
     "window": WINDOW,
@@ -118,9 +118,11 @@ def fit_once(
         train = np.sort(np.r_[recent, buffer])
         stream = {
             "recent": len(recent),
-            "optimizer_state": "reset", "tree_update":"refit",
+            "optimizer_state": "reset",
+            "tree_update": "refit",
             "last_consumed": str(dates[train[-1]].date()),
-            "new_samples":int(active[recent].sum()), "replayed_samples":int(active[buffer].sum()),
+            "new_samples": int(active[recent].sum()),
+            "replayed_samples": int(active[buffer].sum()),
             "replay": len(buffer),
             "parent": parent,
             "sessions": dates[train].strftime("%Y-%m-%d").tolist(),
@@ -167,11 +169,21 @@ def fit_once(
         "best_epoch": meta["best_epoch"],
         "reload_match": True,
         "psi": dict(zip(names, drift(x, train, ids, active))),
-        "samples":{key:int(active[ix].sum()) for key,ix in (("train",train),("validation",val),("calibration",calibration),("test",ids))},
-        "update":stream,
+        "samples": {
+            key: int(active[ix].sum())
+            for key, ix in (
+                ("train", train),
+                ("validation", val),
+                ("calibration", calibration),
+                ("test", ids),
+            )
+        },
+        "update": stream,
         "calibrated": meta["calibration"][2],
         "parent": parent,
-        "diagnostics": diagnostic(subset(output, stable - ids[0]), y[stable], active[stable]),
+        "diagnostics": diagnostic(
+            subset(output, stable - ids[0]), y[stable], active[stable]
+        ),
     }
     return output, note, int(train[-1])
 
@@ -184,6 +196,7 @@ def research(
     local=None,
     trial=None,
     parent_run=None,
+    annual_cost_usd=None,
     progress=print,
     check=lambda: None,
 ):
@@ -198,8 +211,15 @@ def research(
     out.mkdir(parents=True, exist_ok=False)
     progress("正在校验快照")
     raw, meta = snapshot(root, local, offline)
+    if trial:
+        from .trials import protected
+
+        if protected(meta["start"], meta["end"]):
+            raise ValueError("输入与未封存的独立终检日期重叠")
+        if trial["spec"].get("annual_cost_usd") != annual_cost_usd:
+            raise ValueError("费用与试验登记不一致")
     panel, names, x, y = features(raw)
-    active=eligibility(panel)
+    active = eligibility(panel)
     cal = sessions(meta["start"], meta["end"])
     dates = panel["close"].index
     axis = symbol_axis(panel["close"].columns)
@@ -220,25 +240,34 @@ def research(
         Path(__file__).resolve().parents[1] / "crates/core/lib.rs"
     ]
     source_hash = digest(b"".join(p.read_bytes() for p in sources))
-    lineage=None
+    lineage = None
     if parent_run:
         from .jobs import sealed_report
         from .data import reopen
-        parent=sealed_report(parent_run,root)
-        p=parent["protocol"]
-        if p["version"]!=VERSION or p["axis"]!=axis or p["names"]!=names:
+
+        parent = sealed_report(parent_run, root)
+        p = parent["protocol"]
+        if p["version"] != VERSION or p["axis"] != axis or p["names"] != names:
             raise ValueError("自动学习父版本与当前输入不兼容")
-        old,_=reopen(root,p["snapshot"])
-        if len(old)>=len(raw):
+        old, _ = reopen(root, p["snapshot"])
+        if len(old) >= len(raw):
             raise ValueError("没有新增交易日")
-        pd.testing.assert_frame_equal(old,raw.iloc[:len(old)],check_dtype=False,check_exact=True)
-        info=next(m for m in parent["models"] if m["model"]=="incremental")
-        watermark=dates.get_loc(pd.Timestamp(info["update"]["last_consumed"]))
-        lineage=(parent_run+"/incremental",watermark,root/"runs"/parent_run/"models"/"incremental")
+        pd.testing.assert_frame_equal(
+            old, raw.iloc[: len(old)], check_dtype=False, check_exact=True
+        )
+        info = next(m for m in parent["models"] if m["model"] == "incremental")
+        watermark = dates.get_loc(pd.Timestamp(info["update"]["last_consumed"]))
+        lineage = (
+            parent_run + "/incremental",
+            watermark,
+            root / "runs" / parent_run / "models" / "incremental",
+        )
     contract = dict(
         PROTOCOL,
         trial=trial,
         parent_run=parent_run,
+        annual_cost_usd=annual_cost_usd,
+        execution_checks=True,
         run_id=run_id,
         snapshot=meta["snapshot"],
         axis=axis,
@@ -262,20 +291,47 @@ def research(
     )
     frame.reset_index().to_parquet(out / "features.parquet", index=False)
     predictions, extra, tags, models = train_models(
-        out, x, y, names, cal, first, historical, axis, epochs, seed, progress, check,active,lineage
+        out,
+        x,
+        y,
+        names,
+        cal,
+        first,
+        historical,
+        axis,
+        epochs,
+        seed,
+        progress,
+        check,
+        active,
+        lineage,
     )
     tests, paper, interval = evaluate_strategies(
         out, panel, predictions, extra, first, historical, len(dates), progress, check
     )
     progress("正在复算同成本对照与研究族区间")
-    audit=economics(panel,predictions,first,historical,tests,paper,active,y,check)
-    stress={k:audit["costs"][k]["strategies"]["ensemble"]["metrics"] for k in ("2","3")}
+    audit = economics(
+        panel,
+        predictions,
+        first,
+        historical,
+        tests,
+        paper,
+        active,
+        y,
+        check,
+        execution_checks=True,
+        annual_cost_usd=annual_cost_usd,
+    )
+    stress = {
+        k: audit["costs"][k]["strategies"]["ensemble"]["metrics"] for k in ("2", "3")
+    }
     save(out / "models.json", models)
     counts = record_predictions(
-        out, contract, cal, y, tags, predictions, extra, first, historical,active
+        out, contract, cal, y, tags, predictions, extra, first, historical, active
     )
     last_ids = np.arange(first, historical - HORIZON)
-    overall = diagnostic(subset(predictions, last_ids), y[last_ids],active[last_ids])
+    overall = diagnostic(subset(predictions, last_ids), y[last_ids], active[last_ids])
     joined = all(v["reconciled"] for v in (*tests.values(), *paper.values()))
     result = gate(
         interval["excess"],
@@ -286,7 +342,7 @@ def research(
         overall["direction_ok"],
     )
 
-    result=apply_verdict(result,audit)
+    result = apply_verdict(result, audit)
 
     def collect(records, a, b):
         return {
@@ -309,8 +365,8 @@ def research(
         "paper": collect(paper, historical, len(dates)),
         "interval": interval,
         "stress": stress,
-        "validation":audit,
-        "coverage":coverage(active,first,historical),
+        "validation": audit,
+        "coverage": coverage(active, first, historical),
         "models": models,
         "diagnostics": overall,
         "limits": LIMITATIONS,
@@ -337,7 +393,20 @@ def research(
 
 
 def train_models(
-    out, x, y, names, cal, first, historical, axis, epochs, seed, progress, check,active,lineage=None
+    out,
+    x,
+    y,
+    names,
+    cal,
+    first,
+    historical,
+    axis,
+    epochs,
+    seed,
+    progress,
+    check,
+    active,
+    lineage=None,
 ):
     dates = cal.index
     predictions = {"momentum": x[:, :, names.index("momentum_skip")]}
@@ -352,7 +421,18 @@ def train_models(
         tag = f"fold-{j + 1}"
         progress(f"训练并重载 {tag}")
         outputs, note, mark = fit_once(
-            out / "models", x, y, names, cal, ids, epochs, seed + j, tag, axis, check, active
+            out / "models",
+            x,
+            y,
+            names,
+            cal,
+            ids,
+            epochs,
+            seed + j,
+            tag,
+            axis,
+            check,
+            active,
         )
         for k, v in outputs.items():
             if k not in predictions:
@@ -361,7 +441,7 @@ def train_models(
         tags[ids] = tag
         models.append(note)
         if j == 2:
-            previous = lineage or (tag, mark, out/"models"/tag)
+            previous = lineage or (tag, mark, out / "models" / tag)
     progress("训练历史回放增量候选")
     ids = np.arange(historical, len(dates))
     challenger, info, _ = fit_once(
@@ -376,7 +456,8 @@ def train_models(
         "incremental",
         axis,
         check,
-        active, previous,
+        active,
+        previous,
     )
     models.append(info)
     extra = {k: v.copy() for k, v in predictions.items()}
@@ -392,10 +473,10 @@ def evaluate_strategies(
     tests = {}
     for name in STRATEGIES:
         check()
-        result = replay(panel, predictions, first, historical - 1, name,target=TARGET)
+        result = replay(panel, predictions, first, historical - 1, name, target=TARGET)
         tests[name] = result
         save(out / f"backtest-{name}.json", result)
- 
+
     interval = bootstrap(tests["ensemble"]["nav"], tests["equal"]["nav"])
     progress("本地模拟撮合与对账")
     paper = {}
@@ -407,14 +488,17 @@ def evaluate_strategies(
             historical,
             total - 1,
             key,
-            restart=True, target=TARGET,
+            restart=True,
+            target=TARGET,
         )
         paper[key] = res
         save(out / f"paper-{key}.json", res)
     return tests, paper, interval
 
 
-def record_predictions(out, contract, cal, y, tags, primary, extra, first, historical,active):
+def record_predictions(
+    out, contract, cal, y, tags, primary, extra, first, historical, active
+):
     dates = cal.index
     run_id = contract["run_id"]
     stamp = contract["created"]
@@ -434,7 +518,7 @@ def record_predictions(out, contract, cal, y, tags, primary, extra, first, histo
                 pred_rows.append(
                     dict(
                         id=pid,
-                        eligible=bool(active[i,j]),
+                        eligible=bool(active[i, j]),
                         decision=day,
                         symbol=s,
                         snapshot=contract["snapshot"],

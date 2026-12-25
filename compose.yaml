@@ -2,11 +2,13 @@ name: alphaforge-quant
 
 x-runtime: &runtime
   image: ${AFQ_IMAGE:-alphaforge-quant:1.1.0}
+  init: true
   read_only: true
   cap_drop: [ALL]
   security_opt: [no-new-privileges:true]
   tmpfs:
-    - /tmp:size=512m,mode=1777
+    # Training checks for 512 MiB free even when fixtures live under /tmp.
+    - /tmp:size=1g,mode=1777
   volumes: [research:/var/lib/afq]
   environment: &variables
     AFQ_DB_HOST: db
@@ -36,8 +38,8 @@ services:
     environment:
       <<: *variables
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing database password}
-      AFQ_API_PASSWORD: "${AFQ_API_PASSWORD:-}"
-      AFQ_WORKER_PASSWORD: "${AFQ_WORKER_PASSWORD:-}"
+      AFQ_API_PASSWORD: "${AFQ_API_PASSWORD:?run the start script to initialize credentials}"
+      AFQ_WORKER_PASSWORD: "${AFQ_WORKER_PASSWORD:?run the start script to initialize credentials}"
     depends_on:
       db:
         condition: service_healthy
@@ -79,7 +81,7 @@ services:
       AFQ_RISK_TOKEN: "${AFQ_RISK_TOKEN:-}"
       AFQ_DEV_MODE: "${AFQ_DEV_MODE:-0}"
       AFQ_ARCHIVE_POLL: "${AFQ_ARCHIVE_POLL:-1}"
-    ports: ["127.0.0.1:${AFQ_PORT:-8888}:8000"]
+    ports: ["127.0.0.1:${AFQ_DOCKER_PORT:-8889}:8000"]
     healthcheck:
       test: ["CMD","python","-c","import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health/ready',timeout=4)"]
       interval: 8s

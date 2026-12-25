@@ -2,25 +2,29 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 umask 077
-if [[ ! -e .env ]]; then
-  command -v openssl >/dev/null
-  password=$(openssl rand -hex 32)
-  key=$(openssl rand -hex 32)
-  (set -C; printf 'POSTGRES_PASSWORD=%s\nAFQ_TOKEN=%s\nAFQ_PORT=8888\nAFQ_DEV_MODE=1\nAFQ_CPUS=2\nAFQ_MEMORY=4g\n' "$password" "$key" >.env)
-fi
 docker compose version
+if [[ ! -e .env ]]; then
+  (set -C; cat .env.example >.env)
+fi
+for name in POSTGRES_PASSWORD AFQ_API_PASSWORD AFQ_WORKER_PASSWORD AFQ_TOKEN; do
+  key="^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*="
+  if ! grep -Eq "$key" .env; then
+    credential=$(openssl rand -hex 32)
+    printf '\n%s=%s\n' "$name" "$credential" >>.env
+  elif grep -Eq "$key[[:space:]]*(\"\"|'')?[[:space:]]*(#.*)?$" .env; then
+    credential=$(openssl rand -hex 32)
+    tmp=$(mktemp .env.XXXXXXXX.tmp)
+    AFQ_SECRET="$credential" awk -v key="$key" -v name="$name" '
+      $0 ~ key && $0 ~ /=[[:space:]]*(""|\047\047)?[[:space:]]*(#.*)?$/ {print name "=" ENVIRON["AFQ_SECRET"]; next}
+      {print}' .env >"$tmp"
+    mv "$tmp" .env
+  fi
+done
 docker compose config --quiet
 if [[ "${1:-}" == "--config-only" ]]; then echo "Compose config OK"; exit 0; fi
 date -u
 df -h .
 docker info --format 'Docker {{.ServerVersion}} | CPUs {{.NCPU}} | RAM {{.MemTotal}} bytes'
-for name in AFQ_API_PASSWORD AFQ_WORKER_PASSWORD; do
-  if ! grep -q "^${name}=" .env; then
-    credential=$(openssl rand -hex 32)
-    printf '\n%s=%s\n' "$name" "$credential" >>.env
-  fi
-done
-docker compose config --quiet
 if [[ "${1:-}" == "--offline" ]]; then
   docker compose up -d --no-build --pull never --wait --wait-timeout 240
 else

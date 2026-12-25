@@ -19,6 +19,8 @@ type Plan = {
   busy: boolean;
   interval_seconds: number;
   updated_at: string;
+  annual_cost_usd?:number|null
+  intake?:{stream:string;awaiting_timely:boolean;cutoff:string;receipts:{lane:string;received:string}[]}
   archive?: {
     day: string;
     latest?: string;
@@ -70,6 +72,7 @@ const props = defineProps<{
   seed: string;
   epochs: number;
   expand?:boolean;
+  annualCost?:number|null;
 }>();
 const emit = defineEmits<{ changed: [] }>();
 const plan = ref<Plan>(),
@@ -169,6 +172,7 @@ async function run(action = "") {
                       epochs: props.epochs,
                       source: "AFQ-LocalDaily",
                       every: 20,
+                      annual_cost_usd: props.annualCost ?? null,
                     }
                   : { version: plan.value?.version, action },
               ),
@@ -239,6 +243,8 @@ onBeforeUnmount(() => clearInterval(timer));
           {{ plan.note }} · 最近检查
           {{ new Date(plan.updated_at).toLocaleString("zh-CN") }}
         </p>
+        <small>计划年度增量运营费 {{plan.annual_cost_usd == null ? "未登记" : plan.annual_cost_usd + " 美元"}}。修改实验参数不影响既有计划。</small>
+        <p v-if="plan.intake" data-testid="feed-policy">待处理日 · 及时行情 {{plan.intake.receipts.some(r=>r.lane==='timely')?"已登记":"未收到"}}，归档 {{plan.intake.receipts.some(r=>r.lane==='archive')?"已登记":"未收到"}}。{{plan.intake.awaiting_timely?"归档暂存至下一次开盘，及时行情优先。":"补录不计入前瞻。"}}</p>
         <p v-if="plan.archive">
           公开归档 · {{ plan.archive.note
           }}<span v-if="plan.archive.latest"
