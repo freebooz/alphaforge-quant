@@ -1,4 +1,6 @@
 //! Shares and cent-denominated balances only. Reject overflow and short positions.
+mod historical;
+mod profit;
 #[no_mangle]
 pub extern "C" fn target(nav: i64, price: i64, weight: i64, limit: i64) -> i64 {
     if nav <= 0 || price <= 0 || !(1..=10_000).contains(&limit) || !(0..=limit).contains(&weight) {
@@ -32,9 +34,54 @@ pub extern "C" fn settle(cash: i64, held: i64, qty: i64, price: i64, fee: i64) -
         .filter(|x| *x >= 0)
         .unwrap_or(-1)
 }
+/// Additional whole shares after reserving cash, remaining exposure, and
+/// worst-case loss. Inputs already exclude existing and in-flight exposure.
+#[no_mangle]
+pub extern "C" fn risk_lot(
+    cash: i64,
+    room: i64,
+    budget: i64,
+    ask: i64,
+    loss: i64,
+    fee: i64,
+    capacity: i64,
+) -> i64 {
+    if cash < 0 || room < 0 || budget < 0 || ask <= 0 || loss <= 0 || fee < 0 || capacity < 0 {
+        return -1;
+    }
+    let net = (cash - fee).max(0);
+    let risk = (budget - fee.saturating_mul(2)).max(0);
+    capacity.min(net.min(room) / ask).min(risk / loss)
+}
+
+/// A protective floor can ratchet up but never down. Rebase splits first.
+#[no_mangle]
+pub extern "C" fn protection(prior: i64, cost: i64, peak: i64, stop: i64, trail: i64) -> i64 {
+    if prior < 0
+        || cost <= 0
+        || peak <= 0
+        || !(1..10000).contains(&stop)
+        || !(1..=10000).contains(&trail)
+    {
+        return -1;
+    }
+    let floor = |px: i64, bp: i64| ((px as i128 * (10000 - bp) as i128 + 9999) / 10000) as i64;
+    prior.max(floor(cost, stop)).max(floor(peak, trail))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn stop_and_risk_are_monotonic() {
+        assert_eq!(protection(0, 10000, 12000, 400, 500), 11400);
+        assert_eq!(protection(11400, 10000, 12000, 400, 900), 11400);
+        assert_eq!(protection(0, i64::MAX, 1, 0, 1), -1);
+        assert_eq!(risk_lot(10000, 8000, 700, 1000, 100, 100, 20), 5);
+        assert_eq!(risk_lot(10000, 8000, 700, 1000, 200, 100, 20), 2);
+        assert_eq!(risk_lot(10000, 8000, 700, 1000, 200, i64::MAX, 20), 0);
+        assert_eq!(risk_lot(10000, 8000, 700, 1000, 0, 100, 20), -1);
+    }
     #[test]
     fn hands_checked() {
         let cash = settle(1_000_000, 0, 10, 10010, 100);
@@ -62,7 +109,10 @@ mod tests {
                 if bid > 0 {
                     let start = 100_000_000;
                     let available = settle(start, 0, 7, ask, 100);
-                    assert_eq!(settle(available, 7, -7, bid, 100), start - 200 - 7 * (ask - bid));
+                    assert_eq!(
+                        settle(available, 7, -7, bid, 100),
+                        start - 200 - 7 * (ask - bid)
+                    );
                 }
             }
         }

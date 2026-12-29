@@ -1,0 +1,54 @@
+{
+  "protocol": "AFQ-DIRECTION-02",
+  "parent": "d6faaae5909f4d336cca5889344290960f988736122ec543283bc31bb75eb651",
+  "prior_viewed": true,
+  "dates": [
+    "2015-01-02",
+    "2023-06-21",
+    "2026-06-25"
+  ],
+  "independent": false,
+  "holdout_reserved": false,
+  "promotion_allowed": false,
+  "rationale": "Second exploration after AFQ-DIRECTION-01. Same source hashes, cutoffs, folds, train-date embargo, seed, loss definitions, threshold, optimizer, scoring, all-fold vetoes. No unseen or new date, no strategy selection, no profitability or shadow credit.",
+  "branches": [
+    "sic-cohort-absolute",
+    "sic-cohort-neutral",
+    "tcn12-balanced"
+  ],
+  "cohort": "All multi-name 4-digit SIC groups identified in the fixed archive using the referenced 2014 filing pages. Static 2014 cohort only, no claim of continuous 2015-2026 coverage. Daily D0 stock eligibility uses V3 full-pool warm members. Minimum two per group. Both variants trained/evaluated on the same D0 stocks and entirely observed group outcomes. No forward filter on predictors.",
+  "comparison": "Within this cohort use the original 8 features, logistic, single BCE and multi. Absolute target/feature control then demean features and next-open D20 return within the same D0 SIC group. Remaining singleton names excluded. Ranking labels and all losses as in 01. Report all outcomes even when negative.",
+  "tcn12": "Retain original 12-name TCN single BCE. Reweight each class by 0.5 divided by training prevalence with equal date mass in each fold. No test calibration. Compare to frozen 01 tcn12-single. No other settings changed.",
+  "sic": [
+    [
+      "ADBE",
+      "7372",
+      "2014-01-21",
+      "796343/000079634314000004/0000796343-14-000004-index.htm"
+    ],
+    [
+      "MSFT",
+      "7372",
+      "2014-07-31",
+      "789019/000119312514289961/0001193125-14-289961-index.htm"
+    ],
+    [
+      "ORCL",
+      "7372",
+      "2014-06-26",
+      "1341439/000119312514251351/0001193125-14-251351-index.html"
+    ],
+    [
+      "F",
+      "3711",
+      "2014-02-18",
+      "37996/000003799614000010/0000037996-14-000010-index.htm"
+    ],
+    [
+      "TSLA",
+      "3711",
+      "2014-06-02",
+      "1318605/000119312514222060/0001193125-14-222060-index.html"
+    ]
+  ]
+}

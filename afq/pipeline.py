@@ -13,7 +13,6 @@ from .data import (
     HORIZON,
     WINDOW,
     digest,
-    features,
     save,
     sessions,
     snapshot,
@@ -27,7 +26,7 @@ from .validation import eligibility, coverage, economics, apply_verdict
 from .policy import FAMILY, TARGET, TRIAL_BUDGET
 from .models import Forecast, valid_dates, split
 from .outcomes import horizon_targets, fit_targets
-from . import competition, robustness
+from . import competition, robustness, learning
 from .policy import (
     COMPARISONS,
     CAPITAL,
@@ -51,8 +50,8 @@ from .research import (
 PROTOCOL = {
     "competition": competition.PROTOCOL,
     "rules": competition.RULES,
-    "feature_version": "daily-26-v2",
-    "label_version": "next-open-path-v1",
+    "feature_version": learning.VERSION,
+    "label_version": "next-open-path-v3",
     "universe_version": "member-at-decision-v1",
     "protocol": FAMILY,
     "trial_budget": TRIAL_BUDGET,
@@ -81,7 +80,7 @@ PROTOCOL = {
 LIMITATIONS = [
     "训练、校准、排名与评估使用决策当日成分。固定候选池仍有选样偏差，缺少退市结算时不得外推。",
     "历史日线按收盘后五分钟可见回放，并非供应商当时的原始到达记录。",
-    "缺少行业与时点财报，使用 26 项市场及量价特征。固定平均排名融合，不自动晋升。",
+    "使用市场及量价特征，时点财报、新闻和宏观修订尚未接入。固定平均排名融合，不自动晋升。",
     "开盘撮合使用历史成交容量上限及不利价格偏移。除息确认应收，缺派息日时不转可用现金。现金不计息。",
     "结果按末日收盘盯市，未扣强制清仓成本、税费、订阅与计算运营成本。",
     "独立封存及真实前瞻尚未完成。本地模拟回放不计入真实前瞻天数。",
@@ -109,7 +108,10 @@ def fit_once(
     *,
     targets,
     resume,
+    plan,
+    progress,
 ):
+    started = time.perf_counter()
     dates = cal.index
     train, val, calibration = split(int(ids[0]))
     ready = cal.close + pd.Timedelta(minutes=5)
@@ -149,6 +151,14 @@ def fit_once(
             "parent": parent,
             "sessions": dates[train].strftime("%Y-%m-%d").tolist(),
         }
+    model.window = plan["window"]
+    model.telemetry = lambda row: progress(
+        f"{tag} · {row['device']} · Epoch {row['epoch']}/{row['epochs']} · "
+        f"训练 {row['training']:.5f} · 验证 {row['validation']:.5f} · "
+        f"最佳 {row['best']} · {row['samples_per_second']:.0f} 样本/秒 · "
+        f"本折剩余约 {row['seconds'] * (row['epochs'] - row['epoch']):.0f} 秒"
+        + (f" · {row['gpu_mb']} MiB" if row["gpu_mb"] is not None else "")
+    )
     if resume:
         from .checkpoints import EpochCheckpoint
 
@@ -166,7 +176,9 @@ def fit_once(
             ),
         )
     model.fit(x, y, train, val, calibration, epochs, seed, check, active=active)
-    model.targets = fit_targets(x, targets, active, names, int(ids[0]))
+    model.targets = fit_targets(
+        x, targets, active, names, int(ids[0]), plan=plan, check=check
+    )
 
     def period(ix):
         return [str(dates[ix[0]].date()), str(dates[ix[-1]].date()), len(ix)]
@@ -188,16 +200,19 @@ def fit_once(
             "incremental": stream,
             "role": "candidate" if parent else "research",
             "protocol": PROTOCOL["protocol"],
-            "device": "cpu",
+            "device": model.resources["device"],
             "epochs_limit": epochs,
             "optimizer": "AdamW",
-            "batch_size_max": 256,
+            "batch_size_max": model.resources["batch_limit"],
             "weights": [0.25] * 4,
         },
     )
+    fit_seconds = time.perf_counter() - started
     before = model.predict(x, ids[:3], names, active=active)
     restored = Forecast.reload(folder / tag, names, axis)
+    predict_start = time.perf_counter()
     output = restored.predict(x, ids, names, active=active)
+    predict_seconds = time.perf_counter() - predict_start
     for key in output:
         np.testing.assert_allclose(output[key][:3], before[key], atol=1e-6, rtol=1e-5)
     stable = ids[ids + HORIZON <= ids[-1]]
@@ -205,6 +220,28 @@ def fit_once(
         "model": tag,
         "boundaries": boundaries,
         "parameters": meta["parameters"],
+        "resources": model.resources,
+        "fit_seconds": fit_seconds,
+        "predict_seconds": predict_seconds,
+        "window": model.window,
+        "selection": {
+            h: {
+                key: c[key]
+                for key in (
+                    "alpha",
+                    "history",
+                    "cv_mae",
+                    "factors",
+                    "samples",
+                    "probability_calibration",
+                    "train_first",
+                    "train_last",
+                    "calibration_first",
+                    "last_label",
+                )
+            }
+            for h, c in model.targets.items()
+        },
         "best_epoch": meta["best_epoch"],
         "reload_match": True,
         "psi": dict(zip(names, drift(x, train, ids, active))),
@@ -243,6 +280,8 @@ def research(
     trial=None,
     parent_run=None,
     annual_cost_usd=None,
+    window=WINDOW,
+    band_bp=12,
     progress=print,
     check=lambda: None,
 ):
@@ -251,6 +290,7 @@ def research(
     if not 1 <= epochs <= 50:
         raise ValueError("训练轮数需在 1 至 50 之间")
     start_clock = time.perf_counter()
+    os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
     torch.set_num_threads(min(2, os.cpu_count() or 1))
     torch.use_deterministic_algorithms(True)
     out = root / "runs" / run_id
@@ -269,7 +309,17 @@ def research(
             or trial["spec"].get("rules") != competition.RULES
         ):
             raise ValueError("模型竞赛未按研究协议登记")
-    panel, names, x, y = features(raw)
+    plan = learning.recipe(window, band_bp)
+    if trial and trial["spec"].get("learning") != plan:
+        raise ValueError("时序训练方案与登记不符，请按当前版本重新登记")
+    if trial:
+        from .jobs import connect
+
+        with connect() as db:
+            learning.require_enabled(db, plan)
+    if pd.Timestamp(utc()) < pd.Timestamp(raw["available_at"].max()):
+        raise ValueError("快照含有尚未可见的行情")
+    panel, names, x, y = learning.inputs(raw, plan)
     active = eligibility(panel)
     cal = sessions(meta["start"], meta["end"])
     dates = panel["close"].index
@@ -298,7 +348,12 @@ def research(
 
         parent = sealed_report(parent_run, root)
         p = parent["protocol"]
-        if p["version"] != VERSION or p["axis"] != axis or p["names"] != names:
+        if (
+            p["version"] != VERSION
+            or p["axis"] != axis
+            or p["names"] != names
+            or p.get("learning") != plan
+        ):
             raise ValueError("自动学习父版本与当前输入不兼容")
         old, _ = reopen(root, p["snapshot"])
         if len(old) >= len(raw):
@@ -320,6 +375,8 @@ def research(
         )
     contract = dict(
         PROTOCOL,
+        learning=plan,
+        window=window,
         trial=trial,
         parent_run=parent_run,
         annual_cost_usd=annual_cost_usd,
@@ -346,7 +403,7 @@ def research(
         columns=names,
     )
     frame.reset_index().to_parquet(out / "features.parquet", index=False)
-    targets = horizon_targets(panel, active)
+    targets = horizon_targets(panel, active, plan=plan)
     resume = None
     if trial:
         resume = (
@@ -378,6 +435,7 @@ def research(
         targets,
         lineage,
         resume=resume,
+        plan=plan,
     )
     tests, paper, interval = evaluate_strategies(
         out, panel, predictions, extra, first, historical, len(dates), progress, check
@@ -403,6 +461,9 @@ def research(
     counts = record_predictions(
         out, contract, cal, y, tags, predictions, extra, first, historical, active
     )
+    from .path_feedback import historical_feedback
+
+    counts["paths"] = historical_feedback(out, panel, cal, targets, active)
     last_ids = np.arange(first, historical - HORIZON)
     overall = diagnostic(subset(predictions, last_ids), y[last_ids], active[last_ids])
     joined = all(v["reconciled"] for v in (*tests.values(), *paper.values()))
@@ -506,6 +567,7 @@ def train_models(
     lineage=None,
     *,
     resume=None,
+    plan,
 ):
     dates = cal.index
     predictions = competition.baselines(x, names, seed)
@@ -534,6 +596,8 @@ def train_models(
             active,
             targets=targets,
             resume=resume,
+            plan=plan,
+            progress=progress,
         )
         for k, v in outputs.items():
             if k not in predictions:
@@ -561,6 +625,8 @@ def train_models(
         previous,
         targets=targets,
         resume=resume,
+        plan=plan,
+        progress=progress,
     )
     models.append(info)
     extra = {k: v.copy() for k, v in predictions.items()}

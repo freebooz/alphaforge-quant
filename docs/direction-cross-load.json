@@ -1,0 +1,89 @@
+{
+  "tcn12-single": [
+    {
+      "start": "2023-06-21",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 0.00015153098352183036,
+      "max_imported_probability_difference": 5.960464477539063e-08,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 0
+    },
+    {
+      "start": "2024-06-21",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 0.0002423308858083839,
+      "max_imported_probability_difference": 5.960464477539063e-08,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 0
+    },
+    {
+      "start": "2025-06-25",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 4.742380048405881e-05,
+      "max_imported_probability_difference": 0.0,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 0
+    }
+  ],
+  "tcn12-multi": [
+    {
+      "start": "2023-06-21",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 1.070732922880957e-06,
+      "max_imported_probability_difference": 5.960464477539063e-08,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 0
+    },
+    {
+      "start": "2024-06-21",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 7.164314252516846e-06,
+      "max_imported_probability_difference": 5.960464477539063e-08,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 0
+    },
+    {
+      "start": "2025-06-25",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 6.733175183903928e-05,
+      "max_imported_probability_difference": 5.960464477539063e-08,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 0
+    }
+  ],
+  "tcn12-balanced": [
+    {
+      "start": "2023-06-21",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 5.837568303190821e-07,
+      "max_imported_probability_difference": 0.0,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 2
+    },
+    {
+      "start": "2024-06-21",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 0.00020261313937131042,
+      "max_imported_probability_difference": 0.0,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 1052
+    },
+    {
+      "start": "2025-06-25",
+      "n": 3024,
+      "max_normalization_difference": 0.0,
+      "max_loss_difference": 8.904323226122113e-05,
+      "max_imported_probability_difference": 2.9802322387695312e-08,
+      "imported_label_changes": 0,
+      "retrained_label_changes": 200
+    }
+  ]
+}

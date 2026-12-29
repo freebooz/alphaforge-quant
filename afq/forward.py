@@ -7,8 +7,8 @@ import re
 import numpy as np
 import pandas as pd
 
-from . import jobs, monitor
-from .data import HORIZON, features, reopen, sessions, utc, validate, symbol_axis
+from . import jobs, monitor, trials
+from .data import HORIZON, reopen, sessions, utc, validate, symbol_axis
 from .execution import Ledger, Order, execute
 from .data import digest
 from .policy import CAPITAL, FREEZE, VERSION, TARGET, GROSS
@@ -62,6 +62,9 @@ def emergency(version, action, reason, actor):
         ).rowcount:
             raise ValueError("全局控制版本或状态冲突")
         if frozen:
+            from .sim_store import emergency as stop_accounts
+
+            stop_accounts(db, reason)
             rows = jobs.sql(
                 db, "SELECT run_id,version,body FROM paper_accounts ORDER BY run_id"
             ).fetchall()
@@ -193,6 +196,12 @@ def initialize(run, report):
         )
         if created.rowcount:
             insert_predictions(db, run, waiting.to_dict("records"))
+            plan=report["protocol"].get("learning")
+            if plan:
+                from .path_feedback import register
+                index=sessions(meta["start"],meta["end"]).index
+                tail=pred[pred.decision>=str(index[-max(plan["periods"])].date())]
+                register(db,run,tail.to_dict("records"),plan["periods"],index)
             jobs.audit(db, run, "paper-init", meta["snapshot"])
 
 
@@ -453,7 +462,12 @@ def process(run, sid, report, version, state, entry, owner):
     pd.testing.assert_frame_equal(
         old, new.iloc[: len(old)], check_exact=True, check_dtype=False, check_like=True
     )
-    panel, names, x, y = features(new)
+    from .learning import inputs,require_enabled
+    plan=report["protocol"].get("learning")
+    if plan:
+        with jobs.connect() as db:
+            require_enabled(db,plan)
+    panel, names, x, y = inputs(new,plan)
     dates = panel["close"].index
     last = dates[-1]
     cal = sessions(last, last + pd.Timedelta(days=14))
@@ -468,7 +482,12 @@ def process(run, sid, report, version, state, entry, owner):
         "target_exposure", TARGET if report["protocol"]["version"] == VERSION else GROSS
     )
     blockers = report.get("competition", {}).get("blockers", [])
-    approved = report["diagnostics"]["direction_ok"] and not blockers
+    from . import profit_watch
+
+    watch = None
+    with jobs.connect() as db:
+        blocked = profit_watch.current(db,run) in profit_watch.BLOCK
+    approved = report["diagnostics"]["direction_ok"] and not blockers and not blocked
     if not approved and entry["state"] == "paper":
         book.freeze("模型准入或退化检查未通过")
     if state["pending"] and (
@@ -562,11 +581,23 @@ def process(run, sid, report, version, state, entry, owner):
         on_time = len(records) == 1 and timely(
             meta, state["snapshot"], stamp, cal.close.iloc[0], cal.open.iloc[1]
         )
+        if entry["state"] == "paper" and on_time and not archive:
+            with jobs.connect() as db:
+                watch = profit_watch.observe(
+                    db, run, entry["version"], records[-1],
+                    bool(book.frozen_reason) or state["max_drawdown"] >= profit_watch.policy.LIMIT,
+                    report=report,
+                )
+            if watch["state"] in profit_watch.BLOCK:
+                approved = False
+                book.freeze("盈利持续监测 · " + watch["state"])
         qualified = (
             on_time
+            and not archive
             and entry["state"] == "shadow"
             and not book.frozen_reason
             and approved
+            and trials.eligible_slot(run, day, prior_days)
         )
         if qualified:
             state["qualified_days"] = prior_days + 1
@@ -589,6 +620,17 @@ def process(run, sid, report, version, state, entry, owner):
         )
         if state["pending"]:
             state["pending"]["stop_version"] = stop["version"]
+        if not archive and on_time:
+            # A separate paper account may size a new plan only before expiry.
+            # Carry the actual decision-time inputs, never a corrected later bar.
+            for signal in records[-1]["signals"]:
+                j = axis.index(signal["symbol"])
+                signal["close_cents"] = int(closes[j])
+                signal["factor_values"] = {
+                    name: float(value) for name,value in zip(names,x[-1,j],strict=True)
+                    if np.isfinite(value)
+                }
+                signal["factor_set_version"] = report["protocol"]["version"]
     state.update(snapshot=sid, ledger=book.dump())
     records[-1].update(
         checkpoint=fingerprint(state),
@@ -612,6 +654,8 @@ def process(run, sid, report, version, state, entry, owner):
         if forecasts and not archive and pd.Timestamp(utc()) >= cal.open.iloc[1]:
             raise ValueError("超过预测提交时限")
         replace(db, run, version, state)
+        if watch:
+            profit_watch.publish(db,run,watch)
         for r in records:
             jobs.sql(
                 db,
@@ -620,6 +664,10 @@ def process(run, sid, report, version, state, entry, owner):
             )
         insert_predictions(db, run, forecasts)
         mature(db, run, dates, axis, y, sid, utc())
+        if plan:
+            from .path_feedback import register,settle
+            register(db,run,forecasts,plan["periods"],dates)
+            settle(db,run,panel,plan,sid,utc())
         jobs.audit(db, run, "paper-sync", sid)
 
 
@@ -641,6 +689,10 @@ def control(run, version, action, reason, actor):
             raise ValueError("全局紧急停止尚未解除")
         if get(run)["state"] in ("rejected", "quarantined"):
             raise ValueError("候选模型未获准入")
+        from . import profit_watch
+        with jobs.connect() as db:
+            if profit_watch.current(db,run) in profit_watch.BLOCK:
+                raise ValueError("盈利监测限制仍有效，须复核新版本")
         reconcile(run, state, jobs.sealed_report(run))
         data, _ = reopen(jobs.ROOT, state["snapshot"])
         last = data[data.date == data.date.max()].set_index("symbol").loc[state["axis"]]

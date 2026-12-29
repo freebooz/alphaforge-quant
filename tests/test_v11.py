@@ -111,6 +111,10 @@ def test_holdout_no_overlap_or_regrading(tmp_path, monkeypatch):
     assert trials.protected("2024-06-01", plan["first_day"])
     assert not trials.protected("2024-01-01", "2025-01-02")
     assert plan["first_day"] == "2025-01-03"
+    assert trials.eligible_slot("a", plan["first_day"], 0)
+    assert not trials.eligible_slot("a", plan["first_day"], 1)
+    assert not trials.eligible_slot("a", plan["last_day"], 0)
+    assert not trials.eligible_slot("b", plan["first_day"], 0)
     with pytest.raises(ValueError, match="重叠"):
         reserve("b", "2025-03-10")
     assert trials.plan("b") is None
@@ -123,6 +127,7 @@ def test_holdout_no_overlap_or_regrading(tmp_path, monkeypatch):
         trials.finish(db, "a", {"passed": False})
         trials.finish(db, "a", {"passed": False})
     assert not trials.protected(plan["first_day"], plan["last_day"])
+    assert not trials.eligible_slot("a", plan["first_day"], 0)
     with pytest.raises(ValueError, match="封存"):
         with jobs.connect() as db:
             trials.finish(db, "a", {"passed": True})

@@ -117,7 +117,7 @@ def feedback(run, panel, names, x, y, report):
     result = market_state(x, names, active)
     result.update(
         protected=False,
-        new_labels=int(active[stop - 1].sum()),
+        new_labels=0,
         blockers=[],
         count=0,
         brier=None,
@@ -138,6 +138,7 @@ def feedback(run, panel, names, x, y, report):
         i, j = days[p["decision"]], symbols.index(p["symbol"])
         if not active[i, j]:
             continue
+        result["new_labels"] += int(i == stop - 1)
         probabilities.append(p["probability"])
         labels.append(y[i, j] > 0)
         observed.setdefault(i, []).append(p["ensemble"])
@@ -159,6 +160,67 @@ def feedback(run, panel, names, x, y, report):
             prob, np.asarray(labels), ratio >= competition.RULES["minimum_rank_days"]
         )
     return result
+
+
+def path_monitor(run, report, days):
+    """Compare two disjoint blocks of matured primary forecasts with the frozen OOS scores."""
+    plan = report["protocol"].get("learning")
+    if not plan or len(days) < 2 * HISTORY:
+        return {}
+    from .trials import protected
+
+    first = (
+        str(days[-2 * HISTORY - max(plan["periods"])].date())
+        if len(days) >= 2 * HISTORY + max(plan["periods"])
+        else str(days[0].date())
+    )
+    if protected(first, str(days[-1].date())):
+        return {}
+    dates = {str(day.date()): i for i, day in enumerate(days[-2 * HISTORY :])}
+    groups = {h: [[], []] for h in plan["periods"]}
+    with jobs.connect() as db:
+        rows = jobs.sql(
+            db,
+            """SELECT a.horizon,a.body FROM path_actuals a JOIN path_pending p
+          ON p.id=a.id AND p.horizon=a.horizon WHERE a.run_id=? AND p.due_index>=?
+          AND p.due_index<? AND a.id NOT LIKE ? ORDER BY a.id""",
+            (run, len(days) - 2 * HISTORY, len(days), "%-incremental"),
+        ).fetchall()
+    for row in rows:
+        value = json.loads(row["body"])
+        groups[row["horizon"]][dates[value["exit"]] // HISTORY].append(value)
+    diagnostics = {}
+    for h, blocks in groups.items():
+        reference = report["competition"]["horizons"][str(h)]
+        stats = []
+        for block in blocks:
+            if not block:
+                continue
+            brier = float(np.mean([v["brier"] for v in block]))
+            mae = float(np.mean([abs(v["error"]) for v in block]))
+            n_dates = len({v["exit"] for v in block})
+            stats.append(
+                dict(
+                    count=len(block),
+                    dates=n_dates,
+                    brier=brier,
+                    mae=mae,
+                    alert=bool(
+                        len(block) >= competition.RULES["min_sample"]
+                        and n_dates >= HISTORY
+                        and (
+                            brier > reference["brier"] + 0.05
+                            or mae > 1.5 * reference["mae"]
+                        )
+                    ),
+                )
+            )
+        if stats:
+            diagnostics[str(h)] = dict(
+                windows=stats,
+                declining=len(stats) == 2 and all(v["alert"] for v in stats),
+            )
+    return diagnostics
 
 
 def update_monitor(cfg, state):
@@ -192,6 +254,9 @@ def triggers(cfg, next_day):
         reasons.append("新增成熟标签达到阈值")
     if m.get("blockers") or m.get("deteriorated"):
         reasons.append("到期预测能力下降")
+    for horizon, health in m.get("paths", {}).items():
+        if health["declining"]:
+            reasons.append(f"{horizon} 日预测连续两个窗口恶化")
     if (m.get("drift") or 0) >= DRIFT_LIMIT:
         reasons.append("特征分布漂移")
     if m.get("regime") and cfg.get("base_regime") and m["regime"] != cfg["base_regime"]:

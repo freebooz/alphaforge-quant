@@ -186,10 +186,27 @@ def attach(tmp_path, monkeypatch, meta, state):
     return rid, report
 
 
+def test_unregistered_shadow_never_gets_credit(tmp_path, monkeypatch):
+    meta, cal, bars = seed(tmp_path, monkeypatch, True)
+    rid, report = attach(tmp_path, monkeypatch, meta, "shadow")
+    cfg = automation.start(meta["snapshot"], "fixture", 1, 20)
+    move_clock(monkeypatch, cal)
+    day, raw = batch(cal, bars)
+    feeds.publish(raw, day, "fixture")
+    state = forward.advance(rid, feeds.next_batch(cfg)["snapshot"])
+    assert state["forward_days"] == 1 and state["qualified_days"] == 0
+    assert supervision.review(rid, report)["qualified"] == 0
+
+
 @pytest.mark.parametrize("mode", ["paper", "shadow"])
 def test_approved_month_end_next_open_and_risk_stop(tmp_path, monkeypatch, mode):
     meta, cal, bars = seed(tmp_path, monkeypatch, True)
     rid, report = attach(tmp_path, monkeypatch, meta, mode)
+    if mode == "shadow":
+        from afq import trials
+
+        with jobs.connect() as db:
+            trials.reserve(db, rid, meta["end"], meta["end"] + "T18:00:00Z")
     cfg = automation.start(meta["snapshot"], "fixture", 1, 20)
     for i in range(2):
         move_clock(monkeypatch, cal, i)

@@ -1,0 +1,248 @@
+"""Durable, bounded factor queue sharing the normal worker and data center."""
+
+import json
+import os
+import shutil
+import time
+import traceback
+from uuid import uuid4
+
+from . import jobs
+from .data import digest, load, utc
+from .factor_engine import ENGINE, NEEDS, presets
+from .jobs import sql
+from .resources import resident_mb, worker_state
+
+
+def encode(obj):
+    return json.dumps(obj, ensure_ascii=False, allow_nan=False, sort_keys=True)
+
+
+def catalog(db):
+    data = {x["id"]: dict(x, code=x["id"], revision=0, enabled=True) for x in presets()}
+    for rec in sql(db, "SELECT * FROM factor_versions ORDER BY revision"):
+        data[rec["code"]] = json.loads(rec["body"])
+    return list(data.values())
+
+
+def output(jid):
+    return jobs.ROOT / "factor-studies" / jid
+
+
+def lock(db):
+    sql(db, "UPDATE factor_policy SET version=version WHERE id=1")
+
+
+def submit(db, params, auto=False):
+    lock(db)
+    if sql(
+        db, "SELECT 1 FROM factor_studies WHERE state IN ('running','paused','queued')"
+    ).fetchone():
+        raise ValueError("当前已有研究，请先完成或停止")
+    entries = [d for d in catalog(db) if d["enabled"]]
+    if len(entries) < 8:
+        raise ValueError("至少需要 8 个启用的研究因子")
+    if not set(params["manual"]) <= {x["id"] for x in entries}:
+        raise ValueError("组合引用已变更")
+    sid = params["snapshot"]
+    manifest = jobs.ROOT / "snapshots" / sid / "manifest.json"
+    if not manifest.is_file():
+        raise ValueError("MISSING_DATA · 未找到快照")
+    meta = load(manifest)
+    if not meta.get("point_in_time"):
+        raise ValueError("FUTURE_DATA_RISK · 请选择逐日成分快照")
+    if (
+        meta["rows"] > 200000
+        or meta["rows"] * (len(entries) + params["generations"] * params["population"])
+        > 8000000
+    ):
+        raise ValueError("超过单批矩阵资源预算，请缩小证券池或搜索量")
+    if not 1 <= params["generations"] * params["population"] <= 64:
+        raise ValueError("每批限 64 次新候选")
+    previous = sql(
+        db, "SELECT coalesce(sum(attempts),0) AS n FROM factor_studies"
+    ).fetchone()["n"]
+    cfg = dict(
+        **params,
+        engine=ENGINE,
+        definitions=entries,
+        previous_tests=int(previous),
+        automatic=auto,
+        sha=meta["sha256"],
+    )
+    jid = uuid4().hex
+    stamp = utc()
+    sql(
+        db,
+        """INSERT INTO factor_studies (id,created,changed,state,sid,config,note,attempts)
+         VALUES(?,?,?,'queued',?,?,?,?)""",
+        (
+            jid,
+            stamp,
+            stamp,
+            sid,
+            encode(cfg),
+            "等待空闲工作进程",
+            len(entries) + params["generations"] * params["population"] * 12,
+        ),
+    )
+    for field in NEEDS.values():
+        sql(
+            db,
+            "INSERT INTO factor_needs VALUES(?,?,?,?,?) ON CONFLICT(field,sid) DO NOTHING",
+            (field, sid, meta["start"], meta["end"], "MISSING_DATA"),
+        )
+    jobs.audit(db, jid, "factor-submit", sid)
+    return jid
+
+
+def control(db, jid, action):
+    lock(db)
+    allowed = {
+        "pause": ("paused", {"running", "queued"}),
+        "continue": ("queued", {"paused"}),
+        "stop": ("cancelled", {"running", "queued", "paused"}),
+    }
+    state, old = allowed[action]
+    row = sql(db, "SELECT state FROM factor_studies WHERE id=?", (jid,)).fetchone()
+    if (
+        not row
+        or row["state"] not in old
+        or not sql(
+            db,
+            """UPDATE factor_studies SET state=?,changed=?,note=?,lease=0,owner=''
+            WHERE id=? AND state=?""",
+            (
+                state,
+                utc(),
+                {"pause": "已暂停", "continue": "等待恢复", "stop": "已停止"}[action],
+                jid,
+                row["state"],
+            ),
+        ).rowcount
+    ):
+        raise ValueError("任务状态已变化")
+    jobs.audit(db, jid, "factor-" + action, state)
+
+
+def schedule(db):
+    policy = sql(db, "SELECT * FROM factor_policy WHERE id=1").fetchone()
+    if not policy["enabled"]:
+        return
+    cfg = json.loads(policy["config"])
+    initial = load(jobs.ROOT / "snapshots" / cfg["snapshot"] / "manifest.json")
+    # Only follow the registered append chain. A fresh batch may not change universe or source.
+    choice = initial
+    reg = sql(db, "SELECT body FROM automation WHERE id=1").fetchone()
+    if reg:
+        sid = json.loads(reg["body"])["snapshot"]
+        candidate = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+        head = candidate
+        while head.get("feed") and head["end"] > initial["end"]:
+            head = load(
+                jobs.ROOT / "snapshots" / head["feed"]["parent"] / "manifest.json"
+            )
+        if head["snapshot"] == initial["snapshot"]:
+            choice = candidate
+    cfg["snapshot"] = choice["snapshot"]
+    if not sql(
+        db,
+        "SELECT 1 FROM factor_studies WHERE sid=? OR state IN ('running','queued','paused')",
+        (cfg["snapshot"],),
+    ).fetchone():
+        submit(db, cfg, True)
+
+
+def claim():
+    owner = uuid4().hex
+    with jobs.connect() as db:
+        lock(db)
+        row = sql(
+            db,
+            "SELECT * FROM factor_studies WHERE state='queued' OR (state='running' AND lease<?) ORDER BY created LIMIT 1",
+            (time.time(),),
+        ).fetchone()
+        if not row:
+            return None
+        sql(
+            db,
+            "UPDATE factor_studies SET state='running',lease=?,owner=?,changed=? WHERE id=?",
+            (time.time() + 180, owner, utc(), row["id"]),
+        )
+        return row["id"], owner, json.loads(row["config"])
+
+
+def process():
+    item = claim()
+    if not item:
+        return False
+    jid, owner, cfg = item
+    started = time.monotonic()
+    path = output(jid)
+
+    def update(note, state="running", seal=""):
+        worker_state(jobs.ROOT)
+        with jobs.connect() as db:
+            if (
+                state == "running"
+                and sql(db, "SELECT 1 FROM jobs WHERE state='queued'").fetchone()
+            ):
+                state, note = "queued", "让出资源给模型任务"
+            if not sql(
+                db,
+                """UPDATE factor_studies SET state=?,note=?,changed=?,lease=?,seal=?
+             WHERE id=? AND state='running' AND owner=? AND lease>?""",
+                (state, note, utc(), time.time() + 180, seal, jid, owner, time.time()),
+            ).rowcount:
+                raise InterruptedError
+            if state != "running":
+                jobs.audit(db, jid, "factor-" + state, note)
+        if state == "queued":
+            raise InterruptedError
+
+    def check(note):
+        if time.monotonic() - started > int(os.getenv("AFQ_MAX_SECONDS", "3600")):
+            raise ValueError("超出计算时限")
+        if (resident_mb() or 0) > int(
+            os.getenv("AFQ_MAX_MEMORY_MB", "3072")
+        ) or shutil.disk_usage(jobs.ROOT).free < int(
+            os.getenv("AFQ_MIN_FREE_MB", "512")
+        ) * 1048576:
+            raise ValueError("资源不足")
+        update(note)
+
+    try:
+        from .factor_study import run
+
+        if cfg["engine"] != ENGINE:
+            raise ValueError("版本改变，请重新登记")
+        report = run(cfg, path, check)
+        check("复核输入")
+        if report["meta"]["sha256"] != cfg["sha"]:
+            raise ValueError("快照摘要发生变化")
+        payload = encode(report).encode()
+        seal = digest(payload)
+        from .data import atomic
+
+        atomic(path / (seal + ".json"), payload)
+        update("已完成研究，未批准交易", "done", seal)
+    except InterruptedError:
+        pass
+    except Exception as e:
+        traceback.print_exc()
+        try:
+            update(str(e)[:180], "failed")
+        except InterruptedError:
+            pass
+    return True
+
+
+def idle():
+    try:
+        if not process():
+            if time.monotonic() >= getattr(idle, "next_check", 0):
+                idle.next_check = time.monotonic() + 60
+                with jobs.connect() as db:
+                    schedule(db)
+    except Exception:
+        traceback.print_exc()

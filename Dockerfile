@@ -25,14 +25,42 @@ RUN --mount=type=cache,target=/tmp/.cache/pip \
 RUN --mount=type=cache,target=/tmp/.cache/pip \
     python -m pip install --timeout 90 -r requirements.txt && python -m pip check
 
-FROM dependencies AS runtime
+FROM dependencies AS tested
 COPY --from=core /build/target/release/libafq_core.so ./target/release/
 COPY crates ./crates
 COPY afq ./afq
 COPY migrations ./migrations
 COPY tests ./tests
 USER 10001:10001
+RUN python -c "from afq.backtest_engine import NATIVE; assert NATIVE.historical_match and NATIVE.historical_trigger"
 RUN python -m pytest -q -p no:cacheprovider
+
+FROM tested AS runtime
 COPY --from=ui /build/dist ./web/dist
 RUN test -s web/dist/index.html && grep -q 'afq-workbench' web/dist/index.html
 CMD ["python","-m","uvicorn","afq.api:app","--host","0.0.0.0","--port","8000"]
+
+# GPU is reserved for the training worker. Keep API and migrations CPU-only.
+FROM scratch AS cuda-wheels
+COPY requirements.txt /
+
+FROM dependencies AS cuda-deps
+RUN --mount=type=cache,target=/tmp/.cache/pip --mount=type=bind,from=cuda-wheels,target=/wheels \
+    if ls /wheels/torch*.whl >/dev/null 2>&1; then \
+        python -m pip install --no-index --find-links=/wheels 'torch==2.11.0+cu130'; \
+    else \
+        python -m pip install --timeout 180 --index-url https://download.pytorch.org/whl/cu130 'torch==2.11.0+cu130'; \
+    fi \
+    && python -m pip check && python -c "import torch; assert torch.version.cuda"
+
+FROM cuda-deps AS cuda-worker
+ENV AFQ_TRAIN_DEVICE=cuda CUBLAS_WORKSPACE_CONFIG=:4096:8
+COPY --from=core /build/target/release/libafq_core.so ./target/release/
+COPY crates ./crates
+COPY afq ./afq
+COPY migrations ./migrations
+COPY tests ./tests
+USER 10001:10001
+CMD ["python","-m","afq","worker"]
+
+FROM runtime AS default

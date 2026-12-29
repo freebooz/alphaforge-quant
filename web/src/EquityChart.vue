@@ -7,7 +7,8 @@ import {CanvasRenderer} from "echarts/renderers";
 import {comparable,names,money,type Period} from "./research";
 import Icon from "./Icon.vue";
 use([LineChart,GridComponent,TooltipComponent,CanvasRenderer]);
-const props=defineProps<{period:Period;more?:boolean;focus?:string}>();
+const props=defineProps<{period:Period;more?:boolean;focus?:string;labels?:Record<string,string>}>();
+const label=(key:string)=>props.labels?.[key]??names[key]
 const box=ref<HTMLElement>();
 const range=ref(0),hidden=ref<string[]>([]);
 const dates=computed(()=>props.period.dates.slice(-range.value));
@@ -39,7 +40,7 @@ function draw(){
     yAxis:{type:"value",scale:true,splitNumber:h<170?3:5,splitLine:line,axisLabel:{color:"#d7e8ff",fontSize,
       formatter:(x:number)=>Math.abs(x)>=1000?+(x/1000).toFixed(2)+"k":x}},
     series:series.value.map(({key,color},i)=>hidden.value.includes(key)?null:{
-      type:"line",name:names[key],z:5-i,data:props.period.strategies[key].nav.slice(-range.value),
+      type:"line",name:label(key),z:5-i,data:props.period.strategies[key].nav.slice(-range.value),
       showSymbol:false,symbol:"circle",symbolSize:6,itemStyle:{color},
       lineStyle:{width:[2.6,1.9,1.35][i],color,type:i===2?"dashed":"solid",shadowColor:color+"70",shadowBlur:i?2:7},
       areaStyle:i?undefined:{color:new graphic.LinearGradient(0,0,0,1,[
@@ -57,8 +58,8 @@ onBeforeUnmount(()=>{observer?.disconnect();chart?.dispose();});
   <div class="top"><h2>{{more?'滚动样本外净值':'账户净值'}} <small>USD</small></h2>
     <div class="tabs" aria-label="曲线区间"><button v-for="[label,n] of ([['近 3 月',63],['近 1 年',252],['全部',0]] as const)" :key="n" v-show="n<period.dates.length" :aria-pressed="range===n" @click="range=n">{{label}}</button></div>
   </div>
-  <div class="legend row"><button v-for="s in series" :key="s.key" :aria-pressed="!hidden.includes(s.key)" @click="toggle(s.key)"><i :style="{borderColor:s.color,borderStyle:s.key==='spy'?'dashed':'solid'}"/>{{names[s.key]}}</button></div>
-  <div class="chart" ref="box" role="img" :aria-label="names[focus||'ensemble']+'与已成交基准的美元净值对比'"></div>
+  <div class="legend row"><button v-for="s in series" :key="s.key" :aria-pressed="!hidden.includes(s.key)" @click="toggle(s.key)"><i :style="{borderColor:s.color,borderStyle:s.key==='spy'?'dashed':'solid'}"/>{{label(s.key)}}</button></div>
+  <div class="chart" ref="box" role="img" :aria-label="label(focus||'ensemble')+'与已成交基准的美元净值对比'"></div>
   <div class="top chart-foot"><span>{{dates[0]}} 至 {{dates.at(-1)}}　{{dates.length}} 个交易日</span><a v-if="more" class="link" href="#/backtest">查看回测 <Icon name="arrow"/></a></div>
 </section>
 </template>

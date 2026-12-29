@@ -1,7 +1,17 @@
 [CmdletBinding()]
-param([switch]$Verify, [switch]$ConfigOnly, [switch]$Offline, [switch]$OpenBrowser, [switch]$Watch, [switch]$Automatic)
+param([switch]$Verify, [switch]$ConfigOnly, [switch]$Offline, [switch]$OpenBrowser, [switch]$Watch, [switch]$Automatic, [switch]$Gpu)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+if ($Gpu) {
+    $env:AFQ_TRAIN_DEVICE = 'cuda'
+}
+$gpuWorker = $env:AFQ_TRAIN_DEVICE -eq 'cuda'
+if ($gpuWorker) {
+    $files = if ($env:COMPOSE_FILE) { $env:COMPOSE_FILE -split ';' } else { @('compose.yaml') }
+    if ($files -notcontains 'compose.gpu.yaml') {
+        $env:COMPOSE_FILE = (@($files) + 'compose.gpu.yaml') -join ';'
+    }
+}
 
 function Invoke-AfqDocker {
     & docker.exe @args
@@ -75,6 +85,7 @@ if (!$Offline) {
             }
         }
         Invoke-AfqDocker compose build api
+        if ($gpuWorker) { Invoke-AfqDocker compose build worker }
         Invoke-AfqDocker compose pull --policy missing db
     } finally {
         $env:HTTPS_PROXY = $previousProxy
@@ -104,7 +115,12 @@ function Get-AfqReadyUrl {
     $bundle=$Matches[1]
     $served=Invoke-WebRequest -UseBasicParsing -Uri "$url$bundle" -TimeoutSec 15
     $served.RawContentStream.Position=0
-    $hash=(Get-FileHash -Algorithm SHA256 -InputStream $served.RawContentStream).Hash
+    $sha=[Security.Cryptography.SHA256]::Create()
+    try {
+        $hash=[BitConverter]::ToString($sha.ComputeHash($served.RawContentStream)).Replace('-','')
+    } finally {
+        $sha.Dispose()
+    }
     $expected=((Invoke-AfqDocker compose exec -T api sha256sum "/app/web/dist$bundle") -split ' ')[0]
     if ($hash -ne $expected) { throw 'Published application does not match the Docker image.' }
     Write-Host "Verified UI $bundle SHA256 $hash"
@@ -112,6 +128,9 @@ function Get-AfqReadyUrl {
 }
 $base = Get-AfqReadyUrl
 Invoke-AfqDocker compose exec -T worker python -m afq doctor
+if ($gpuWorker) {
+    Invoke-AfqDocker compose exec -T worker python -c "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.__version__, torch.cuda.get_device_name(), torch.cuda.mem_get_info())"
+}
 if ($Verify) {
     Invoke-AfqDocker compose exec -T worker python -m pytest -q -p no:cacheprovider
     Invoke-AfqDocker compose exec -T api python -m afq.smoke --read-only

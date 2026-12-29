@@ -1,0 +1,16 @@
+services:
+  worker:
+    build:
+      context: .
+      target: cuda-worker
+    image: ${AFQ_GPU_IMAGE:-alphaforge-quant:cuda130}
+    environment:
+      AFQ_TRAIN_DEVICE: cuda
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "test:browser": "node acceptance.mjs",
+    "test:profit": "node profit-acceptance.mjs",
     "build": "vue-tsc --noEmit && vite build"
   },
   "dependencies": {

@@ -9,7 +9,7 @@ from . import jobs, trials, monitor, competition
 from .signals import economic_veto
 from .policy import TARGET, MIN_PERIODS, ADV, CAPITAL
 from .validation import eligibility, cost_scenarios
-from .data import HORIZON, features, reopen, sessions
+from .data import HORIZON, reopen, sessions
 from .execution import Ledger
 from .forward import account, reconcile, update_book
 from .policy import FORWARD_MIN, FREEZE
@@ -80,6 +80,9 @@ def paper_vetoes(panel, candidate, active, forecasts, start):
 def window(run, state):
     """Stop at any gap, freeze or observation that was not a timely shadow decision."""
     with jobs.connect() as db:
+        slots = trials.reserved_dates(db, run)
+        if not slots or state["day"] not in slots:
+            return []
         tail = jobs.sql(
             db,
             """SELECT day,snapshot,body FROM paper_days WHERE run_id=?
@@ -95,6 +98,7 @@ def window(run, state):
         item = json.loads(row["body"])
         if (
             not item.get("qualified")
+            or item.get("archive")
             or not item.get("timely")
             or not item["reconciled"]
             or not item["prospective"]
@@ -113,7 +117,10 @@ def window(run, state):
             break
         days.append((item["day"], row["snapshot"], item["recorded_at"]))
         cursor -= 1
-    return days[::-1]
+    days.reverse()
+    if tuple(d[0] for d in days) != slots[: slots.index(state["day"]) + 1]:
+        return []
+    return days
 
 
 def review(run, report):
@@ -153,7 +160,8 @@ def review(run, report):
         result["reason"] = "实际日期与冻结终检不一致"
         return result
     raw, _ = reopen(jobs.ROOT, state["snapshot"])
-    panel, names, x, y = features(raw)
+    from .learning import inputs
+    panel, names, x, y = inputs(raw,report["protocol"].get("learning"))
     axis = state["axis"]
     dates = panel["close"].index
     start = len(dates) - len(days)

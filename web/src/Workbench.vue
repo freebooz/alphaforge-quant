@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
+import { ref, onMounted, computed, watch } from "vue";
 import MarketData from "./MarketData.vue";
+import CollectionCenter from "./CollectionCenter.vue";
 import Quotes from "./Quotes.vue";
 import DynamicPools from "./DynamicPools.vue";
 import {
@@ -43,6 +44,24 @@ async function load() {
   }
 }
 onMounted(load);
+const base=computed(()=>list.value.find(s=>s.snapshot===props.selected));
+const from=ref(""),to=ref(""),symbols=ref<string[]>([]);
+watch(base,s=>{
+  if(s){from.value=s.start;to.value=s.end;symbols.value=s.symbols.filter(x=>x!=="SPY")}
+});
+async function freezeDataset(){
+  if(!base.value||busy.value)return;
+  busy.value=true; error.value=""; note.value="";
+  try {
+    const item=await props.api<Snapshot>("training-datasets",{method:"POST",body:JSON.stringify({
+      snapshot_id:base.value.snapshot,start:from.value,end:to.value,symbols:symbols.value
+    })});
+    await load();
+    emit("select",item.snapshot);
+    note.value="已固定训练子集 "+item.snapshot+" · "+item.rows.toLocaleString()+" 条";
+  } catch(e){error.value=String(e)}
+  finally{busy.value=false}
+}
 async function upload() {
   if (!file.value || !consent.value || busy.value) return;
   busy.value = true;
@@ -118,6 +137,7 @@ function trainable(item: Snapshot) {
     <p v-else class="notice">本地未配置历史归档，可导入已授权的日线文件。</p>
     <DynamicPools :api="api"
   /></template>
+  <CollectionCenter v-if="page === 'sources'" :api="api" :editable="editable" @ready="id => { emit('select', id); load() }"/>
   <section v-if="page === 'sources'" class="card">
     <h2>导入日线</h2>
     <p>
@@ -173,6 +193,21 @@ function trainable(item: Snapshot) {
       }}<button class="plain" @click="emit('select', '')">取消选择</button
       ><button @click="emit('create')">配置实验</button>
     </div>
+    <details v-if="editable && base && page==='snapshots'">
+      <summary>截取训练区间与股票池</summary>
+      <p>保留 SPY 和原快照的逐日成分标记。至少选择 3 只股票和 1,437 个交易日。自选历史子集只用于研究。</p>
+      <form @submit.prevent="freezeDataset">
+        <div class="row">
+          <label>起始日 <input type="date" v-model="from" :min="base.start" :max="to" required/></label>
+          <label>截止日 <input type="date" v-model="to" :min="from" :max="base.end" required/></label>
+          <button :disabled="busy||symbols.length<3">固定训练子集</button>
+        </div>
+        <div class="row">
+          <label v-for="s in base.symbols.filter(x=>x!=='SPY')" :key="s"><input type="checkbox" :value="s" v-model="symbols"/>{{s}}</label>
+        </div>
+      </form>
+      <p v-if="note" role="status">{{note}}</p>
+    </details>
     <div v-if="list.length" class="scroll">
       <table>
         <thead>

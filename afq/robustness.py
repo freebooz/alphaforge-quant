@@ -48,14 +48,14 @@ def extended(nav, reference):
     )
 
 
-def overfit(books):
+def overfit(books, *, attempts=TRIAL_BUDGET):
     """Daily, unannualized Sharpe. CSCV uses contiguous slices, never retrains a model."""
     matrix = {
         k: daily(v["nav"])
         for k, v in books.items()
         if k not in ("spy", "cash", "equal") and np.std(v["nav"]) > 0
     }
-    summary = dict(dsr=None, pbo=None, trials=TRIAL_BUDGET, variants=list(matrix))
+    summary = dict(dsr=None, pbo=None, trials=attempts, variants=list(matrix))
     if len(matrix) < 2 or "ensemble" not in matrix or len(matrix["ensemble"]) < 160:
         return summary
     x = np.column_stack(list(matrix.values()))
@@ -64,7 +64,7 @@ def overfit(books):
         return a.mean(axis=0) / a.std(axis=0, ddof=1).clip(min=1e-12)
 
     sharpe = ratio(x)
-    n = TRIAL_BUDGET
+    n = max(2, attempts)
     gamma = np.euler_gamma
     hurdle = sharpe.std(ddof=1) * (
         (1 - gamma) * norm.ppf(1 - 1 / n) + gamma * norm.ppf(1 - 1 / (n * np.e))

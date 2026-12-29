@@ -1,0 +1,589 @@
+"""Persistent local/Compose scheduler. A task lease covers at most one provider request."""
+
+from __future__ import annotations
+import asyncio
+import json
+import logging
+import os
+import shutil
+import time
+from datetime import date, timedelta
+from uuid import uuid4
+import pandas as pd
+from . import jobs, lake, public_data as pub, vendors
+from .collector_io import Wait
+from .data import utc, digest, sessions
+
+log = logging.getLogger(__name__)
+DAY = 86400
+
+
+def config(db):
+    row = jobs.sql(db, "SELECT * FROM center_config WHERE id=1").fetchone()
+    return (
+        dict(enabled=bool(row["enabled"]), **json.loads(row["settings"]))
+        if row
+        else dict(enabled=False, watch=[], maximum=False)
+    )
+
+
+def queue(db, key, provider, payload, priority=5, interval=0, delay=0):
+    return jobs.sql(
+        db,
+        """INSERT INTO center_tasks(key_id,provider,payload,priority,due,interval_s,state)
+    VALUES(?,?,?,?,?,?,'queued') ON CONFLICT(key_id) DO NOTHING""",
+        (
+            key,
+            provider,
+            json.dumps(payload, sort_keys=True),
+            priority,
+            time.time() + delay,
+            interval,
+        ),
+    ).rowcount
+
+
+def focus(db, cfg):
+    row = jobs.sql(
+        db, "SELECT body FROM automation WHERE id=1 AND enabled=1"
+    ).fetchone()
+    account = json.loads(row["body"]) if row else {}
+    axis = account.get("axis", [])
+    held = []
+    if account.get("run"):
+        state = jobs.sql(
+            db, "SELECT body FROM paper_accounts WHERE run_id=?", (account["run"],)
+        ).fetchone()
+        if state:
+            s = json.loads(state["body"])
+            held = [sym for sym, n in zip(s["axis"], s["ledger"]["qty"]) if n > 0]
+    return list(dict.fromkeys([*held, *axis, *cfg["watch"]]))
+
+
+def dates(maximum=False):
+    today = pd.Timestamp(utc()).tz_convert("America/New_York").date()
+    return (
+        "1900-01-01"
+        if maximum
+        else str((pd.Timestamp(today) - pd.DateOffset(years=50)).date())
+    ), today
+
+
+def plan(db, cfg):
+    first, today = dates(cfg["maximum"])
+    for k in pub.URL:
+        provider = {
+            "directory": "nasdaq",
+            "halts": "nasdaq",
+            "SPX": "cboe",
+            "VIX": "cboe",
+        }.get(k, "fred" if k in pub.FRED else k)
+        period = {"directory": 21600, "halts": 300, "fed": 1800, "treasury": 21600}.get(
+            k, 43200
+        )
+        queue(
+            db, k, provider, {}, 2 if k in ("directory", "halts", "fed") else 4, period
+        )
+    queue(db, "archive", "local", dict(start=first), 3, DAY)
+    jobs.sql(
+        db,
+        "UPDATE center_tasks SET payload=? WHERE key_id='archive' AND owner=''",
+        (json.dumps(dict(start=first)),),
+    )
+    # One quarterly bulk download serves all issuers. Deep backfill requires a declared SEC contact.
+    q = pd.Period(today, freq="Q") - 1
+    for offset in range(
+        1
+        if not os.getenv("AFQ_SEC_CONTACT")
+        else max(1, q.ordinal - pd.Period("2009Q1").ordinal + 1)
+    ):
+        period = q - offset
+        queue(
+            db,
+            "sec/" + str(period).lower(),
+            "sec",
+            {},
+            4 if offset == 0 else 9,
+            DAY * 90,
+            offset * 30,
+        )
+    access = vendors.allowed()
+    for p in access & {"alpaca", "alpha"}:
+        for status in (
+            ["active", "inactive"] if p == "alpaca" else ["active", "delisted"]
+        ):
+            queue(db, p + "/" + status, p, dict(op="assets", status=status), 2, DAY)
+    if "alfred" in access:
+        for name in pub.FRED:
+            queue(
+                db, "alfred/" + name, "alfred", dict(op="vintage", symbol=name), 5, DAY
+            )
+    names = focus(db, cfg)
+    if "alpaca" in access:
+        for feed in feeds():
+            for i in range(0, len(names), 50):
+                group = names[i : i + 50]
+                key = "live/" + feed + "/" + digest(json.dumps(group).encode())[:16]
+                queue(
+                    db,
+                    key,
+                    "alpaca",
+                    dict(op="snapshot", symbols=group, feed=feed),
+                    0,
+                    30,
+                )
+        end = today
+        queue(
+            db,
+            "actions/" + str(end),
+            "alpaca",
+            dict(op="actions", start=str(end - timedelta(days=10)), end=str(end)),
+            2,
+        )
+    for s in names:
+        if "finnhub" in access:
+            queue(db, "quote/" + s, "finnhub", dict(op="quote", symbol=s), 1, 90)
+            queue(
+                db,
+                "news/" + s + "/" + str(today),
+                "finnhub",
+                dict(
+                    op="news",
+                    symbol=s,
+                    start=str(today - timedelta(days=6)),
+                    end=str(today),
+                ),
+                3,
+                3600,
+            )
+        if "fmp" in access:
+            queue(db, "income/" + s, "fmp", dict(op="income", symbol=s), 4, DAY * 7)
+    if access & {"alpaca", "massive", "twelve"}:
+        queue(db, "universe", "local", {}, 3, 3600)
+
+
+def feeds():
+    return ["iex"] + (["delayed_sip"] if os.getenv("AFQ_DELAYED_SIP") == "1" else [])
+
+
+def configure(enabled, maximum=None, watch=None):
+    with jobs.connect() as db:
+        settings = config(db)
+        settings.pop("enabled")
+        if maximum is not None:
+            settings["maximum"] = maximum
+        if watch is not None:
+            settings["watch"] = list(dict.fromkeys(vendors.symbol(s) for s in watch))
+        jobs.sql(
+            db,
+            """INSERT INTO center_config VALUES(1,?,?,?) ON CONFLICT(id) DO UPDATE SET
+            enabled=excluded.enabled,settings=excluded.settings,changed=excluded.changed""",
+            (int(enabled), json.dumps(settings), utc()),
+        )
+        if enabled:
+            plan(db, settings)
+            jobs.sql(
+                db,
+                "UPDATE center_tasks SET payload=?,due=?,state='queued' WHERE key_id='archive' AND owner=''",
+                (json.dumps(dict(start=dates(settings["maximum"])[0])), time.time()),
+            )
+            jobs.sql(
+                db,
+                "UPDATE center_tasks SET due=? WHERE key_id='universe' AND owner=''",
+                (time.time(),),
+            )
+
+
+def historical(
+    db, symbol, start, end, priority=6, frame="1Day", exclude=(), mode="backfill"
+):
+    # Venue-limited IEX is never substituted for consolidated data. Store each feed separately.
+    for provider, feed in (
+        ("alpaca", "iex"),
+        ("massive", "us-aggregate"),
+        ("twelve", "us-vendor"),
+    ):
+        if (
+            provider not in vendors.allowed()
+            or provider in exclude
+            or (frame != "1Day" and provider != "alpaca")
+        ):
+            continue
+        key = f"bars/{provider}/{symbol}/{frame}/{start}/{end}" + (
+            "" if mode == "backfill" else "/" + mode
+        )
+        queue(
+            db,
+            key,
+            provider,
+            dict(
+                op="bars",
+                symbol=symbol,
+                start=start,
+                end=end,
+                frame=frame,
+                feed=feed,
+                mode=mode,
+            ),
+            priority,
+        )
+
+
+def expand(db, cfg, p):
+    first, today = dates(cfg["maximum"])
+    instruments = set(focus(db, cfg))
+    exits = set()
+    priority_gaps = {}
+    focus_names = set(instruments)
+    for stream in (
+        "directory",
+        "archive",
+        "alpha/delisted",
+        "alpaca/inactive",
+        "alpaca/active",
+        "alpha/active",
+    ):
+        m = lake.latest(db, stream)
+        if not m:
+            continue
+        col = "ticker" if stream == "archive" else "symbol"
+        path = lake.partfile(
+            jobs.ROOT / "center", m, "coverage" if stream == "archive" else "data", True
+        )
+        if stream == "archive":
+            gaps = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, "gaps", True))
+            for symbol, group in gaps[gaps.ticker.isin(focus_names)].groupby("ticker"):
+                priority_gaps[symbol] = group
+        if stream == "alpha/delisted":
+            delisted = pd.read_parquet(path, columns=["symbol", "delistingDate"])
+            for symbol, last in delisted.itertuples(index=False, name=None):
+                try:
+                    last = date.fromisoformat(last)
+                    if first <= str(last) < str(today):
+                        exits.add((vendors.symbol(symbol), last))
+                except (ValueError, TypeError):
+                    continue
+        # Historical archive labels may be synthetic relisting aliases, never strip suffixes.
+        for name in pd.read_parquet(path, columns=[col])[col].dropna().unique():
+            try:
+                instruments.add(vendors.symbol(name))
+            except ValueError:
+                continue
+    focused = set(focus(db, cfg))
+    end = (
+        sessions(today - timedelta(days=14), today - timedelta(days=1)).index[-1].date()
+    )
+    names = sorted(instruments, key=lambda x: (x not in focused, x))
+    # Bounded transactions. Restart a scan if the directory or priority set changed.
+    fingerprint = digest(
+        json.dumps([names, str(end), first, sorted(vendors.allowed())]).encode()
+    )
+    position = p.get("position", 0) if p.get("fingerprint") == fingerprint else 0
+    batch = names[position : position + 128]
+    for symbol, last in sorted(exits):
+        if symbol in batch:
+            historical(
+                db, symbol, max(first, str(last - timedelta(days=365))), str(last), 5
+            )
+    for name in batch:
+        if name in priority_gaps:
+            # Auxiliary observations cannot establish identity or replace the archive.
+            for gap in priority_gaps[name].itertuples():
+                a = max(first, str(gap.start_day.date()))
+                b = str(gap.end_day.date())
+                while a <= b:
+                    through = min(b, str(date.fromisoformat(a) + timedelta(days=1460)))
+                    historical(db, name, a, through, 5, mode="repair")
+                    a = str(date.fromisoformat(through) + timedelta(days=1))
+        if name in focused:
+            historical(db, name, str(end), str(end), 2, "1Min")
+            historical(db, name, str(end - timedelta(days=30)), str(end), 4, "1Hour")
+        seed = "seed/" + name
+        known = jobs.sql(
+            db, "SELECT payload FROM center_tasks WHERE key_id=?", (seed,)
+        ).fetchone()
+        previous = json.loads(known["payload"]) if known else {}
+        providers = sorted(vendors.allowed() & {"alpaca", "massive", "twelve"})
+        if previous.get("providers") != providers or (
+            cfg["maximum"] and not previous.get("maximum")
+        ):
+            historical(
+                db,
+                name,
+                str(end - timedelta(days=365)),
+                str(end),
+                3 if name in focused else 6,
+            )
+        elif previous["end"] < str(end):
+            historical(
+                db,
+                name,
+                min(previous["end"], str(end - timedelta(days=5))),
+                str(end),
+                3 if name in focused else 6,
+                mode="refresh",
+            )
+        jobs.sql(
+            db,
+            """INSERT INTO center_tasks(key_id,provider,payload,priority,due,interval_s,state)
+            VALUES(?,'local',?,10,0,0,'done') ON CONFLICT(key_id) DO UPDATE SET payload=excluded.payload""",
+            (
+                seed,
+                json.dumps(
+                    dict(end=str(end), providers=providers, maximum=cfg["maximum"])
+                ),
+            ),
+        )
+    position += len(batch)
+    return (
+        position,
+        len(names),
+        dict(position=position, fingerprint=fingerprint)
+        if position < len(names)
+        else {},
+    )
+
+
+def budget(db, provider, now):
+    limit = vendors.LIMITS[provider]
+    for size, cap in zip((60, DAY), limit):
+        bucket = str(size) + "-" + str(int(now // size))
+        row = jobs.sql(
+            db,
+            "SELECT used FROM center_budget WHERE provider=? AND bucket=?",
+            (provider, bucket),
+        ).fetchone()
+        if row and row["used"] >= cap:
+            return (now // size + 1) * size + 1
+    for size in (60, DAY):
+        jobs.sql(
+            db,
+            """INSERT INTO center_budget VALUES(?,?,1) ON CONFLICT(provider,bucket)
+                     DO UPDATE SET used=center_budget.used+1""",
+            (provider, str(size) + "-" + str(int(now // size))),
+        )
+    return None
+
+
+def claim(fast=False):
+    now = time.time()
+    with jobs.connect() as db:
+        if not jobs.sql(
+            db, "UPDATE center_config SET enabled=enabled WHERE id=1 AND enabled=1"
+        ).rowcount:
+            return
+        where = "priority<=1" if fast else "priority>1"
+        rows = jobs.sql(
+            db,
+            "SELECT * FROM center_tasks WHERE "
+            + where
+            + " AND due<=? AND lease<=? AND state<>'done' ORDER BY priority,due LIMIT 32",
+            (now, now),
+        ).fetchall()
+        for item in rows:
+            task = dict(item)
+            provider = task["provider"]
+            key = task["key_id"]
+            if provider in vendors.KEYS and provider not in vendors.allowed():
+                jobs.sql(
+                    db,
+                    "UPDATE center_tasks SET state='locked',owner='',due=? WHERE key_id=?",
+                    (now + 3600, key),
+                )
+                continue
+            if key.startswith("news/") and not key.endswith(str(dates()[1])):
+                jobs.sql(
+                    db,
+                    "UPDATE center_tasks SET state='done',owner='' WHERE key_id=?",
+                    (key,),
+                )
+                continue
+            if fast:
+                cfg = config(db)
+                live = focus(db, cfg)
+                p = json.loads(task["payload"])
+                if (p.get("symbol") and p["symbol"] not in live) or (
+                    p.get("symbols")
+                    and (not set(p["symbols"]) <= set(live) or p["feed"] not in feeds())
+                ):
+                    jobs.sql(
+                        db,
+                        "UPDATE center_tasks SET state='paused',owner='',due=? WHERE key_id=?",
+                        (now + 600, key),
+                    )
+                    continue
+            if not fast and (
+                shutil.disk_usage(jobs.ROOT).free < 1024**3
+                or (
+                    provider in ("local", "sec")
+                    and jobs.sql(
+                        db, "SELECT 1 FROM jobs WHERE state='running' LIMIT 1"
+                    ).fetchone()
+                )
+            ):
+                jobs.sql(
+                    db,
+                    "UPDATE center_tasks SET state='resource',owner='',due=? WHERE key_id=?",
+                    (now + 120, key),
+                )
+                continue
+            due = budget(db, provider, now)
+            if due:
+                jobs.sql(
+                    db,
+                    "UPDATE center_tasks SET state='quota',owner='',due=? WHERE provider=? AND lease<=? AND due<? AND state<>'done'",
+                    (due, provider, now, due),
+                )
+                continue
+            owner = uuid4().hex
+            jobs.sql(
+                db,
+                "UPDATE center_tasks SET state='running',owner=?,lease=? WHERE key_id=?",
+                (owner, now + 900, key),
+            )
+            task["owner"] = owner
+            return task
+
+
+def follow(db, t, p, m):
+    if m.get("cursor"):
+        cursor = m["cursor"]
+        key = t["key_id"].split("#")[0] + "#" + digest(str(cursor).encode())[:24]
+        queue(db, key, t["provider"], dict(p, cursor=cursor), t["priority"])
+    elif (
+        p.get("op") == "bars"
+        and p["frame"] == "1Day"
+        and (m["rows"] or m.get("uncovered"))
+        and p.get("mode", "backfill") == "backfill"
+    ):
+        first, _ = dates(config(db)["maximum"])
+        end = date.fromisoformat(p["start"]) - timedelta(days=1)
+        if str(end) >= first:
+            start = max(first, str(end - timedelta(days=365 * 4)))
+            key = f"bars/{t['provider']}/{p['symbol']}/1Day/{start}/{end}"
+            queue(
+                db,
+                key,
+                t["provider"],
+                dict(p, start=start, end=str(end), cursor=None),
+                7 if m["rows"] else 8,
+            )
+
+    if m.get("gaps_to_check") and p.get("mode") != "repair":
+        for a, b in m["gaps_to_check"]:
+            historical(db, p["symbol"], a, b, 5, mode="repair")
+
+
+def execute(task):
+    key = task["key_id"]
+    p = json.loads(task["payload"])
+    provider = task["provider"]
+    root = jobs.ROOT / "center"
+    m = None
+    used = 0
+    try:
+        with jobs.connect() as db:
+            prior = lake.latest(db, key)
+            if key == "universe":
+                position, count, resume = expand(db, config(db), p)
+                jobs.sql(
+                    db,
+                    "UPDATE center_tasks SET payload=? WHERE key_id=? AND owner=?",
+                    (json.dumps(resume), key, task["owner"]),
+                )
+        if key != "universe":
+            if key == "archive" and not (jobs.ROOT / "history/latest.json").is_file():
+                if os.getenv("AFQ_CENTER_ARCHIVE_DOWNLOAD", "1") != "1":
+                    raise FileNotFoundError("缺少授权历史归档")
+                from .history import history
+
+                history(jobs.ROOT)
+            m, used = lake.process(root, key, provider, p, prior)
+        state = "ok" if task["interval_s"] else "done"
+        msg = f"{m['rows']} 条" if m else f"{position}/{count} 个代码"
+        attempts = 0
+        delay = 1 if key == "universe" and resume else task["interval_s"]
+    except Exception as exc:
+        attempts = task["attempts"] + 1
+        delay = min(21600, 30 * 2 ** min(attempts, 10))
+        state = "retry"
+        msg = type(exc).__name__
+        if isinstance(exc, Wait):
+            msg = "HTTP " + str(exc.status)
+            delay = max(delay, exc.seconds)
+            if exc.status in (401, 403):
+                state = "locked"
+                delay = max(delay, DAY)
+            if exc.status == 429:
+                state = "quota"
+        elif isinstance(exc, ValueError):
+            state = "quarantine"
+        log.warning("collection %s %s", key, msg)
+    with jobs.connect() as db:
+        if not jobs.sql(
+            db,
+            """UPDATE center_tasks SET owner='',lease=0,state=?,attempts=?,message=?,due=?,checked=?,downloaded=downloaded+?
+            WHERE key_id=? AND owner=?""",
+            (
+                state,
+                attempts,
+                msg,
+                time.time() + delay,
+                utc(),
+                used,
+                key,
+                task["owner"],
+            ),
+        ).rowcount:
+            return
+        if state == "quota":
+            jobs.sql(
+                db,
+                "UPDATE center_tasks SET due=?,state='quota' WHERE provider=? AND owner='' AND due<? AND state<>'done'",
+                (time.time() + delay, provider, time.time() + delay),
+            )
+        if m:
+            lake.publish(db, m)
+            if p.get("op") == "actions" and m.get("rows") and "data" in m.get("files", {}):
+                from .sim_actions import index
+                data = pd.read_parquet(lake.partfile(root,m,verify=True))
+                index(db, data.astype(object).where(data.notna(),None).to_dict("records"), m["received"])
+            follow(db, task, p, m)
+        if attempts and p.get("op") == "bars" and p["frame"] == "1Day":
+            historical(
+                db,
+                p["symbol"],
+                p["start"],
+                p["end"],
+                task["priority"],
+                exclude=[provider],
+                mode=p.get("mode", "backfill"),
+            )
+    return state
+
+
+async def serve(stop, fast=False):
+    refresh = 0
+    while not stop.is_set():
+        delay = 3
+        try:
+            if not fast and time.time() > refresh:
+                await asyncio.to_thread(replan)
+                refresh = time.time() + 600
+            task = await asyncio.to_thread(claim, fast)
+            if task:
+                await asyncio.to_thread(execute, task)
+                delay = 0.3
+        except Exception as exc:
+            log.warning("center %s", type(exc).__name__)
+        try:
+            await asyncio.wait_for(stop.wait(), timeout=delay)
+        except TimeoutError:
+            pass
+
+
+def replan():
+    with jobs.connect() as db:
+        cfg = config(db)
+        if cfg["enabled"]:
+            plan(db, cfg)

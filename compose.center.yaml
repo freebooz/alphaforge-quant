@@ -1,0 +1,17 @@
+# Isolated, optional paper deployment. Never share volumes with the primary instance.
+name: afq-center-v3
+services:
+  api:
+    ports: !override ["127.0.0.1:${AFQ_CENTER_PORT:-8893}:8000"]
+    image: ${AFQ_CENTER_IMAGE:-alphaforge-quant:center-verified}
+    environment:
+      AFQ_ARCHIVE_POLL: "0"
+  worker:
+    image: ${AFQ_CENTER_IMAGE:-alphaforge-quant:center-verified}
+  migrate:
+    image: ${AFQ_CENTER_IMAGE:-alphaforge-quant:center-verified}
+volumes:
+  ledger:
+    name: afq-center-v3-ledger
+  research:
+    name: afq-center-v3-data

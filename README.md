@@ -2,6 +2,30 @@
 
 本地美股量化研究工作台。当前版本支持历史数据采集、模型训练、滚动样本外比较、成交模拟和账本复核。系统没有券商连接、实盘下单路径或自动晋升功能。
 
+## V3.1 动态股票池 GPU 稳定性研究
+
+[工程增补报告](docs/AlphaForge-Quant-GPU-Stability-V3.1.docx) · [原始指标](docs/ai-training-stability-v3.1.json)
+
+该实验使用本机已有的 90aebdc6efb550d21a4a 研究归档，覆盖当日可用的历史成分。三个固定种子等权合并，所有种子的结果都保留。实验不操作模型注册表或订单，不占用前瞻名额。回放时遇到不能核定的持仓公司行动，账本停在最后可核验日。
+
+已部署 GPU 容器且研究卷中有对应的 `history` 和 `raw/history` 文件时，在项目根目录分三步运行。每次新实验使用空的输出路径。已有目录不会被覆盖。默认工作目录下的已验证结果可在模型页查看。
+
+```powershell
+docker compose -f compose.yaml -f compose.gpu.yaml exec -T worker python -m afq.stability register /var/lib/afq /var/lib/afq/stability
+docker compose -f compose.yaml -f compose.gpu.yaml exec -T worker python -m afq.stability train /var/lib/afq /var/lib/afq/stability
+docker compose -f compose.yaml -f compose.gpu.yaml exec -T worker python -m afq.stability verify /var/lib/afq /var/lib/afq/stability
+```
+
+保持三步运行期间的代码和依赖相同，避开其他 GPU 作业。也可将已核验的目录与同级的 `<目录名>.verified.json` 一并只读挂载，设置 API 容器的 `AFQ_STABILITY_DIR` 指向该目录。通过 `GET /api/v1/research/stability` 读取研究汇总，通过 `GET /api/v1/research/stability/predictions?day=2026-06-26` 复核指定日期的逐股结果。
+
+## V3.0 训练中心与 GPU 回放
+
+在支持 NVIDIA GPU 的 Docker Desktop 环境中运行 `.\deploy.cmd -Gpu`。训练容器使用 PyTorch 2.11.0+cu130 和自动混合精度，API、数据库迁移、树模型与独立推理保留 CPU 路径。可先运行 `.\deploy.cmd -Gpu -ConfigOnly` 校验配置。每折报告的 `resources.device` 记录实际设备，显存不足时记录回退原因。
+
+本机已有 CUDA 版 PyTorch 和已迁移的 SQLite 研究库时，可用 `python scripts/train-gpu-replay.py 58b2f29606e84545b5ca .dev/my-gpu-replay` 在全新目录复跑。脚本禁止使用已保护的影子日期，并要求每折实际使用 CUDA。历史回放不计入正式前瞻。
+
+将 `AFQ_DATA_DIR` 指向回放目录后，`python -m afq.recheck <运行编号>` 执行原环境完整复核。附加 `--transfer` 只检查跨平台预测、诊断和交易账本，不能用于审批。查看[执行报告](docs/AlphaForge-Quant-V3-GPU.docx)和[两种环境的实验记录](docs/ai-training-v3-evidence.json)。
+
 ## V1.2 验收入口
 
 [验收与限制](docs/v1.2-acceptance.md) · [退化诊断](docs/v1.2-model-diagnosis.md) · [动态股票池](docs/v1.2-data-governance.md) · [自主训练](docs/v1.2-model-evolution.md) · [盈利验证](docs/v1.2-profitability.md) · [模拟闭环](docs/v1.2-paper-trading.md) · [工作台](docs/v1.2-ui.md) · [部署与恢复](docs/v1.2-deployment.md)

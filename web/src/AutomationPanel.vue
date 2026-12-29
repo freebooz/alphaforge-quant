@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
 type Plan = {
+  paper_monitor?:string|null;
+  paper_monitor_stopped?:boolean;
+  last_recovery?:{day:string;source:string;target:string|null;reason:string};
   requested?:boolean;snapshot?:string;submitted_snapshot?:string;trigger?:string[];monitor?:{matured?:number;regime?:string;drift?:number;brier?:number}
   configured: boolean;
   enabled: boolean;
@@ -259,6 +262,9 @@ onBeforeUnmount(() => clearInterval(timer));
           >。夜间补录仅用于研究和到期核验。
         </p>
         <p v-if="plan.monitor">成熟标签 {{plan.monitor.matured??"—"}} · 市场状态 {{plan.monitor.regime??"—"}} · 漂移 {{plan.monitor.drift??"—"}} · Brier {{plan.monitor.brier??"—"}}</p><p v-if="plan.trigger?.length">训练触发 · {{plan.trigger.join("、")}}</p>
+        <p v-if="plan.paper_monitor">当前模拟监测版本 {{plan.paper_monitor}}</p>
+        <p v-if="plan.paper_monitor_stopped" class="alert">无可用的已审批模拟账户，已停止汇总监测。冻结和在途订单按各账户独立处理。</p>
+        <p v-if="plan.last_recovery">最近模拟监测回退 · {{plan.last_recovery.day}} · {{plan.last_recovery.source}} → {{plan.last_recovery.target || "停止"}} · {{plan.last_recovery.reason}}</p>
         <div class="row" v-if="editable">
           <button
             class="plain"

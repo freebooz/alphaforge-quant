@@ -29,6 +29,32 @@ type Review = {
   periods?: number;
 };
 const review = ref<Review>();
+type CostCoverage = {
+  start: string;
+  end: string;
+  months: number;
+  complete: boolean;
+  verified_months: Record<string, number>;
+};
+type CostReport = CostCoverage & {
+  annual_cost_usd: number | null;
+  historical?: {
+    costs: CostCoverage;
+    capital_usd: Record<string, {
+      before_operations_excess_cents: number;
+      after_operations_excess_cents: number | null;
+    }>;
+  };
+};
+const operating = ref<CostReport>();
+const costLabels: Record<string, string> = {
+  market_data: "行情订阅",
+  server: "服务器",
+  training: "训练资源",
+};
+function amount(cents?: number | null) {
+  return cents == null ? "未核定" : money(cents / 100);
+}
 const titles: Record<string, string> = {
   capacity_half: "容量减半",
   open_gap_100bp: "开盘价上移 1%",
@@ -48,6 +74,10 @@ const robust = computed(() => props.report.competition?.robustness);
 async function load() {
   error.value = "";
   try {
+    if (props.page === "profit")
+      operating.value = await props.api<CostReport>(
+        "research/operating-costs?run=" + props.report.run_id,
+      );
     if (["jobs", "samples"].includes(props.page))
       trials.value = await props.api<TrialSummary>("research/trials");
     if (props.page === "shadow" && props.report.validation)
@@ -123,6 +153,17 @@ onMounted(load);
     </template>
     <template v-else-if="page === 'profit'">
       <h2>成本、风险与模型增益</h2>
+      <section v-if="operating" data-testid="operating" aria-label="运营成本台账">
+        <h3>运营成本台账</h3>
+        <p>最近 12 个完整月份 · {{ operating.start }} 至 {{ operating.end }}</p>
+        <div class="facts">
+          <span v-for="(label, code) in costLabels" :key="code">
+            {{ label }}<b>{{ operating.verified_months[code] }} / {{ operating.months }} 月</b>
+          </span>
+          <span>年度增量成本 / USD<b>{{ operating.annual_cost_usd == null ? "未核定" : money(operating.annual_cost_usd) }}</b></span>
+        </div>
+        <p v-if="!operating.complete">仍缺月度凭据，暂不能核定年度增量成本或登记新的独立影子窗口。</p>
+      </section>
       <template v-if="report?.validation">
         <p>
           计划仓位 {{ pct(report.protocol.target_exposure) }}，总敞口上限
@@ -218,6 +259,11 @@ onMounted(load);
             折减夏普概率 {{ pct(robust.dsr) }} · 回测过拟合概率
             {{ pct(robust.pbo) }}。容量按登记资金、成交量、价差和冲击情景重跑。
           </p>
+          <p v-if="operating?.historical">
+            同期账单按 {{ operating.historical.costs.start }} 至 {{ operating.historical.costs.end }} 核对。
+            领先额为融合与等权的期末差额，已含交易成本。
+            {{ operating.historical.costs.complete ? "净增益已另扣同期增量运营费。" : "同期凭据不全，实际净增益未核定。" }}
+          </p>
           <div class="scroll">
             <table>
               <thead>
@@ -228,7 +274,9 @@ onMounted(load);
                   <th>冲击 / bp</th>
                   <th>融合收益</th>
                   <th>等权收益</th>
-                  <th>通过</th>
+                  <th>运营费前领先额 / USD</th>
+                  <th>扣费后净增益 / USD</th>
+                  <th>容量检查</th>
                 </tr>
               </thead>
               <tbody>
@@ -239,6 +287,8 @@ onMounted(load);
                   <td>{{ r.impact_bp }}</td>
                   <td>{{ pct(r.strategies.ensemble.net_return) }}</td>
                   <td>{{ pct(r.strategies.equal.net_return) }}</td>
+                  <td>{{ amount(operating?.historical?.capital_usd[k]?.before_operations_excess_cents) }}</td>
+                  <td>{{ amount(operating?.historical?.capital_usd[k]?.after_operations_excess_cents) }}</td>
                   <td>{{ r.passed ? "是" : "否" }}</td>
                 </tr>
               </tbody>

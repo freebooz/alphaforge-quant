@@ -12,6 +12,9 @@ import {
   when,
 } from "./research";
 import Drawer from "./Drawer.vue";
+import HorizonPanel from "./HorizonPanel.vue";
+import StabilityPanel from "./StabilityPanel.vue";
+import HistoricalPlot from "./HistoricalPlot.vue";
 const props = defineProps<{
   report: Report;
   page: Page;
@@ -47,6 +50,28 @@ const regime: Record<string, string> = {
   high_vol: "高波动",
 };
 const detail = computed(() => variants.value?.[focus.value]);
+const curveFold = ref(0);
+const objective = ref(-1);
+const loss = computed(() => {
+  const fold = props.report.models[curveFold.value];
+  const epochs = fold?.training_loss;
+  if (!epochs?.length) return;
+  const metric = (values: number[]) =>
+    objective.value === -1
+      ? values.reduce((a, b) => a + b, 0) / values.length
+      : values[objective.value];
+  const best = epochs.find((row) => row.epoch === fold.best_epoch);
+  return {
+    labels: epochs.map((row) => '第 ' + row.epoch + ' 轮'),
+    series: {
+      训练损失: epochs.map((row) => metric(row.training)),
+      验证损失: epochs.map((row) => metric(row.validation)),
+    },
+    best: fold.best_epoch,
+    lr: best?.lr,
+    validation: best && metric(best.validation),
+  };
+});
 </script>
 <template>
   <section class="card" v-if="page === 'factors'">
@@ -137,6 +162,7 @@ const detail = computed(() => variants.value?.[focus.value]);
             <th>测试样本</th>
             <th>新增日</th>
             <th>回放日</th>
+            <th>训练设备</th><th>混合精度</th><th>峰值显存 MiB</th><th>训练秒数</th><th>批推理秒数</th>
           </tr>
         </thead>
         <tbody>
@@ -153,10 +179,31 @@ const detail = computed(() => variants.value?.[focus.value]);
             <td>{{ m.samples?.test ?? "—" }}</td>
             <td>{{ m.update?.recent ?? "—" }}</td>
             <td>{{ m.update?.replay ?? "—" }}</td>
+            <td :title="m.resources?.fallback">{{ m.resources?.gpu && m.resources.device==='cuda' ? m.resources.gpu : m.resources?.device ?? "—" }}</td>
+            <td>{{m.resources ? (m.resources.amp ? "开启" : "关闭") : "—"}}</td>
+            <td>{{m.resources?.peak_gpu_mb ?? "—"}}</td><td>{{decimal(m.fit_seconds)}}</td><td>{{decimal(m.predict_seconds)}}</td>
           </tr>
         </tbody>
       </table>
     </div>
+    <section v-if="loss" aria-label="训练损失复核">
+      <div class="top">
+        <h3>训练与验证损失</h3>
+        <div class="row">
+          <label>训练版本 <select v-model="curveFold">
+            <option v-for="(m,i) in report.models" :key="m.model" :value="i"
+              :disabled="!m.training_loss?.length">{{ m.model }}</option>
+          </select></label>
+          <label>目标 <select v-model="objective">
+            <option :value="-1">四项平均</option>
+            <option v-for="(label,i) in ['涨跌方向','收益','横截面排序','下行风险']"
+              :key="label" :value="i">{{ label }}</option>
+          </select></label>
+        </div>
+      </div>
+      <HistoricalPlot :days="loss.labels" :series="loss.series" label="逐轮训练与验证损失" :precision="5"/>
+      <p>按四项平均验证损失选取第 {{ loss.best }} 轮 · 所选目标验证损失 {{ decimal(loss.validation, 5) }} · 学习率 {{ decimal(loss.lr, 6) }}</p>
+    </section>
     <p v-if="test">
       增量候选{{
         test.incremental_eligible ? "通过增量检验，仍需独立审批" : "未通过检验"
@@ -234,6 +281,8 @@ const detail = computed(() => variants.value?.[focus.value]);
       <p v-for="reason in followup.blockers" :key="reason">{{ reason }}</p>
     </template>
   </section>
+  <StabilityPanel v-if="page==='models'" :api="api"/>
+  <HorizonPanel v-if="page==='forecast' && report.protocol.learning" :api="api" :report="report"/>
   <section class="card" v-if="page === 'forecast'">
     <div class="top">
       <h2>方向与排序对照</h2>

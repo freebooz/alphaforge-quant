@@ -99,7 +99,9 @@ def _fill(p, m, i, day, book, pending):
     return fills + events
 
 
-def replay(p: Panel, m: Masks, start: int, stop: int, active, scores=None):
+def replay(
+    p: Panel, m: Masks, start: int, stop: int, active, scores=None, *, cash_exit=None
+):
     """Monthly targets. Never infer a liquidation price, pay date, or successor asset."""
     if not 0 <= start < stop <= len(p.dates) or np.any(active & ~m.pool()):
         raise ValueError("交易时段或买入资格无效")
@@ -113,6 +115,18 @@ def replay(p: Panel, m: Masks, start: int, stop: int, active, scores=None):
     peak = CAPITAL
     for i in range(start, stop):
         day = str(p.dates[i].date())
+        if cash_exit is not None and day == cash_exit.day:
+            j = p.symbols.index(cash_exit.symbol)
+            if (
+                p.member[i:, j].any()
+                or p.observed[i:, j].any()
+                or m.openable[i:, j].any()
+            ):
+                raise ValueError("证券注销日与后续成分或行情冲突")
+            # A cancelled share cannot fill an outstanding order. _fill rejects
+            # its leg as untradeable. No exchange print, commission or usable cash.
+            if book.qty[j]:
+                events.append(cash_exit.cancel(book, j))
         held = np.flatnonzero(book.qty)
         missing = held[~m.openable[i, held]]
         if len(missing):

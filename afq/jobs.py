@@ -63,7 +63,21 @@ def migrate():
             for stmt in path.read_text(encoding="utf8").split(";"):
                 if stmt.strip():
                     sql(db, stmt)
-        if not isinstance(db, sqlite3.Connection):
+        if isinstance(db, sqlite3.Connection):
+            # SQLite has no read/insert-only roles. Register full trigger bodies
+            # separately because the shared migration reader splits on semicolons.
+            for operation in ("UPDATE", "DELETE", "INSERT"):
+                duplicate = (
+                    "WHEN EXISTS (SELECT 1 FROM profit_evidence "
+                    "WHERE validation_id=NEW.validation_id)"
+                    if operation == "INSERT" else ""
+                )
+                db.execute(
+                    f"""CREATE TRIGGER IF NOT EXISTS profit_seal_guard_{operation}
+                    BEFORE {operation} ON profit_evidence {duplicate}
+                    BEGIN SELECT RAISE(ABORT, 'sealed profit evidence is append-only'); END"""
+                )
+        else:
             from .dbroles import configure
 
             configure(db)
@@ -112,6 +126,8 @@ def submit(
     db=None,
     parent_run=None,
     annual_cost_usd=None,
+    window=60,
+    band_bp=12,
 ):
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", key) or not 1 <= epochs <= 50:
         raise ValueError("无效任务标识或轮数")
@@ -120,6 +136,8 @@ def submit(
         _, meta = snapshot(ROOT, local, True)
         local = str(ROOT / "snapshots" / meta["snapshot"] / "bars.parquet")
     arguments = dict(epochs=epochs, offline=offline, local=local)
+    if window!=60 or band_bp!=12:
+        arguments.update(window=window,band_bp=band_bp)
     if annual_cost_usd is not None:
         if type(annual_cost_usd) is not int or not 0 <= annual_cost_usd <= 100000000:
             raise ValueError("年度增量运营成本须为非负美元整数")
@@ -167,12 +185,30 @@ def cancel(jid):
         res = sql(
             db,
             """UPDATE jobs SET state='cancelled',updated_at=?,note='已取消',owner=NULL
-                       WHERE id=? AND state IN ('queued','running')""",
+                       WHERE id=? AND state IN ('queued','running','paused')""",
             (utc(), jid),
         )
         if res.rowcount:
             audit(db, jid, "cancelled", "operator")
         return bool(res.rowcount)
+
+
+def training_control(jid, action):
+    if action=="pause":
+        condition="state IN ('running','queued')"
+        state,note="paused","已暂停，保留最近完整轮次"
+    elif action=="continue":
+        condition="state IN ('paused','failed')"
+        state,note="queued","按原登记方案恢复，复核已有检查点"
+    else:
+        raise ValueError("无效训练操作")
+    with connect() as db:
+        changed=sql(db,f"UPDATE jobs SET state=?,owner=NULL,note=?,updated_at=? WHERE id=? AND {condition}",
+                     (state,note,utc(),jid)).rowcount
+        if not changed:
+            raise ValueError("任务状态已变化或不可操作")
+        audit(db,jid,action,note)
+    return dict(id=jid,state=state)
 
 
 def claim(job=None):
@@ -231,11 +267,11 @@ class Budget:
         self.max_memory = int(os.getenv("AFQ_MAX_MEMORY_MB", "3072"))
         self.next_poll = 0.0
 
-    def check(self):
+    def check(self,*,force=False):
         now = time.monotonic()
         if now >= self.deadline:
             raise TimeoutError("超过研究时间预算")
-        if now < self.next_poll:
+        if not force and now < self.next_poll:
             return
         self.next_poll = now + 1
         if shutil.disk_usage(ROOT).free < self.minimum:
@@ -309,6 +345,7 @@ def run_one(jid=None):
             **params,
         )
         update("running", "在独立进程核验模型与快照")
+        budget.check(force=True)
         seal = digest((ROOT / "runs" / owner / "checksums.json").read_bytes())
         subprocess.run(
             [sys.executable, "-m", "afq.recheck", owner],
@@ -316,7 +353,7 @@ def run_one(jid=None):
             env=dict(os.environ, AFQ_DATA_DIR=str(ROOT)),
             timeout=240,
         )
-        budget.check()
+        budget.check(force=True)
         update("done", "已完成模拟回放与对账", owner, seal)
     except InterruptedError:
         pass
@@ -338,4 +375,15 @@ def worker():
     while True:
         worker_state(ROOT)
         if not run_one():
+            from . import backtest_jobs
+            if backtest_jobs.process():
+                continue
+            from . import profit_jobs
+            if profit_jobs.idle():
+                continue
+            from . import strategy_jobs
+            if strategy_jobs.idle():
+                continue
+            from .factor_jobs import idle
+            idle()
             time.sleep(2)

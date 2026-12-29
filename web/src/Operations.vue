@@ -44,7 +44,7 @@ watch(
       ><span
         >CPU 限额<b>{{ ops?.cpu_limit ?? "—" }}</b></span
       ><span
-        >进程峰值内存 / MB<b>{{ ops?.memory_mb ?? "—" }}</b></span
+        >进程驻留内存 / MiB<b>{{ ops?.memory_mb ?? "—" }}</b></span
       ><span
         >GPU<b>{{
           ops?.gpu_available == null
@@ -59,6 +59,7 @@ watch(
         >训练超时 / 秒<b>{{ ops?.max_seconds ?? "—" }}</b></span
       >
     </div>
+    <p v-if="ops?.gpu_name">{{ops.gpu_name}} · CUDA {{ops.cuda}} · 可用显存 {{ops.gpu_free_mb}} / {{ops.gpu_total_mb}} MiB · 训练配置 {{ops.train_device}}</p>
     <p>
       后台任务租约 {{ bench.active_lease ? "已占用" : "空闲" }} · Worker 心跳
       {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }} ·

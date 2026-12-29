@@ -97,9 +97,12 @@ def test_checkpoint_cancel_and_time_budget(tmp_path, monkeypatch):
 
 
 def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
+    from .test_opex import costs_fixture
+
     local_env(monkeypatch, tmp_path)
     jobs.migrate()
-    jid = jobs.submit("review-capabilities", 1, True)
+    costs_fixture(tmp_path)
+    jid = jobs.submit("review-capabilities", 1, True, annual_cost_usd=36)
     _, run, params = jobs.claim(jid)
     with jobs.connect() as db:
         jobs.sql(db, "UPDATE jobs SET run_id=?,state='done' WHERE id=?", (run, jid))
@@ -109,9 +112,15 @@ def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
             (run, "candidate", 0, "test"),
         )
     report = {
-        "protocol": {"version": VERSION, "trial": params["trial"]},
+        "protocol": {
+            "version": VERSION,
+            "trial": params["trial"],
+            "annual_cost_usd": 36,
+        },
         "snapshot": {"end": "2020-01-01", "point_in_time": True},
         "validation": {
+            "annual_cost_usd": 36,
+            "operational_costs_included": True,
             "passed": True,
             "blockers": [],
             "costs": {k: {"passed": True} for k in ("1", "2", "3")},
@@ -119,9 +128,14 @@ def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
         "diagnostics": {"direction_ok": True},
         "gate": {"status": "candidate"},
         "interval": {"low": 0.03},
+        "backtest": {
+            "strategies": {
+                "ensemble": {"metrics": {"max_drawdown": 0.04}, "frozen": False}
+            }
+        },
         "paper": {
             "strategies": {
-                k: {"metrics": {"net_return": v}}
+                k: {"metrics": {"net_return": v, "max_drawdown": 0.03}, "frozen": False}
                 for k, v in [("ensemble", 0.03), ("equal", 0.04)]
             }
         },

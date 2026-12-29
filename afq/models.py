@@ -1,6 +1,8 @@
 """Whole-date mini-batches for four-headed causal prediction and LambdaRank."""
 
 import copy
+import os
+import time
 
 import numpy as np
 import torch
@@ -53,8 +55,8 @@ def losses(pred, y, active=None):
     return torch.stack((direction, returns, ranking, risk))
 
 
-def windows(x):
-    return np.lib.stride_tricks.sliding_window_view(x, WINDOW, axis=0).transpose(
+def windows(x, length=WINDOW):
+    return np.lib.stride_tricks.sliding_window_view(x, length, axis=0).transpose(
         0, 1, 3, 2
     )
 
@@ -139,6 +141,10 @@ class Forecast:
         self.targets = {}
         self.checkpoint = None
         self.resumed_epochs = 0
+        self.window = WINDOW
+        self.telemetry = lambda _: None
+        self.resources = {}
+        self.blend = None
 
     def fit_controls(self, x, y, train, val, active, seed, check):
         """Same decisions, labels and validation boundary as the causal network."""
@@ -204,28 +210,85 @@ class Forecast:
     def neural(self, x, ids):
         self.net.eval()
         # Slice before transformation: even intermediate prediction inputs are causal.
-        feats = windows(self.transform(x[: max(ids) + 1]))
+        feats = windows(self.transform(x[: max(ids) + 1]), self.window)
+        device = next(self.net.parameters()).device
         parts = []
-        for chunk in np.array_split(ids, max(1, int(np.ceil(len(ids) / 48)))):
-            batch = torch.tensor(feats[chunk - WINDOW + 1], dtype=torch.float32)
+        for chunk in np.array_split(
+            ids, max(1, int(np.ceil(len(ids) * x.shape[1] / 256)))
+        ):
+            batch = torch.tensor(
+                feats[chunk - self.window + 1], dtype=torch.float32, device=device
+            )
             parts.append(
-                self.net(batch.flatten(0, 1)).reshape(len(chunk), x.shape[1], 4).numpy()
+                self.net(batch.flatten(0, 1))
+                .reshape(len(chunk), x.shape[1], 4)
+                .cpu()
+                .numpy()
             )
         return np.concatenate(parts, axis=0)
 
     def train_tcn(self, x, y, train, val, epochs, seed, check, active):
+        policy = os.getenv("AFQ_TRAIN_DEVICE", "auto")
+        if policy not in ("auto", "cpu", "cuda"):
+            raise ValueError("无效训练设备")
+        gpu = policy != "cpu" and torch.cuda.is_available()
+        self.resources = dict(
+            device="cpu", amp=False, batch_limit=256, requested=policy
+        )
+        if gpu:
+            free, _ = torch.cuda.mem_get_info()
+            gpu = free >= 512 * 1024**2
+            self.resources.update(
+                gpu_free_mb=free // 1048576, gpu=torch.cuda.get_device_name()
+            )
+        if gpu:
+            initial = copy.deepcopy(self.net.state_dict())
+            try:
+                torch.cuda.reset_peak_memory_stats()
+                self.resources.update(
+                    device="cuda", amp=True, batch_limit=min(256, free // (8 * 1024**2))
+                )
+                self.net.cuda()
+                self._optimize(x, y, train, val, epochs, seed, check, active)
+                self.resources["peak_gpu_mb"] = (
+                    torch.cuda.max_memory_allocated() // 1048576
+                )
+                self.net.cpu()
+                return
+            except torch.cuda.OutOfMemoryError:
+                self.resources.update(
+                    device="cpu", amp=False, batch_limit=128, fallback="CUDA OOM"
+                )
+            self.net.cpu().load_state_dict(initial)
+            torch.cuda.empty_cache()
+        elif policy == "cuda":
+            self.resources["fallback"] = "CUDA unavailable or low memory"
+        self._optimize(x, y, train, val, epochs, seed, check, active)
+
+    def _optimize(self, x, y, train, val, epochs, seed, check, active):
+        device = next(self.net.parameters()).device
+        amp = device.type == "cuda"
+        scale = torch.amp.GradScaler("cuda", enabled=amp)
         optimizer = torch.optim.AdamW(
             self.net.parameters(), lr=0.001, weight_decay=0.0001
         )
         rng = np.random.default_rng(seed)
-        batch = max(1, 256 // x.shape[1])
-        feats = windows(self.transform(x[: max(train) + 1]))
+        schedule = torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, patience=1, factor=0.5, min_lr=1e-5
+        )
+        batch = max(1, self.resources["batch_limit"] // x.shape[1])
+        feats = windows(self.transform(x[: max(train) + 1]), self.window)
         best, wait, state = float("inf"), 0, None
         self.history = []
         saved = self.checkpoint.read() if self.checkpoint else None
         if saved:
             self.net.load_state_dict(saved["current"])
             optimizer.load_state_dict(saved["optimizer"])
+            if "schedule" in saved:
+                schedule.load_state_dict(saved["schedule"])
+            if amp and saved.get("cuda_rng") is not None:
+                torch.cuda.set_rng_state(saved["cuda_rng"])
+                scale.load_state_dict(saved["scale"])
             rng.bit_generator.state = saved["rng"]
             torch.set_rng_state(saved["torch_rng"])
             self.history, self.best_epoch = saved["history"], saved["best_epoch"]
@@ -235,26 +298,32 @@ class Forecast:
             if wait >= 5:
                 break
             check()
+            started = time.perf_counter()
             self.net.train()
             costs = []
             for ids in np.array_split(
                 rng.permutation(train), int(np.ceil(len(train) / batch))
             ):
                 check()
-                xb = torch.tensor(feats[ids - WINDOW + 1], dtype=torch.float32).flatten(
-                    0, 1
-                )
-                yb = torch.tensor(y[ids], dtype=torch.float32)
+                xb = torch.tensor(
+                    feats[ids - self.window + 1], dtype=torch.float32, device=device
+                ).flatten(0, 1)
+                yb = torch.tensor(y[ids], dtype=torch.float32, device=device)
                 optimizer.zero_grad(set_to_none=True)
-                pred = self.net(xb).reshape(*yb.shape, 4)
-                terms = losses(pred, yb, torch.tensor(active[ids]))
+                with torch.autocast(device_type=device.type, enabled=amp):
+                    pred = self.net(xb).reshape(*yb.shape, 4)
+                terms = losses(
+                    pred.float(), yb, torch.tensor(active[ids], device=device)
+                )
                 if not torch.isfinite(terms).all():
                     raise ValueError("多任务损失非有限")
-                terms.mean().backward()
+                scale.scale(terms.mean()).backward()
+                scale.unscale_(optimizer)
                 nn.utils.clip_grad_norm_(
                     self.net.parameters(), 3.0, error_if_nonfinite=True
                 )
-                optimizer.step()
+                scale.step(optimizer)
+                scale.update()
                 costs.append(terms.detach().tolist())
             loss = losses(
                 torch.from_numpy(self.neural(x, val)),
@@ -262,9 +331,12 @@ class Forecast:
                 torch.tensor(active[val]),
             )
             score = loss.mean().item()
+            if not np.isfinite(score):
+                raise ValueError("验证损失非有限")
             self.history.append(
                 {
                     "epoch": epoch + 1,
+                    "lr": optimizer.param_groups[0]["lr"],
                     "training": np.mean(costs, axis=0).tolist(),
                     "validation": loss.tolist(),
                 }
@@ -274,11 +346,16 @@ class Forecast:
                 self.best_epoch = epoch + 1
             else:
                 wait += 1
+            schedule.step(score)
             if self.checkpoint:
+                check()
                 self.checkpoint.write(
                     dict(
                         current=self.net.state_dict(),
                         optimizer=optimizer.state_dict(),
+                        schedule=schedule.state_dict(),
+                        cuda_rng=torch.cuda.get_rng_state() if amp else None,
+                        scale=scale.state_dict(),
                         rng=rng.bit_generator.state,
                         torch_rng=torch.get_rng_state(),
                         history=self.history,
@@ -288,6 +365,22 @@ class Forecast:
                         state=state,
                     )
                 )
+            elapsed = time.perf_counter() - started
+            self.telemetry(
+                dict(
+                    epoch=epoch + 1,
+                    epochs=epochs,
+                    training=float(np.mean(costs)),
+                    validation=score,
+                    best=self.best_epoch,
+                    wait=wait,
+                    lr=self.history[-1]["lr"],
+                    seconds=elapsed,
+                    samples_per_second=float(active[train].sum() / elapsed),
+                    device=device.type,
+                    gpu_mb=torch.cuda.memory_allocated() // 1048576 if amp else None,
+                )
+            )
         if state is None:
             raise ValueError("未产生有效检查点")
         self.net.load_state_dict(state)
@@ -315,6 +408,19 @@ class Forecast:
             self.neural(x, cal)[..., 0][active[cal]], y[cal][active[cal]]
         )
         self.fit_controls(x, y, train, val, active, seed, check)
+        # Fit a final calibration on later observations. No trades, test labels or
+        # future pool membership enter this fit. Keep the frozen equal weights.
+        self.blend = None
+        use = active[cal]
+        linear = expit(
+            design(x[cal][use], self.comparison) @ self.comparison["logistic"]
+        )
+        trees = self.controls["probability"].predict(x[cal][use], num_threads=2)
+        tcn = expit(self.neural(x, cal)[..., 0][use] * self.cal[0] + self.cal[1])
+        p = ((tcn + linear + trees) / 3).clip(1e-7, 1 - 1e-7)
+        self.blend, self.calibration_audit["blend"] = guarded_calibration(
+            np.log(p / (1 - p)), y[cal][use]
+        )
 
         def grouped(ids):
             ids = ids[active[ids].sum(axis=1) >= 2]
@@ -399,6 +505,19 @@ class Forecast:
                 + outputs["linear_probability"]
                 + outputs["lightgbm_probability"]
             ) / 3
+            if self.blend is not None:
+                p = outputs["probability"].clip(1e-7, 1 - 1e-7)
+                outputs["blend_raw"] = p
+                outputs["probability"] = expit(
+                    self.blend[0] * np.log(p / (1 - p)) + self.blend[1]
+                )
+                outputs["disagreement"] = np.std(
+                    [
+                        outputs[k + "_probability"]
+                        for k in ("linear", "tcn", "lightgbm")
+                    ],
+                    axis=0,
+                )
             outputs["expected_return"] = (
                 outputs["tcn_return"] + outputs["linear"] + outputs["lightgbm_return"]
             ) / 3
@@ -421,6 +540,9 @@ class Forecast:
             mean=self.avg.tolist(),
             sd=self.sd.tolist(),
             calibration=self.cal,
+            blend=self.blend,
+            window=self.window,
+            resources=self.resources,
             parameters=sum(p.numel() for p in self.net.parameters()),
             best_epoch=self.best_epoch,
             loss=self.history,
@@ -448,6 +570,8 @@ class Forecast:
             torch.load(path / "weights.pt", map_location="cpu", weights_only=True)
         )
         obj.cal = meta["calibration"]
+        obj.window = meta.get("window", WINDOW)
+        obj.blend = meta.get("blend")
         obj.targets = meta.get("horizons", {})
         obj.comparison = meta.get("comparison")
         if obj.comparison is not None:

@@ -254,7 +254,7 @@ def validate(raw):
     return data.sort_values(["date", "symbol"]).reset_index(drop=True)
 
 
-def snapshot(root, local=None, offline=False, *, feed=None):
+def snapshot(root, local=None, offline=False, *, feed=None, dataset=None):
     if local is not None:
         local = Path(local)
         if (
@@ -322,6 +322,9 @@ def snapshot(root, local=None, offline=False, *, feed=None):
             + str(sorted((k, v["sha256"]) for k, v in files.items()))
         ).encode()
     )[:20]
+    if dataset:
+        source = "训练子集 · "+dataset["parent"]
+        sid = digest((sid+json.dumps(dataset,sort_keys=True)).encode())[:20]
     target = root / "snapshots" / sid
     if not (target / "manifest.json").exists():
         bio = io.BytesIO()
@@ -334,6 +337,7 @@ def snapshot(root, local=None, offline=False, *, feed=None):
                 snapshot=sid,
                 source=source,
                 **({"feed": feed} if feed else {}),
+                **({"dataset":dataset} if dataset else {}),
                 created=utc(),
                 rows=len(data),
                 start=str(data.date.min().date()),

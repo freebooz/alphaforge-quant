@@ -255,6 +255,12 @@ try {
       }
       if (id === "sources") {
         await text("可用快照").waitFor();
+        const hub = page.getByTestId("center");
+        await hub.getByLabel("检索证券").waitFor();
+        for (const title of ["数据版本", "调度与额度", "质量核验", "证券覆盖"]) {
+          await hub.getByRole("button", {name:title,exact:true}).click();
+          await rendered("center "+title);
+        }
         if (process.env.AFQ_COLD_CSV) {
           const source = page.getByTitle(
             "工程验收样例" + "独立隔离测试".repeat(13),
@@ -316,6 +322,8 @@ try {
       if (id === "samples") await text("fold-1").waitFor();
       if (id === "profit") {
         await text("成本、风险与模型增益").waitFor();
+        await page.getByTestId("operating").waitFor();
+        await rendered("operating ledger and capacity");
         if (report.validation) await text("3 倍").waitFor();
       }
       if (id === "backtest") {

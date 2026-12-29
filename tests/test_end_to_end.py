@@ -52,6 +52,50 @@ def test_end_to_end(monkeypatch, tmp_path):
     assert result["pending"] == 80 and not result["live_enabled"]
     assert len(result["models"]) == 5 and result["models"][-1]["parent"] == "fold-3"
     with TestClient(app, headers={"Authorization": "Bearer " + TOKEN}) as client:
+        url = f"/api/v1/models/{rid}/forecasts"
+        assert client.get(url, params={"horizon": 2}).status_code == 409
+        batch = client.get(url, params={"horizon": 5}).raise_for_status().json()
+        assert len(batch["rows"]) == 4 and all(
+            r["actual"] is None for r in batch["rows"]
+        )
+        assert all(
+            r["up"] + r["flat"] + r["down"] == pytest.approx(1) for r in batch["rows"]
+        )
+        row = batch["rows"][0]
+        assert sum(e["effect"] for e in row["effects"]) + row[
+            "intercept"
+        ] == pytest.approx(row["return"])
+        earlier = (
+            client.get(url, params={"day": result["backtest"]["dates"][0]})
+            .raise_for_status()
+            .json()
+        )
+        assert all(
+            r["actual"]["exit"] == result["backtest"]["dates"][5]
+            for r in earlier["rows"]
+        )
+        meta = result["snapshot"]
+        body = dict(
+            snapshot_id=meta["snapshot"],
+            start=meta["start"],
+            end=meta["end"],
+            symbols=["FIXA", "FIXB", "FIXC"],
+        )
+        subset = (
+            client.post("/api/v1/training-datasets", json=body)
+            .raise_for_status()
+            .json()
+        )
+        assert (
+            subset["dataset"]["parent"] == meta["snapshot"]
+            and len(subset["symbols"]) == 4
+        )
+        assert (
+            client.post(
+                "/api/v1/training-datasets", json=dict(body, symbols=["FIXA"] * 3)
+            ).status_code
+            == 409
+        )
         resp = client.get("/api/v1/paper/" + rid + "/ledger").raise_for_status().json()
         f = next(e for e in resp["events"] if e.get("quantity"))
         pid = "-".join([rid, f["decision"], f["symbol"]])
@@ -165,6 +209,15 @@ def check_forward_flow(client, rid, monkeypatch, tmp_path, result):
         state["matured"] == 160 and state["pending"] == 4 and state["forward_days"] == 1
     )
     assert state == sync(target)
+    url = f"/api/v1/models/{rid}/forecasts"
+    day = str(last.date())
+    for h in (1, 3, 5, 10, 20, 60):
+        old = (
+            client.get(url, params={"horizon": h, "day": day}).raise_for_status().json()
+        )
+        assert all((p["actual"] is None) == (h > 21) for p in old["rows"])
+    current = client.get(url, params={"variant": "forward"}).raise_for_status().json()
+    assert current["day"] == str(extra.index[-1].date())
     assert len(client.get(path + "/days").json()) == 21
     previous = f"{rid}-{last.date()}-FIXA"
     trace = (

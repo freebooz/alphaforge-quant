@@ -52,6 +52,16 @@ def resident_mb():
 def worker_state(root):
     import torch
 
+    available = torch.cuda.is_available()
+    device = {}
+    if available:
+        free, total = torch.cuda.mem_get_info()
+        device = dict(
+            gpu_name=torch.cuda.get_device_name(),
+            gpu_free_mb=free // 1048576,
+            gpu_total_mb=total // 1048576,
+            cuda=torch.version.cuda,
+        )
     save(
         root / "worker.json",
         dict(
@@ -59,7 +69,9 @@ def worker_state(root):
             mode="paper",
             cpu_limit=2,
             memory_mb=resident_mb(),
-            gpu_available=bool(torch.cuda.is_available()),
+            gpu_available=available,
+            train_device=os.getenv("AFQ_TRAIN_DEVICE", "auto"),
+            **device,
             max_seconds=int(os.environ.get("AFQ_MAX_SECONDS", "3600")),
             max_memory_mb=int(os.environ.get("AFQ_MAX_MEMORY_MB", "3072")),
             min_free_mb=int(os.environ.get("AFQ_MIN_FREE_MB", "512")),
@@ -80,6 +92,11 @@ def status(root):
         (
             "memory_mb",
             "gpu_available",
+            "gpu_name",
+            "gpu_free_mb",
+            "gpu_total_mb",
+            "cuda",
+            "train_device",
             "max_seconds",
             "max_memory_mb",
             "min_free_mb",

@@ -71,6 +71,8 @@ def transition(run, version, target, actor, reason):
             raise ValueError("候选已更新")
         if target in ("validated", "shadow", "paper"):
             trials.require_entry(db, run, report)
+            from .profit_watch import require_promotion
+            require_promotion(db,run,report,target)
         if target == "shadow":
             trials.reserve(db, run, report["snapshot"]["end"])
         if target == "paper":

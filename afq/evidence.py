@@ -60,6 +60,13 @@ def _verify(root, run, expected_seal):
     }
     if modern:
         from . import conditional
+        if "learning" in protocol:
+            from .learning import recipe
+            plan=protocol["learning"]
+            if (plan!=recipe(protocol["window"],plan["band_bp"]) or
+                (trial and trial["spec"].get("learning")!=plan)):
+                raise ValueError("训练配方与登记不符")
+            required |= {"path-outcomes.parquet"}
 
         decision = load(out / "report.json")
         extra = conditional.registered(protocol, decision["gate"])

@@ -22,7 +22,7 @@ from fastapi import (
 )
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
-from . import jobs, paper_api, automation, auto_api, market
+from . import jobs, paper_api, automation, auto_api, market, center, center_api, center_push
 from .access import development, authenticate as authorize
 from .data import load, save, atomic, digest, utc, snapshot as create_snapshot
 from starlette.concurrency import run_in_threadpool
@@ -31,13 +31,27 @@ from starlette.concurrency import run_in_threadpool
 @asynccontextmanager
 async def lifespan(_app):
     jobs.check_mode()
+    from . import sim_runtime, sim_store
+    sim_store.guard()
+    from . import sim_broker
+    comparison = sim_broker.setup()
     stop = asyncio.Event()
     runner = asyncio.create_task(automation.serve(stop))
     collector = asyncio.create_task(market.serve(stop))
+    workers = [asyncio.create_task(center.serve(stop, fast)) for fast in (False, True)]
+    workers.append(asyncio.create_task(center_push.serve(stop)))
+    if os.getenv("AFQ_DELAYED_SIP") == "1":
+        workers.append(asyncio.create_task(center_push.serve(stop, "delayed_sip")))
+    workers.append(asyncio.create_task(sim_runtime.serve(stop)))
+    if comparison:
+        workers.append(asyncio.create_task(sim_broker.serve(stop)))
     try:
         yield
     finally:
         stop.set()
+        for worker in workers:
+            worker.cancel()
+        await asyncio.gather(*workers, return_exceptions=True)
         await asyncio.gather(runner, collector)
 
 
@@ -72,6 +86,8 @@ api = APIRouter(prefix="/api/v1", dependencies=[Depends(authorize)])
 class Run(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
     epochs: int = Field(5, ge=1, le=50)
+    window: int = Field(60,ge=5,le=60)
+    band_bp: int = Field(12,ge=12,le=500)
     offline: bool = False
     annual_cost_usd: int | None = Field(None, ge=0, le=100000000)
     archive: bool = False
@@ -108,6 +124,7 @@ def submit(
             body.offline,
             local,
             annual_cost_usd=body.annual_cost_usd,
+            window=body.window,band_bp=body.band_bp,
         )
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -134,6 +151,14 @@ def cancel(jid: str):
     if not jobs.cancel(jid):
         raise HTTPException(409, "无可取消的任务")
     return {"id": jid, "state": "cancelled"}
+
+
+@api.post("/jobs/{jid}/training/{action}")
+def training_control(jid:str,action:str):
+    try:
+        return jobs.training_control(jid,action)
+    except ValueError as exc:
+        raise HTTPException(409,str(exc)) from exc
 
 
 def checked(rid):
@@ -184,8 +209,48 @@ def snapshot_bars(sid: str, symbol: str, limit: int = 64):
     return json.loads(recent.to_json(orient="records", date_format="iso"))
 
 
+@api.get("/research/stability")
+def stability_study():
+    from . import stability_view
+
+    try:
+        return stability_view.summary()
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(409, "动态研究证据不完整，已停止展示") from exc
+
+
+@api.get("/research/stability/predictions")
+def stability_predictions(day: str | None = None):
+    from . import stability_view
+
+    if day is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise HTTPException(422, "日期格式错误")
+    try:
+        return stability_view.batch(day)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(409, "当天无可用预测或研究证据校验失败") from exc
+
+
+@api.get("/research/operating-costs")
+def operating_costs(run: str | None = None):
+    from .opex import annual, compare, coverage
+
+    report = checked(run) if run else None
+    try:
+        with jobs.connect() as db:
+            result = annual(db, utc())
+            if report and report["protocol"].get("competition") == "AFQ-12":
+                dates = report["backtest"]["dates"]
+                costs = coverage(db, dates[0], dates[-1])
+                result["historical"] = compare(report, costs)
+            return result
+    except ValueError as error:
+        raise HTTPException(409, "运营台账或历史对照不完整") from error
+
+
 @api.get("/workbench")
 def workbench(request: Request):
+    from .profit_watch import tasks
     from .execution import CORE
     from .policy import FORWARD_MIN, VERSION
 
@@ -204,7 +269,9 @@ def workbench(request: Request):
             """SELECT m.run_id,m.state,m.version,m.reason FROM model_registry m
                    JOIN jobs j ON m.run_id=j.run_id ORDER BY j.created_at DESC LIMIT 50""",
         ).fetchall()
+        profit_feedback = tasks(db,"AI模型训练中心")
     return {
+        "profit_feedback": profit_feedback,
         "role": request.state.role,
         "version": app.version,
         "protocol": VERSION,
@@ -325,15 +392,27 @@ def order(oid: str, rid: str):
     raise HTTPException(404, "订单不存在")
 
 
+@api.get("/models/{rid}/forecasts")
+def model_forecasts(rid:str,horizon:int=5,day:str|None=None,variant:str="primary"):
+    from .forecast_view import view
+    if variant not in ("primary","incremental","forward") or (day and not re.fullmatch(r"\d{4}-\d{2}-\d{2}",day)):
+        raise HTTPException(422,"预测来源或日期无效")
+    try:
+        return view(checked(rid),horizon,day,variant)
+    except (ValueError,OSError,KeyError) as exc:
+        raise HTTPException(409,str(exc) if isinstance(exc,ValueError) else "预测数据无法复核") from exc
+
+
 @api.get("/predictions/{pid}/trace")
 def trace(pid: str):
     out = folder(pid.split("-")[0])
     forecast, actual = paper_api.lookup_forecast(pid)
     if pid.endswith("-forward") and forecast:
-        from .data import reopen, features
+        from .data import reopen
+        from .learning import inputs
 
         data, _ = reopen(jobs.ROOT, forecast["snapshot"])
-        panel, names, x, _ = features(data)
+        panel, names, x, _ = inputs(data,load(out/"protocol.json").get("learning"))
         symbol = forecast["symbol"]
         i = panel["close"].index.get_loc(forecast["decision"])
         j = list(panel["close"].columns).index(symbol)
@@ -469,6 +548,44 @@ async def upload(request: Request, source: str, declared: bool = False):
     return await run_in_threadpool(import_csv, bytes(data), source.strip())
 
 
+class Dataset(BaseModel):
+    model_config=ConfigDict(extra="forbid",strict=True)
+    snapshot_id:str=Field(pattern="^[0-9a-f]{20}$")
+    start:str=Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    end:str=Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    symbols:list[str]=Field(min_length=3,max_length=31)
+
+
+@api.post("/training-datasets",status_code=201)
+def training_dataset(request:Dataset):
+    from .data import reopen
+    from .trials import protected
+    from datetime import date
+    try:
+        start,end=date.fromisoformat(request.start),date.fromisoformat(request.end)
+        if start>=end or protected(request.start,request.end):
+            raise ValueError("区间无效或与独立终检重叠")
+        frame,meta=reopen(jobs.ROOT,request.snapshot_id)
+        symbols=sorted(set(request.symbols))
+        if (len(symbols)!=len(request.symbols) or "SPY" in symbols or
+            not set(symbols)<=set(meta["symbols"]) or request.start<meta["start"] or request.end>meta["end"]):
+            raise ValueError("请选择来源快照内的日期和互不重复的股票，SPY 自动保留")
+        subset=frame.loc[frame.symbol.isin([*symbols,"SPY"]) & frame.date.between(request.start,request.end)]
+        if subset.date.nunique()<1437:
+            raise ValueError("截取后不足 1437 个完整交易日")
+        binding=dict(parent=request.snapshot_id,sha256=meta["sha256"],start=request.start,end=request.end,symbols=symbols)
+        buf=subset.to_parquet(index=False)
+        file=jobs.ROOT/"training-inputs"/digest(buf)/"slice.parquet"
+        if not file.exists():
+            atomic(file,buf)
+        if digest(file.read_bytes())!=digest(buf):
+            raise ValueError("训练输入已变更")
+        _,result=create_snapshot(jobs.ROOT,file,True,dataset=binding)
+        return result
+    except (ValueError,KeyError,OSError) as exc:
+        raise HTTPException(409,str(exc) if isinstance(exc,ValueError) else "来源快照不可用") from exc
+
+
 @api.get("/snapshots")
 def snapshots():
     manifests = sorted(
@@ -478,7 +595,7 @@ def snapshots():
     )
     return [
         {
-            k: m[k]
+            k: m.get(k)
             for k in (
                 "snapshot",
                 "source",
@@ -486,6 +603,7 @@ def snapshots():
                 "end",
                 "rows",
                 "symbols",
+                "point_in_time",
                 "quality",
             )
         }
@@ -539,8 +657,24 @@ def evidence(rid: str):
     )
 
 
+from . import factor_api
+
+from . import strategy_api
+
+from . import backtest_api
+from . import profit_api
+
+api.include_router(profit_api.router)
+api.include_router(backtest_api.router)
+api.include_router(strategy_api.router)
+api.include_router(factor_api.router)
+from . import sim_api
+api.include_router(sim_api.router)
 api.include_router(paper_api.router)
 api.include_router(auto_api.router)
+from . import center_bars
+api.include_router(center_api.router)
+api.include_router(center_bars.router)
 app.include_router(api)
 dist = Path(__file__).resolve().parents[1] / "web" / "dist"
 

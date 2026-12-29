@@ -121,3 +121,9 @@
  .terminal .wrap .card .facts b{font-size:16px}
  .terminal .wrap .row input:not([type=checkbox]),.terminal .wrap select{min-height:34px}
 }
+
+/* Preserve full financial values and inline actions at all viewport widths. */
+.terminal .scroll {min-width:0;max-width:100%;overflow-x:auto}
+.terminal .scroll table {min-width:max-content}
+.terminal .scroll :is(thead,tbody,tfoot,tr,td,th,td *,th *) {white-space:nowrap;overflow-wrap:normal}
+.terminal .scroll :is(td,th) .row {flex-wrap:nowrap}

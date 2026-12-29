@@ -27,11 +27,20 @@ def encode(x):
 def submit(db, job_id, params):
     from .competition import RULES, PROTOCOL
     from .conditional import SPEC
+    from .opex import annual
+    from .learning import recipe,require_enabled
+    options=json.loads(params)
+    plan=recipe(options.get("window",60),options.get("band_bp",12))
+    if not jobs.sql(db,"SELECT 1 FROM trial_registry WHERE job_id=?",(job_id,)).fetchone():
+        require_enabled(db,plan)
 
+    stamp = utc()
+    evidence = annual(db, stamp)
     spec = encode(
         dict(
             version=VERSION,
             competition=PROTOCOL,
+            learning=plan,
             followup=SPEC,
             rules=RULES,
             job_parameters_sha256=digest(params.encode()),
@@ -48,6 +57,18 @@ def submit(db, job_id, params):
             adverse_bps=COST_BP,
             stress_protocol="execution-1",
             annual_cost_usd=json.loads(params).get("annual_cost_usd"),
+            operating_evidence={
+                key: evidence[key]
+                for key in (
+                    "complete",
+                    "basis",
+                    "start",
+                    "end",
+                    "sha256",
+                    "annual_cost_usd",
+                    "verified_months",
+                )
+            },
             minimum_excess=0,
             family_alpha=0.05,
             holding_sessions=20,
@@ -60,7 +81,7 @@ def submit(db, job_id, params):
     jobs.sql(
         db,
         "INSERT INTO trial_registry VALUES(?,?,?,?) ON CONFLICT(job_id) DO NOTHING",
-        (job_id, FAMILY, utc(), spec),
+        (job_id, FAMILY, stamp, spec),
     )
 
 
@@ -150,6 +171,8 @@ def protected(start, end):
 
 
 def require_entry(db, run, report):
+    if report["snapshot"].get("dataset"):
+        raise ValueError("自选历史子集仅供探索，不能用于正式准入")
     trial = report["protocol"].get("trial")
     row = jobs.sql(
         db,
@@ -174,6 +197,9 @@ def require_entry(db, run, report):
     ):
         raise ValueError("未按当前版本冻结模型对照和退化规则")
     audit = report["validation"]
+    from .opex import require
+
+    require(db, report["protocol"], audit)
     if (
         not audit["passed"]
         or audit["blockers"]
@@ -222,6 +248,50 @@ def reserve(db, run, day, now=None):
             (FAMILY, d, run),
         ).rowcount:
             raise ValueError("同研究族终检区间重叠，禁止重复使用")
+
+
+def reserved_dates(db, run, *, for_record=False):
+    """A slot must belong to this run, in the unshifted, originally reserved window."""
+    row = jobs.sql(
+        db,
+        """SELECT p.*,v.run_id AS closed FROM forward_plans p
+                LEFT JOIN forward_verdicts v ON p.run_id=v.run_id
+                WHERE p.run_id=? AND p.family=?""",
+        (run, FAMILY),
+    ).fetchone()
+    if not row or (for_record and row["closed"]):
+        return ()
+    stamp = pd.Timestamp(row["registered_at"])
+    if (
+        stamp.tzinfo is None
+        or str(stamp.tz_convert("America/New_York").date()) >= row["first_day"]
+        or json.loads(row["policy"])["sessions"] != FORWARD_MIN
+    ):
+        return ()
+    slots = tuple(
+        r["day"]
+        for r in jobs.sql(
+            db,
+            "SELECT day FROM forward_slots WHERE family=? AND run_id=? ORDER BY day",
+            (FAMILY, run),
+        ).fetchall()
+    )
+    expected = tuple(
+        sessions(row["first_day"], row["last_day"]).index.strftime("%Y-%m-%d")
+    )
+    if (
+        len(slots) != FORWARD_MIN
+        or slots != expected
+        or (slots[0], slots[-1]) != (row["first_day"], row["last_day"])
+    ):
+        return ()
+    return slots
+
+
+def eligible_slot(run, day, previous):
+    with jobs.connect() as db:
+        slots = reserved_dates(db, run, for_record=True)
+    return 0 <= previous < len(slots) and slots[previous] == day
 
 
 def plan(run):

@@ -26,6 +26,13 @@ def load_core():
         fn = getattr(dll, symbol)
         fn.argtypes = [ctypes.c_int64] * count
         fn.restype = ctypes.c_int64
+    for symbol, count in [("risk_lot", 7), ("protection", 5)]:
+        if hasattr(dll, symbol):
+            fn = getattr(dll, symbol)
+            fn.argtypes = [ctypes.c_int64] * count
+            fn.restype = ctypes.c_int64
+        elif os.getenv("AFQ_REQUIRE_RUST") == "1":
+            raise RuntimeError("策略核心版本过旧，请重新编译")
     return dll
 
 

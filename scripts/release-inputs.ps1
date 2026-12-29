@@ -3,7 +3,7 @@ function Get-AfqReleaseFingerprint {
     $root = Split-Path -Parent $PSScriptRoot
     $names = @('Dockerfile','.dockerignore','compose.yaml','compose.override.yaml','.env','.env.example',
         'Cargo.toml','Cargo.lock','requirements.txt','scripts/start.ps1','scripts/release-inputs.ps1',
-        'scripts/watch.ps1','deploy.cmd')
+        'scripts/watch.ps1','deploy.cmd','compose.gpu.yaml')
     $files = @(
         foreach ($name in $names) {
             $path = Join-Path $root $name

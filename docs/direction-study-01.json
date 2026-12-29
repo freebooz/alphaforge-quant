@@ -1,0 +1,61 @@
+{
+  "protocol": "AFQ-DIRECTION-01",
+  "base": "8051ea5",
+  "historical_independent": false,
+  "promotion_allowed": false,
+  "archive": "90aebdc6efb550d21a4a",
+  "spy": "58b2f29606e84545b5ca",
+  "spy_sha256": "74e52012a7a4b08ede781a09d49b143d7ff116d4a4a45055e73ed98b267780e0",
+  "etf_sha256": "89b199d86a3542607534db22eb39b094eb425f848598274cbc214463e7ec4b3b",
+  "dates": [
+    "2015-01-02",
+    "2023-06-21",
+    "2026-06-25"
+  ],
+  "prior_seen_until": "2026-12-23",
+  "beyond_cutoff": "Exclude from feature, label, scoring and model choice. Vendor split scaling only for unit recovery. No shadow reservation.",
+  "folds": 3,
+  "test_days": 252,
+  "horizon": 20,
+  "embargo": 5,
+  "step": 20,
+  "train": "Expanding. Train on whole dates spaced 20 sessions back from first-test minus 26. First usable index 179. Same-day equal total weight, no tuning.",
+  "evaluation": "all mature decisions per fold, plus pooled and nonoverlap from first day, exclude crossing fold labels within fold diagnostics only",
+  "threshold": 0.5,
+  "roundoff": 1e-12,
+  "seed": 42,
+  "dynamic": "all warmed dynamic-us-v3 members, eight features, daily variable axis, current eligible only, no forward membership filter; pooled logistic and shared 32-tanh-4 MLP",
+  "targets": [
+    "absolute",
+    "excess_spy",
+    "sector_proxy"
+  ],
+  "sector": "D0 highest 126-session trailing correlation of stock minus SPY with ETF minus SPY. Group at least five fully observed histories. Demean features within D0 group and returns within same fixed group only if ALL D20 paths observed. Not industry classifications.",
+  "etfs": [
+    "XLB",
+    "XLE",
+    "XLF",
+    "XLI",
+    "XLK",
+    "XLP",
+    "XLU",
+    "XLV",
+    "XLY"
+  ],
+  "fixed": "V1.2 Tiny 60-session TCN on 12+SPY, same eligibility and training dates, absolute only, single and equal four-head losses",
+  "loss": [
+    "BCE",
+    "mean(BCE,Huber(r/0.1),pairwise logistic,q10)"
+  ],
+  "optimizer": "Adam",
+  "lr": 0.003,
+  "epochs": 5,
+  "batch_dates": 8,
+  "clip": 1,
+  "standardize": "training observations only, sd floor 1e-8, clip z at +/-8",
+  "logistic": "L2 0.01 unpenalized intercept, class weights disabled",
+  "selection": "no tuning or winner, shared initial weights and batches, no calibration, compare on same dates including majority and trial-level rejection for any degenerate fold or AUC <= 0.5 or MCC <= 0 or accuracy <= majority",
+  "outputs": "non-missing count, coverage, predicted up, accuracy, balanced accuracy, MCC, AUC, Brier, log loss, rank IC; probability ranking replay of dynamic variants via dynamic_ledger and unchanged matched equal benchmark; unknown ledger is not a return",
+  "capacity": "only independently verified V1.2 frozen strategies and original scenarios, actual costs require complete verified coverage",
+  "shadow": "preserve validation and risk veto, prospective reserved slots only, minimum 126; never auto-approve"
+}

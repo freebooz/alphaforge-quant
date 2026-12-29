@@ -180,10 +180,12 @@ def schedule(cfg, owner, reasons):
     parent = cfg["challenger"] or cfg["run"]
     if parent:
         from .registry import get
+        from .learning import recipe
 
         if (
             get(parent)["state"] == "quarantined"
             or jobs.sealed_report(parent)["protocol"]["version"] != VERSION
+            or jobs.sealed_report(parent)["protocol"].get("learning") != recipe()
         ):
             parent = None
     with jobs.connect() as db:
@@ -257,10 +259,20 @@ def step(cfg, owner):
             observed = tracked(cfg)
             for rid in observed:
                 forward.advance(rid, meta["snapshot"], owner=owner)
-            if observed:
-                _, state = forward.account(observed[0])
+            from .recovery import pick
+            selected = pick(cfg, observed, meta)
+            if selected != cfg.get("monitor_run"):
+                cfg["monitor"] = {"matured": 0}
+                cfg.pop("base_regime", None)
+            cfg["monitor_run"] = selected
+            if selected:
+                _, state = forward.account(selected)
                 data = monitor.update_monitor(cfg, state)
-                cfg["monitor_run"] = observed[0]
+                if not data.get("protected"):
+                    from .data import sessions
+                    reviewed=jobs.sealed_report(selected)
+                    if reviewed["protocol"].get("learning"):
+                        data["paths"]=monitor.path_monitor(selected,reviewed,sessions(meta["start"],meta["end"]).index)
                 if data.get("regime"):
                     cfg.setdefault("base_regime", data["regime"])
             cfg.update(
@@ -344,6 +356,9 @@ def tick():
             (body, note, utc(), owner, time.time()),
         ).rowcount
         if changed and (row["body"] != body or row["note"] != note):
+            recovery = cfg.get("last_recovery")
+            if recovery and recovery != json.loads(row["body"]).get("last_recovery"):
+                jobs.audit(db, "automation", "monitor-recovery", forward.encode(recovery))
             jobs.audit(
                 db,
                 "automation",

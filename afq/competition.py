@@ -283,6 +283,51 @@ def horizon_metrics(targets, pred, active, start, end):
                 str(i): int((values("three") == i).sum()) for i in (-1, 0, 1)
             },
         )
+        if f"h{h}_up" in pred:
+            probabilities = np.column_stack([values(k) for k in ("down", "flat", "up")])
+            labels = truth("three").astype(int) + 1
+            chosen = values("three").astype(int) + 1
+            matrix = np.bincount(3 * labels + chosen, minlength=9).reshape(3, 3)
+            curve = calibration(probabilities[:, 2], labels == 2)
+            curves = {
+                k: calibration(probabilities[:, j], labels == j)
+                for j, k in enumerate(("down", "flat", "up"))
+            }
+            loss = truth("return") - values("return")
+            baseline = truth("return") - values("baseline")
+            severe = truth("drawdown") >= 0.05
+            flagged = values("drawdown") >= 0.05
+            daily = series_ic(pred[f"h{h}_return"][index], t["return"][index], mask)
+            summary[str(h)].update(
+                brier=float(np.square(probabilities - np.eye(3)[labels]).sum(1).mean()),
+                logloss=float(
+                    -np.log(
+                        probabilities[np.arange(len(labels)), labels].clip(1e-12)
+                    ).mean()
+                ),
+                up_brier=float(np.square(values("up") - (labels == 2)).mean()),
+                prior_brier=float(np.square(values("prior_up") - (labels == 2)).mean()),
+                ece=ece(curve),
+                calibration=curves,
+                class_ece={k: ece(c) for k, c in curves.items()},
+                confusion=matrix.tolist(),
+                always_up=float((labels == 2).mean()),
+                mse=float(np.mean(loss**2)),
+                bias=float(-loss.mean()),
+                rmse=float(np.sqrt(np.mean(loss**2))),
+                ic=avg(daily),
+                r2=float(1 - np.sum(loss**2) / np.sum(baseline**2))
+                if np.any(baseline)
+                else None,
+                walk_mae=float(np.mean(abs(truth("return")))),
+                mean_mae=float(np.mean(abs(baseline))),
+                misses=avg(~flagged[severe]),
+                false_alarms=avg(flagged[~severe]),
+                extremes=int(severe.sum()),
+                stop_first=int((truth("event") == -1).sum()),
+                profit_first=int((truth("event") == 1).sum()),
+                expired=int((truth("event") == 0).sum()),
+            )
     return summary
 
 

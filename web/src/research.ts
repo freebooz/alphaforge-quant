@@ -6,6 +6,7 @@ export type Job = {
   run_id: string | null;
 };
 export type Metrics = {
+  turnover: number;
   net_return: number;
   max_drawdown: number;
   trades: number;
@@ -90,6 +91,10 @@ export type Report = {
   limits: string[];
   stress: Record<string, Metrics>;
   models: (Evidence["models"][number] & {
+    resources?: {device:string;gpu?:string;amp:boolean;peak_gpu_mb?:number;fallback?:string};
+    fit_seconds?:number;
+    predict_seconds?:number;
+    training_loss?:{epoch:number;training:number[];validation:number[];lr?:number}[];
     update?: { recent: number; replay: number; last_consumed: string };
     diagnostics?: Report["diagnostics"];
     samples?: Record<string, number>;
@@ -100,6 +105,7 @@ export type Report = {
   finished: string;
   runtime_seconds: number;
   protocol: {
+    learning?: {periods:number[];band_bp:number;engine:string};
     version: string;
     axis?: string[];
     names?: string[];
@@ -186,6 +192,7 @@ export const states: Record<string, string> = {
   failed: "失败",
   done: "已完成",
   cancelled: "已取消",
+  paused: "已暂停",
 };
 export type Snapshot = {
   snapshot: string;
@@ -253,7 +260,7 @@ export const groups = [
     label: "策略验证中心",
     icon: "chart",
     items: [
-      ["strategy", "策略配置"],
+      ["strategy", "交易策略中心"],
       ["backtest", "历史回测"],
       ["profit", "盈利能力验证"],
       ["shadow", "影子观察"],
@@ -564,6 +571,11 @@ export type Ops = {
   cpu_limit: N;
   memory_mb: N;
   gpu_available: boolean | null;
+  gpu_name?: string | null;
+  gpu_free_mb?: N;
+  gpu_total_mb?: N;
+  cuda?: string | null;
+  train_device?: string | null;
   min_free_mb: N;
   max_seconds: N;
   training_concurrency: N;

@@ -61,7 +61,8 @@ class Masks:
         return (self.rank > 0) & (self.rank <= (size or self.rank.shape[1]))
 
 
-def archive(root: Path, meta, since="2015-01-02") -> Panel:
+def archive(root: Path, meta, since="2015-01-02", *, until=None, execution_only=False,
+            check=lambda: None) -> Panel:
     """Load in bounded ticker batches. Never restrict the population to end-date members."""
     base = root / "raw" / "history"
     cache = base / meta["raw_cache"]
@@ -81,13 +82,21 @@ def archive(root: Path, meta, since="2015-01-02") -> Panel:
     ):
         if checksum(cache / name) != meta["sources"][name]["sha256"]:
             raise ValueError(f"归档校验失败 {name}")
-    dates = sessions(since, meta["members"]["end"]).index
+    dates = sessions(since, min(until or meta["members"]["end"], meta["members"]["end"])).index
     intervals = pd.read_parquet(cache / "membership_intervals.parquet")
     intervals = intervals.loc[
         (intervals.start <= dates[-1])
         & (intervals.end.isna() | (intervals.end > dates[0]))
     ]
     symbols = sorted(set(intervals.ticker))
+    if execution_only:
+        # Prune empty columns only. Membership and warm-up still gate every signal.
+        with duckdb.connect(config={"threads": 2, "memory_limit": "384MB"}) as db:
+            db.from_parquet(str(cache / "prices.parquet")).create_view("bars")
+            names = db.execute("SELECT DISTINCT ticker FROM bars WHERE source='yahoo' AND date BETWEEN ? AND ?",
+                               [dates[0].to_pydatetime(), dates[-1].to_pydatetime()]).fetchall()
+        intervals = intervals.loc[intervals.ticker.isin({r[0] for r in names})]
+        symbols = sorted(set(intervals.ticker) - {"SPY"}) + ["SPY"]
     recycled = set(pd.read_csv(cache / "recycled_tickers.csv").ticker)
     shape = (len(dates), len(symbols))
     axis = pd.Index(symbols)
@@ -112,6 +121,7 @@ def archive(root: Path, meta, since="2015-01-02") -> Panel:
     with duckdb.connect(config={"threads": 2, "memory_limit": "384MB"}) as db:
         db.from_parquet(str(cache / "prices.parquet")).create_view("bars")
         for start in range(0, len(symbols), 64):
+            check()
             db.register("batch", pd.DataFrame({"ticker": symbols[start : start + 64]}))
             frame = db.execute(
                 """SELECT ticker,date,source,open,close,high,low,volume,
@@ -206,19 +216,23 @@ def _rolling(a, n, method="mean"):
     return getattr(pd.DataFrame(a).rolling(n, min_periods=n), method)().to_numpy()
 
 
-def samples(p: Panel) -> Masks:
+def samples(p: Panel, *, rational_splits=False) -> Masks:
     """A missing or unsupported bar invalidates only its own feature/label paths."""
     if len(p.dates) <= 60 or p.member.shape != (len(p.dates), len(p.symbols)):
         raise ValueError("动态窗口不足或证券轴错误")
     c, o, v, s, d = p.close, p.opening, p.volume, p.split, p.dividend
+    supported = (s >= 1) & (s == np.trunc(s))
+    if rational_splits:
+        # Support common stock ratios without interpreting arbitrary spin-off factors.
+        for denominator in range(2, 21):
+            supported |= (s > 0) & (np.abs(s * denominator - np.rint(s * denominator)) < 1e-8)
     openable = (
         p.observed
         & ~p.halted
         & np.isfinite(o)
         & (o > 0)
         & np.isfinite(s)
-        & (s >= 1)
-        & (s == np.trunc(s))
+        & supported
         & np.isfinite(d)
         & (d >= 0)
     )
