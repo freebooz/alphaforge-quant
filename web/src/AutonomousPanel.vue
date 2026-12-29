@@ -377,7 +377,7 @@ onBeforeUnmount(() => { request++; clearInterval(timer) })
 
 <style scoped>
 .agent-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px;margin:16px 0}
-article{min-width:0;padding:12px 14px;border:1px solid var(--panel-line);background:var(--panel);border-radius:8px}
+article{min-width:0;padding:12px 14px;background:var(--panel);border-radius:8px}
 .controls{border:none;padding:0;min-width:0}
 .autonomous .scroll,.autonomous .tabs{margin:12px 0}
 td button+button{margin-left:6px}

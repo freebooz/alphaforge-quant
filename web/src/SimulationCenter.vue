@@ -2,6 +2,7 @@
 import { useNumber, timeNo } from "./display"
 const numberOf = useNumber()
 import { computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch } from "vue"
+import Drawer from "./Drawer.vue"
 import SimulationDashboard from "./SimulationDashboard.vue"
 import { useFeed } from "./simulation-feed"
 import {type Api,type Page,money,pct,tone} from "./research"
@@ -123,7 +124,7 @@ onMounted(()=>{load();timer=window.setInterval(()=>{
 onBeforeUnmount(()=>{seq++;clearInterval(timer)})
 </script>
 <template>
-<div class="sim" :class="{'sim-workspace':!controlPanel}" @keydown.esc="detail=undefined">
+<div class="sim" :class="{'sim-workspace':!controlPanel}">
  <section class="card sim-head">
   <div class="top"><h2>{{controlPanel?'账户监控':page==='trading-center'?'模拟交易中心':'模拟交易工作台'}}</h2><div class="row">
    <span class="flag ice">仅模拟 · USD（美元）</span>
@@ -248,13 +249,14 @@ onBeforeUnmount(()=>{seq++;clearInterval(timer)})
    <div class="scroll"><table><thead><tr><th>名称</th><th>环境</th><th>策略</th><th>模型</th><th>状态</th><th>初始资金</th><th>结算</th><th>净资产</th><th>盈亏</th><th>成本</th><th>回撤</th></tr></thead><tbody><tr v-for="a in info?.accounts" :key="a.id"><td><button class="link" @click="load(a.id)">{{a.name}}</button></td><td>{{modes[a.mode]}}</td><td>{{a.strategy}}</td><td :title="a.model">{{a.model?numberOf(a.model):'—'}}</td><td>{{states[a.status]}}</td><td>{{usd(a.initial)}}</td><td>T+{{a.lag}}</td><td>{{usd(a.nav)}}</td><td>{{usd(a.pnl)}}</td><td>{{usd(a.cost)}}</td><td>{{pct(a.current_dd)}}</td></tr></tbody></table></div>
   </template>
  </section>
- <div v-if="detail" class="drawer" @click.self="detail=undefined"><div class="sheet" role="dialog" aria-label="事件详情"><div class="top"><h2>模拟交易记录</h2><button @click="detail=undefined">关闭</button></div>
+ <Drawer v-if="detail" title="模拟交易记录" @close="detail=undefined">
  <div v-if="detail.委托时间线" class="scroll"><table>
  <thead><tr><th>序号</th><th>美东时间</th><th>事件</th><th>证券</th><th>数量</th><th>价格</th><th>结果或原因</th><th>订单</th><th>依据</th></tr></thead>
  <tbody><tr v-for="x in detail.委托时间线" :key="x.seq">
  <td>{{x.seq}}</td><td>{{time(x.at)}}</td><td>{{x.stage}}</td><td>{{x.symbol}}</td><td>{{x.quantity??x.order?.qty??x.signal?.delta??(x.kind==='DECISION'?x.delta:'—')}}</td><td>{{usd(x.price??x.exit_price)}}</td><td>{{x.reason||x.signal?.reason||(x.kind==='OUTCOME'?pct(x.actual):'—')}}</td><td>{{x.order_id||'—'}}</td><td><button class="link" @click="inspectNode(x)">查看节点</button></td>
  </tr></tbody></table></div>
- <div class="scroll"><table><thead><tr><th>字段</th><th>存档值</th></tr></thead><tbody><tr v-for="(v,k) in detail" :key="k"><td>{{k}}</td><td>{{typeof v==='object'?JSON.stringify(v):v}}</td></tr></tbody></table></div></div></div>
+ <div class="scroll"><table><thead><tr><th>字段</th><th>存档值</th></tr></thead><tbody><tr v-for="(v,k) in detail" :key="k"><td>{{k}}</td><td>{{typeof v==='object'?JSON.stringify(v):v}}</td></tr></tbody></table></div>
+ </Drawer>
 </div>
 </template>
 <style scoped>
@@ -265,8 +267,6 @@ onBeforeUnmount(()=>{seq++;clearInterval(timer)})
 .sim select{max-width:min(100%,21rem)}
 .sim .scroll{max-height:480px}
 .sim .scroll .link{white-space:nowrap}
-.sim .drawer{position:fixed;inset:0;background:#06162888;display:flex;justify-content:end;z-index:200}
-.sim .sheet{width:min(680px,100%);background:var(--panel);overflow:auto}
-.sim .sheet .scroll{max-height:80vh}
+.sim .drawer .scroll{max-height:80vh}
 .sim .danger{background:var(--danger);color:white}
 </style>

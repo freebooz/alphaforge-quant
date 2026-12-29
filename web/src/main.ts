@@ -1,3 +1,4 @@
 import { createApp } from "vue";
-import App from "./App.vue";
+import "./tokens.css"
+import App from "./Portal.vue";
 createApp(App).mount("#app");

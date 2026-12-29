@@ -16,7 +16,7 @@
 .terminal .wrap.rc-stage{flex:none;margin-bottom:var(--gap)}
 .rc-board,.rc-trading,.rc-local{min-width:0}
 .rc-line{flex-wrap:wrap}
-.rc-local{padding:8px 15px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.rc-local{padding:8px 15px;border-radius:7px;background:var(--panel)}
 .rc-line h1,.rc-line h2,.rc-line h3{margin:0}
 .rc-line h1{font-size:21px;color:var(--text)}
 .rc-trading h2 .icon{color:var(--trade)}

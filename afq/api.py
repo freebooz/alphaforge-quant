@@ -26,6 +26,7 @@ from . import jobs, paper_api, automation, auto_api, market, center, center_api,
 from . import (factor_api, strategy_api, backtest_api, profit_api, autonomous_api,
                runtime_api, sim_api, center_bars)
 from .access import development, authenticate as authorize
+from . import local_login
 from . import portfolio_view, validation_kpis, resources
 from .data import load, save, atomic, digest, utc, snapshot as create_snapshot
 from starlette.concurrency import run_in_threadpool
@@ -88,6 +89,7 @@ def ready():
     return {
         "ready": True,
         "login_required": not development(),
+        "local_login": local_login.enabled(),
         "environment": os.getenv("AFQ_MODE", "paper"),
         "live_trading": False,
     }
@@ -744,6 +746,7 @@ api.include_router(paper_api.router)
 api.include_router(auto_api.router)
 api.include_router(center_api.router)
 api.include_router(center_bars.router)
+app.include_router(local_login.router)
 app.include_router(api)
 dist = Path(__file__).resolve().parents[1] / "web" / "dist"
 

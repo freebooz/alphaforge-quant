@@ -344,6 +344,8 @@ def process(root, key, provider, payload, prior=None):
     else:
         if provider in ("nasdaq", "cboe", "fred", "treasury", "fed", "bls", "bea"):
             df = pub.series(src, key)
+            if provider == "bls" and df.attrs.get("missing_months"):
+                details["missing_months"] = df.attrs["missing_months"]
             if key.startswith("volume/"):
                 details.update(
                     feed="us-equities-exchanges-trf-eod",

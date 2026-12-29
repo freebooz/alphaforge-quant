@@ -1,6 +1,13 @@
 <script setup lang="ts">
 defineProps<{ name:string }>();
 const paths:Record<string,string>={
+collapse:'M12 6l-6 6 6 6m6-12-6 6 6 6',
+bars:'M4 3v17h17M9 15V9m5 6V4m5 11v-4',
+trend:'M2 18l7-7 4 4 9-10m-7 0h7v7',
+bolt:'M13.5 2 4 14h7l-.5 8L20 10h-7l.5-8Z',
+drive:'M2 14l3-9h14l3 9v4q0 2-2 2H4q-2 0-2-2zM2 14h20M6 17h.1M10 17h.1',
+box:'m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10m-4.5-17.5 9 5',
+triangle:'M10.3 4a2 2 0 0 1 3.4 0L22 18a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18L10.3 4ZM12 9v5m0 3v.1',
 settings:'M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2M11 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z',
  clock:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 6v6l4 3',
  left:'M15 5l-7 7 7 7',lock:'M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3',
@@ -18,7 +25,8 @@ file:'M5 2h10l5 5v15H4V2h1m9 0v6h6M8 12h8m-8 5h8',
 panel:'M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2zm5 0v18',
 right:'M9 5l7 7-7 7', arrow:'M3 12h18m-7-7 7 7-7 7', down:'m5 9 7 7 7-7',
 expand:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6M3 3l6 6m6 6 6 6m0-18-6 6m-6 6-6 6',
-full:'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6', exit:'M3 8h5V3m8 0v5h5m0 8h-5v5m-8 0v-5H3',
+logout:'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5m6-13 5 5-5 5M9 12h12',
+display:'M4 4h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM12 17v4m-5 0h10',
 layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
 plus:'M12 3v18M3 12h18', close:'M5 5l14 14M5 19 19 5',
 check:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0m6 0 3 3 5-6',

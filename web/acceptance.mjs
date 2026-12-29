@@ -27,18 +27,25 @@ try {
   assert.equal(ready.login_required, false);
   assert.equal(ready.live_trading, false);
   const text = (s) => page.getByText(s, { exact: true }).first();
-  const shell = page.locator(".terminal-bar");
+  const shell = page.locator(".dq-shell > header");
+  const enterWorkspace = async () => {
+    await page.goto(base.href);
+    await page.getByRole("button", { name: "登录", exact: true }).click();
+    await page.getByRole("link", { name: "运行总览", exact: true }).click();
+    await shell.waitFor();
+    await page.locator(".system-overview").waitFor();
+  };
   const navigate = async (id) => {
-    if (await page.locator(".system-overview").count())
-      await page.locator('.market-bar a[href="#/runtime"]').click();
-    await page.getByRole("button", { name: "全部页面", exact: true }).click();
-    const destination = page.locator(
-      'dialog .page-index a[href="#/' + id + '"]',
-    );
-    const label = (await destination.innerText()).replace(/^\d+\s*/, "").trim();
+    const menu = page.locator("#workspace-navigation");
+    if (page.viewportSize().width <= 900)
+      await page.getByRole("button", { name: "中心菜单" }).click();
+    const expand = menu.getByRole("button", { name: "展开全部", exact: true });
+    if (await expand.isVisible()) await expand.click();
+    const destination = menu.locator('[data-page="' + id + '"]');
+    const label = await destination.getAttribute("aria-label");
     await destination.click();
     await page.waitForURL("**/#/" + id);
-    await page.locator("dialog").waitFor({ state: "hidden" });
+    await page.locator("dialog[open]").waitFor({ state: "hidden" });
     if (id !== "overview")
       await page.locator(".title h1, .module-center h1, .model-heading h1, .sim .top h2, [data-testid=validation-dashboard] h1, .rc-stage h1").filter({ hasText: label }).waitFor();
   };
@@ -160,8 +167,7 @@ try {
   }
   if (process.env.AFQ_COLD_CSV) {
     assert.equal((await get("/api/v1/jobs")).length, 0);
-    await page.goto(base.href);
-    await page.locator(".system-overview").waitFor();
+    await enterWorkspace();
     assert.equal(await page.locator("canvas").count(), 0);
     await navigate("sources");
     await page.getByLabel("日线文件").setInputFiles(process.env.AFQ_COLD_CSV);
@@ -196,21 +202,17 @@ try {
   const id = experiments[0].run_id;
   const evidence = await get("/api/v1/evaluations/" + id + "/evidence");
   const report = await get("/api/v1/evaluations/" + id);
-  await page.goto(base.href);
-  await shell.waitFor();
-  await page.locator('.market-bar a[href="#/runtime"]').click();
+  await enterWorkspace();
+  await navigate("runtime");
   await page.locator(".rc-board").waitFor();
   assert.equal(await page.locator("input[type=password]").count(), 0);
-  await page.getByRole("button", { name: "全部页面", exact: true }).click();
   const routes = await page
-    .locator("dialog .page-index a")
-    .evaluateAll((nodes) => nodes.map((n) => n.hash.slice(2)));
+    .locator(".af-menu [data-page]")
+    .evaluateAll((nodes) => nodes.map((n) => n.dataset.page));
   assert.equal(new Set(routes).size, 31);
   assert.equal(routes.length, new Set(routes).size);
   assert(routes.includes("runtime") && !routes.includes("schedule") && !routes.includes("trade-control"));
-  assert.equal(await page.locator("dialog .page-index>div").count(), 6);
-  await page.keyboard.press("Escape");
-  await page.locator("dialog").waitFor({ state: "hidden" });
+  assert.equal(await page.locator(".af-menu .dq-group").count(), 5);
   const auto = await get("/api/v1/automation");
   assert.equal(auto.live_trading, false);
   let rejected = false;
@@ -221,7 +223,7 @@ try {
       await rendered(width + " " + id);
       if (id === "overview") {
         assert.equal(await page.locator(".overview-center").count(), 5);
-        assert.equal(await page.locator("input,button,select,summary").count(), 0);
+        assert.equal(await page.locator(".system-overview").locator("input,button,select,summary").count(), 0);
       }
       if (id === "models") {
         assert.equal(
@@ -380,7 +382,7 @@ try {
     await text("查看决策日特征").click();
     await rendered("rejection drawer");
     await page.keyboard.press("Escape");
-    await page.locator("dialog").waitFor({ state: "hidden" });
+    await page.locator("dialog[open]").waitFor({ state: "hidden" });
     rejected = true;
     break;
   }

@@ -5,7 +5,7 @@ import Grid from './ProfitTable.vue'
 import DataTrend from './DataTrend.vue'
 import './data-center.css'
 
-const props=defineProps<{api:Api;openEvents:(signal:AbortSignal)=>Promise<Response>;refreshKey:number}>()
+const props=defineProps<{api:Api;openEvents:(signal:AbortSignal)=>Promise<Response>;refreshKey?:number}>()
 type RecordRow=Record<string,any>
 type Point=Record<string,number|null>
 type Snapshot={

@@ -1,0 +1,294 @@
+:root {
+  color-scheme: dark;
+
+  /* 应用背景 */
+  --dq-bg-app: #080e18;
+  --dq-bg-sidebar: #0d1829;
+  --dq-bg-header: #0e1929;
+  --dq-bg-statusbar: #0d1726;
+  --dq-bg-workspace: #0a111d;
+
+  /* 内容容器 */
+  --dq-bg-card: rgba(16, 28, 46, .86);
+  --dq-bg-card-secondary: rgba(14, 25, 42, .8);
+  --dq-bg-card-hover: #142135;
+  --dq-bg-card-elevated: #152236;
+
+  /* 输入控件 */
+  --dq-bg-input: #0d1726;
+  --dq-bg-input-hover: #122036;
+  --dq-bg-disabled: #172131;
+  --dq-bg-readonly: #101a27;
+
+  /* 表格 */
+  --dq-bg-table: #101a29;
+  --dq-bg-table-header: #142135;
+  --dq-bg-table-row: #101a29;
+  --dq-bg-table-row-alt: #111d2d;
+  --dq-bg-table-hover: #182b44;
+  --dq-bg-table-selected: #17365b;
+
+  /* 浮层 */
+  --dq-bg-dropdown: #142033;
+  --dq-bg-popover: #162338;
+  --dq-bg-modal: #111c2c;
+  --dq-bg-drawer: #101b2b;
+  --dq-bg-overlay: rgba(0, 0, 0, 0.58);
+
+  /* 导航 */
+  --dq-bg-nav-hover: #111f34;
+  --dq-bg-nav-active: #122b4d;
+  --dq-nav-active-indicator: #32a7ff;
+
+  /* 品牌与交互 */
+  --dq-primary: #368cff;
+  --dq-primary-hover: #55a3ff;
+  --dq-primary-active: #2378e8;
+  --dq-primary-light: #67b5ff;
+  --dq-primary-subtle: rgba(54, 140, 255, 0.12);
+  --dq-cobalt-bg: #071225;
+  --dq-cobalt: #1a66df;
+  --dq-cobalt-check: #15549c;
+  --dq-cobalt-gap: #855513;
+  --dq-cobalt-hover: #1257c2;
+  --dq-cobalt-panel: #122640;
+  --dq-cobalt-light: #87cbff;
+  --dq-cobalt-ice: #c5e2ff;
+  --dq-cobalt-mint: #4be7c6;
+
+  /* 钴蓝玻璃入口。边缘光和投影独立于文字，低动效模式使用同一静态材质。 */
+  --dq-glass-base: #061224;
+  --dq-glass-surface: #0b1e35;
+  --dq-glass-edge: #254765;
+  --dq-glass-label: #d0e0f3;
+  --dq-glass-link: #77d5ff;
+  --dq-glass-focus: #5adeff;
+  --dq-glass-ink: #f8fbff;
+  /* 背景纹理按页面加载，底部渐暗以保证版权文字清晰。 */
+  --dq-login-scrim: linear-gradient(180deg, #030e242b, transparent 32%, transparent 80%, #020d22ba);
+  --dq-center-scrim: linear-gradient(180deg, #030e24b3, #030e2466 8%, transparent 22%, transparent 82%, #020d228c);
+  --dq-glass-card:
+    radial-gradient(ellipse 95% 15% at 35% 0%, #579ed932, transparent 95%),
+    radial-gradient(ellipse at 100% 100%, #15568422, transparent 46%),
+    linear-gradient(116deg, #102a45 0%, #0c213a 38%, #091b31 100%);
+  --dq-glass-bright:
+    radial-gradient(ellipse 92% 17% at 40% 0%, #28bfff9c, transparent),
+    radial-gradient(ellipse 98% 80% at 108% 117%, #0873ffff, transparent 78%),
+    linear-gradient(150deg, #0c60cf 0%, #063f98 47%, #053476 78%, #084bb0 100%);
+  --dq-glass-rim: linear-gradient(90deg,transparent,#82cbff96 32%,transparent 86%);
+  --dq-glass-highlight: linear-gradient(90deg,transparent,#bdeeffe6 36%,transparent 96%);
+  --dq-glass-depth: 0 8px 18px #00091235;
+  --dq-glass-lit: inset 0 1px 2px #8bdfff85, inset 0 0 22px #138cff85, 0 0 22px #007bff40, 0 9px 22px #00081657;
+  --dq-glass-beacon: 0 0 10px #16baffaa,0 0 22px #0066ff80;
+  --dq-glass-stripe: linear-gradient(180deg,#39efff,#0087ff);
+  --dq-glass-blue: #0051bb;
+
+  /* 文字 */
+  --dq-text-primary: #f1f5fc;
+  --dq-text-secondary: #bdcadd;
+  --dq-text-tertiary: #93a6c0;
+  --dq-text-muted: #8395ae;
+  --dq-text-disabled: #64748b;
+  --dq-text-link: #48a5ff;
+  --dq-text-inverse: #ffffff;
+
+  /* 边框 */
+  --dq-border-card: #293b53;
+  --dq-border-default: #25364c;
+  --dq-border-subtle: #1d2b3e;
+  --dq-border-strong: #354b68;
+  --dq-border-input: #30445f;
+  --dq-border-focus: #4199ff;
+
+  /* 分割线 */
+  --dq-divider: #26374d;
+  --dq-divider-subtle: rgba(135, 162, 202, 0.15);
+
+  --dq-success: #35dcae;
+  --dq-warning: #ffc342;
+  --dq-danger: #ff6675;
+  --dq-info: #4aa4ff;
+  --dq-neutral: #93a6c0;
+  --dq-processing: #49a3ff;
+
+  --dq-bg-success: rgba(32, 205, 151, 0.14);
+  --dq-bg-warning: rgba(255, 184, 46, 0.14);
+  --dq-bg-danger: rgba(255, 82, 104, 0.14);
+  --dq-bg-info: rgba(50, 144, 255, 0.14);
+  --dq-bg-neutral: rgba(135, 155, 185, 0.12);
+
+  /* 沿用红涨绿跌和本地反转偏好，盈亏与风险另设变量 */
+  --dq-market-up: #ff6675;
+  --dq-market-down: #35dcae;
+  --dq-market-flat: #a3b2c8;
+
+  --dq-profit-positive: #35dcae;
+  --dq-profit-negative: #ff6675;
+  --dq-profit-neutral: #a3b2c8;
+
+  --dq-font-sans:
+    Inter,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    "PingFang SC",
+    "Microsoft YaHei",
+    "Noto Sans SC",
+    sans-serif;
+
+  --dq-font-number:
+    Inter,
+    "Roboto Mono",
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+
+  --dq-font-code:
+    "JetBrains Mono",
+    "Cascadia Code",
+    "SFMono-Regular",
+    Consolas,
+    monospace;
+
+  --dq-space-1: 4px;
+  --dq-space-2: 8px;
+  --dq-space-3: 12px;
+  --dq-space-4: 16px;
+  --dq-space-5: 20px;
+  --dq-space-6: 24px;
+  --dq-space-7: 28px;
+  --dq-space-8: 32px;
+  --dq-space-10: 40px;
+  --dq-space-12: 48px;
+  --dq-space-16: 64px;
+
+  --dq-radius-xs: 4px;
+  --dq-radius-sm: 6px;
+  --dq-radius-md: 8px;
+  --dq-radius-lg: 10px;
+  --dq-radius-xl: 12px;
+  --dq-radius-full: 9999px;
+
+  --dq-shadow-sidebar: 7px 0 16px -7px rgba(0, 4, 13, .48);
+  --dq-shadow-panel: 0 4px 14px rgba(0, 5, 18, .18);
+  --dq-shadow-card:
+    0 3px 0 rgba(4, 14, 29, .86),
+    0 2px 6px rgba(0, 0, 0, 0.12);
+
+  --dq-shadow-dropdown:
+    0 8px 24px rgba(0, 0, 0, 0.26);
+
+  --dq-shadow-modal:
+    0 18px 60px rgba(0, 0, 0, 0.38);
+
+  --dq-shadow-focus:
+    0 0 0 3px rgba(65, 153, 255, 0.14);
+
+  --dq-sidebar-width: 244px;
+  --dq-sidebar-collapsed-width: 72px;
+  --dq-drawer-width: 75vw;
+
+  --dq-header-height: 72px;
+  --dq-statusbar-height: 44px;
+
+  --dq-page-padding-x: 28px;
+  --dq-page-padding-y: 20px;
+
+  --dq-card-padding: 22px;
+  --dq-card-gap: 18px;
+  --dq-section-gap: 20px;
+
+  --dq-z-base: 0;
+  --dq-z-sticky: 10;
+  --dq-z-sidebar: 100;
+  --dq-z-header: 110;
+  --dq-z-dropdown: 1000;
+  --dq-z-overlay: 2000;
+  --dq-z-modal: 2010;
+  --dq-z-modal-popup: 2050;
+  --dq-z-tooltip: 2100;
+  --dq-z-notification: 2200;
+}
+
+:root {
+  --dq-risk-high: #ff914d;
+  --dq-risk-emergency: #ff8793;
+  --dq-risk-critical: var(--dq-danger);
+  --dq-risk-alert: var(--dq-warning);
+  --dq-risk-watch: var(--dq-text-link);
+  --dq-chart-1: #398eff;
+  --dq-chart-2: #30dbb0;
+  --dq-chart-3: #a78bfa;
+  --dq-chart-4: #f6b94a;
+  --dq-chart-5: #49c6e5;
+  --dq-chart-6: #ff8192;
+  --dq-chart-7: #7da2ff;
+  --dq-chart-8: #97d574;
+  --dq-chart-9: #d597e8;
+  --dq-chart-10: #a4b4ca;
+  --dq-avatar: linear-gradient(140deg,#388ff6,#214ea6);
+  --dq-brand-gradient: linear-gradient(145deg,#bbf7ff,#66dfff 55%,#65b1ff);
+  --dq-storage-gradient: linear-gradient(90deg,#3488ff,#53cdf3);
+  --dq-coverage-full: #0b4943;
+  --dq-coverage-full-text: #73f1ce;
+  --dq-coverage-gap: #5b4324;
+  --dq-coverage-gap-text: #ffe0a1;
+  --dq-coverage-check: #173d70;
+  --dq-coverage-check-text: #9ccbff;
+  --dq-coverage-empty: #1c293b;
+  --dq-coverage-empty-key: #40536d;
+  --dq-axis: #a7b9d0;
+  --dq-grid: rgba(132,160,200,.16);
+  --dq-fast: 140ms;
+  --dq-shift: 220ms;
+  --dq-action: linear-gradient(115deg,#155ac4,#1467c8);
+  --dq-nav-gradient: linear-gradient(90deg,#15365f,#102442);
+  --dq-scroll: #3a526e;
+  /* V2 typography. Resolve once at the root for the portal, workspaces and dialogs. */
+  --dq-h1: 28px;
+  --dq-h2: 20px;
+  --dq-h3: 17px;
+  --dq-body-size: 15px;
+  --dq-ui-size: 14px;
+  --dq-small: 13px;
+  --dq-caption: 12px;
+  --dq-menu-size: 16px;
+  --dq-brand-size: 24px;
+  --dq-metric-size: var(--dq-h2);
+  --dq-control: 40px;
+  --dq-row: 46px;
+  --dq-th: 44px;
+  --dq-night: var(--dq-bg-app);
+  --dq-white: var(--dq-text-primary);
+  --dq-ice: var(--dq-primary-light);
+  --dq-blue: var(--dq-primary);
+  --dq-soft: var(--dq-text-secondary);
+  --dq-line: var(--dq-border-default);
+  --dq-glass: var(--dq-bg-card);
+  --dq-glint: var(--dq-shadow-card);
+}
+:root.af-inverse { --dq-market-up:#35dcae; --dq-market-down:#ff6675 }
+@media(min-width:2560px) {
+  :root {--dq-sidebar-width:264px;--dq-page-padding-x:32px;--dq-card-gap:22px;--dq-section-gap:24px;--dq-card-padding:24px}
+}
+@media(max-width:1919px) {
+  :root {--dq-sidebar-width:224px;--dq-page-padding-x:24px;--dq-header-height:66px;--dq-statusbar-height:40px;--dq-card-gap:16px;--dq-card-padding:18px;--dq-h2:19px}
+}
+@media(max-width:1599px) {
+  :root {--dq-sidebar-width:208px;--dq-page-padding-x:20px;--dq-header-height:64px;--dq-statusbar-height:36px;--dq-h1:24px;--dq-h2:18px;--dq-h3:16px;--dq-body-size:14px;--dq-brand-size:20px;--dq-page-padding-y:16px;--dq-control:38px;--dq-row:42px;--dq-th:40px}
+}
+@media(max-width:1439px) {
+  :root {--dq-sidebar-width:196px;--dq-page-padding-x:16px;--dq-card-gap:14px;--dq-card-padding:16px}
+}
+@media(max-width:1180px) {
+  :root {--dq-card-gap:12px;--dq-page-padding-x:14px}
+}
+@media(max-width:900px) {
+  :root {--dq-header-height:104px;--dq-statusbar-height:36px;--dq-h1:22px}
+}
+@media(max-width:600px) {
+  :root {--dq-statusbar-height:52px;--dq-page-padding-x:10px;--dq-card-padding:13px;--dq-h2:17px;--dq-brand-size:18px;--dq-control:36px}
+}
+@media(prefers-reduced-motion:reduce) {
+  :root {--dq-fast:0ms;--dq-shift:0ms}
+}

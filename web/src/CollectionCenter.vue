@@ -102,7 +102,7 @@ onUnmounted(()=>clearInterval(timer))
 <style scoped>
 .hub{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .hub-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:14px}
-.hub-stats div{display:grid;gap:6px;padding:12px;border:1px solid #849ab344;border-radius:10px}
+.hub-stats div{display:grid;gap:6px;padding:12px;background:var(--dq-bg-card-secondary);border-radius:10px}
 .hub-stats b{font-size:1.45rem;font-variant-numeric:tabular-nums}
 .hub button[aria-pressed=true]{box-shadow:inset 0 -3px #27ad9a}
 .hub label{max-width:100%}.hub input{max-width:100%}

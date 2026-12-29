@@ -12,7 +12,7 @@ try {
  page.setDefaultTimeout(20000)
  const by=(role,name)=>page.getByRole(role,{name,exact:true})
  const click=name=>by('button',name).click()
- const open=async id=>{await page.goto(base+'#/'+id);await page.locator(id==='overview'?'.system-overview':['runtime','schedule','trade-control'].includes(id)?'.rc-board':'.terminal-bar .trail').waitFor()}
+ const open=async id=>{await page.goto(base+'#/'+id);await page.locator(id==='overview'?'.system-overview':['runtime','schedule','trade-control'].includes(id)?'.rc-board':'.af-menu [aria-current=page]').waitFor()}
  async function inspect(selector){
   const result=await page.locator(selector).evaluate(el=>{
    const cells=[...el.querySelectorAll('th,td')]
@@ -97,17 +97,14 @@ try {
  console.log('Verified',sections.length,'control panel sections')
  // Walk every registered destination, including center landing pages.
  await page.setViewportSize({width:1440,height:920})
- await click('全部页面')
- const routes=await page.locator('.page-index a').evaluateAll(nodes=>nodes.map(n=>n.hash.slice(2)))
- await page.keyboard.press('Escape')
- await page.locator('.page-index').waitFor({state:'detached'})
+ const routes=await page.locator('.af-menu [data-page]').evaluateAll(nodes=>nodes.map(n=>n.dataset.page))
  assert.equal(new Set(routes).size,31)
  assert(routes.includes('portfolio'))
  for(const width of [1440,390]){
  await page.setViewportSize({width,height:920})
  for(const id of routes){
   await open(id)
-  await page.waitForFunction(id=>location.hash==='#/'+id && (id==='overview'||document.querySelector('.terminal-bar .trail')),id)
+  await page.waitForFunction(id=>location.hash==='#/'+id && (id==='overview'||document.querySelector('.af-menu [aria-current=page]')),id)
   if(['runtime','schedule','trade-control'].includes(id))await page.locator('.rc-stage h1').waitFor()
   else if(id.endsWith('-center'))await page.locator('.module-center h1, .model-heading h1, .sim .top h2, [data-testid=validation-dashboard] h1').first().waitFor()
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))

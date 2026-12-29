@@ -1,0 +1,328 @@
+{
+  "viewports": [
+    {
+      "width": 320,
+      "height": 640,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 320,
+      "height": 640,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "folded"
+    }
+  ],
+  "panels": [
+    {
+      "id": "overview",
+      "total": 6,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "runtime",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "data-center",
+      "total": 18,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "market",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "sources",
+      "total": 7,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "prices",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "quality",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "snapshots",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "model-center",
+      "total": 15,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "factors",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "samples",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "jobs",
+      "total": 9,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "models",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "forecast",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "validation-center",
+      "total": 23,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "strategy",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "portfolio",
+      "total": 3,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "backtest",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "profit",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "shadow",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "admission",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "trading-center",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "account",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "plan",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "signals",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "journal",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "risk",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "system-center",
+      "total": 6,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "resources",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "audit",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    },
+    {
+      "id": "settings",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0
+    }
+  ],
+  "issues": [],
+  "blocked": []
+}

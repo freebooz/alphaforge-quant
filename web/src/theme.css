@@ -41,10 +41,6 @@ body {
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-header {
-  background: var(--bar);
-  border-bottom: 1px solid var(--line);
-}
 .wrap {
   max-width: 1220px;
   margin: auto;
@@ -108,7 +104,7 @@ small {
   padding: 17px;
   background: var(--surface);
   border-radius: 13px;
-  border: 1px solid var(--panel-line);
+  border: 0;
   margin-bottom: 13px;
   min-width: 0;
 }

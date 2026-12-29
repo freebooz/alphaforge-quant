@@ -4,6 +4,7 @@ import os
 import secrets
 import re
 from fastapi import Header, HTTPException, Request
+from . import local_login
 
 TOKENS = {
     "research": "AFQ_TOKEN",
@@ -15,7 +16,7 @@ TOKENS = {
 
 
 def development():
-    return os.getenv("AFQ_DEV_MODE") == "1"
+    return os.getenv("AFQ_DEV_MODE") == "1" and not local_login.enabled()
 
 
 def authenticate(request: Request, authorization: str = Header(default="")):
@@ -29,6 +30,8 @@ def authenticate(request: Request, authorization: str = Header(default="")):
         ):
             raise HTTPException(403, "开发服务仅接受本机同源请求")
         role = "dev"
+    elif local_login.enabled() and authorization.startswith(local_login.PREFIX):
+        role = local_login.session_role(request, authorization)
     else:
         roles = [
             r

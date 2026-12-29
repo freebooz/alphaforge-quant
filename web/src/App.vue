@@ -6,7 +6,9 @@ import ModuleCenter from './ModuleCenter.vue'
 import DataCenterOverview from './DataCenterOverview.vue'
 import IndependentCenter from './IndependentCenter.vue'
 import ValidationDashboard from './ValidationDashboard.vue'
-import Brand from './Brand.vue'
+import WorkspaceMenu from './WorkspaceMenu.vue'
+import { centerPages } from './centers'
+import StudioCopyright from './StudioCopyright.vue'
 import TerminalBar from './TerminalBar.vue'
 import RuntimeControl from './RuntimeControl.vue'
 import AutonomousPanel from './AutonomousPanel.vue'
@@ -34,15 +36,32 @@ import SimulationCenter from './SimulationCenter.vue'
 import Operations from './Operations.vue'
 import JobsTable from './JobsTable.vue'
 import DecisionReview from './DecisionReview.vue'
-import {groups,pages,roles,states,exportRun,pct,money,type Workbench,type Job,type Page,type Run,type Report,type Evidence,type Ledger,type Archive,type GlobalRisk,type Ops} from './research'
+import {groups,pages,states,exportRun,pct,money,type Workbench,type Job,type Page,type Run,type Report,type Evidence,type Ledger,type Archive,type GlobalRisk,type Ops} from './research'
 import './theme.css'
 import './validation.css'
 import './terminal.css'
 import './workspace.css'
 import './motion.css'
+import './shell.css'
+import './overview-shell.css'
 import './model-workspace.css'
 
-const token=ref(""), online=ref(false),loginRequired=ref<boolean|null>(null),busy=ref(false),error=ref(""),environment=ref("")
+const props=defineProps<{token:string; username:string; environment:string; role:Workbench["role"]}>()
+const emit=defineEmits<{home:[];logout:[];expired:[]}>()
+const workspaceMenu=ref<InstanceType<typeof WorkspaceMenu>>()
+const contentArea=ref<HTMLElement>()
+const online=ref(false),busy=ref(false),error=ref("")
+const lifetime=new AbortController()
+function authHeaders(): Record<string,string> {
+ return props.token ? {Authorization:"Bearer "+props.token} : {}
+}
+function expire(response:Response){
+ if(response.status===401 && !lifetime.signal.aborted){
+  lifetime.abort()
+  emit("expired")
+ }
+ return response
+}
 const epochs=ref(5), annualCost=ref(""),offline=ref(false),useArchive=ref(true),selected=ref("")
 const lookback=ref(60), bandBp=ref(12)
 const selectedCreated=ref<string>()
@@ -54,7 +73,7 @@ const network=ref('auto')
 const cost=computed(()=>annualCost.value.trim()===""?null:Number(annualCost.value))
 const jobs=ref<Job[]>([]),history=ref<Archive>(),workbench=ref<Workbench>(),ops=ref<Ops>(),risk=ref<GlobalRisk>()
 const numberOf=provideNumbers(jobs)
-const run=ref<Run>(),report=computed(()=>run.value?.report),menu=ref(false),wall=ref(false)
+const run=ref<Run>(),report=computed(()=>run.value?.report),wall=ref(false)
 const editable=computed(()=>['dev','research'].includes(workbench.value?.role||''))
 const active=computed(()=>jobs.value.find(j=>['running','queued'].includes(j.state)))
 const success=computed(()=>jobs.value.filter(j=>j.state==='done'&&j.run_id))
@@ -66,21 +85,15 @@ const link=(id:Page)=>"#/"+id
 const runtimeBar=ref<InstanceType<typeof RuntimeControl>>()
 const trading=ref<Trading>()
 const panelSection=ref('')
-const studyId=ref(''),portfolioId=ref(''),viewRefresh=ref(0)
+const studyId=ref(''),portfolioId=ref('')
 const standalone=computed(()=>['data-center','strategy','portfolio','validation-center'].includes(page.value))
-function manualRefresh(){
- viewRefresh.value++
- runtimeBar.value?.refresh()
- guard(refresh)
-}
-const centers=new Set<Page>(['data-center','model-center','validation-center','trading-center','system-center'])
 function go(id:Page){location.hash=link(id)}
 function openTraining(){location.hash='#/runtime?tab=training'}
 function route(){
  const [raw,query]=location.hash.slice(2).split('?')
  const legacy=raw==='trade-control'?'trade':raw==='schedule'?'schedule':''
  const id=legacy?'runtime':raw
- const fromOverview=page.value==='overview'||standalone.value||page.value==='runtime'
+ if(!pages.some(([key])=>key===id))return
  const params=new URLSearchParams(query)
  panelSection.value=legacy||params.get('tab')||''
  const identifier=(field:string)=>{const value=params.get(field)||'';return !value||/^[0-9a-f]{32}$/.test(value)?value:'invalid'}
@@ -88,22 +101,22 @@ function route(){
  portfolioId.value=identifier('book')
  if(legacy)window.history.replaceState(null,'','#/runtime?tab='+legacy)
  page.value=pages.find(p=>p[0]===id)?.[0]??"overview"
- if(online.value&&fromOverview&&page.value!=='overview')guard(refresh)
+ requestRefresh()
  document.title=selectedPage.value[1]+" · AlphaForge Quant"
- menu.value=false
- window.scrollTo(0,0)
+ contentArea.value?.scrollTo(0,0)
 }
-let generation=0,timer:number|undefined,latest=""
+let generation=0,latest=""
 function openDataEvents(signal:AbortSignal){
- return fetch('/api/v1/center/kpis/events',{signal,cache:'no-store',headers:{
-   Accept:'text/event-stream',...(loginRequired.value?{Authorization:"Bearer "+token.value.trim()}:{})
- }})
+ return fetch('/api/v1/center/kpis/events',{signal:AbortSignal.any([signal,lifetime.signal]),cache:'no-store',headers:{
+   Accept:'text/event-stream',...authHeaders()
+ }}).then(expire)
 }
 async function api<T>(url:string,options:RequestInit={}):Promise<T>{
- const res=await fetch('/api/v1/'+url,{cache:'no-store',...options,headers:{
-  ...(loginRequired.value?{Authorization:"Bearer "+token.value.trim()}:{}),
+ const res=await fetch('/api/v1/'+url,{cache:'no-store',...options,
+  signal:options.signal ? AbortSignal.any([options.signal,lifetime.signal]) : lifetime.signal,headers:{
+  ...authHeaders(),
   "Content-Type":"application/json",...options.headers,
- }})
+ }}).then(expire)
  if(!res.ok){
   const body=await res.json().catch(()=>({}))
   const details=Array.isArray(body.detail)?body.detail.map((v:{loc?:string[],msg?:string})=>[v.loc?.slice(1).join('.'),v.msg].filter(Boolean).join(' · ')).join('，'):''
@@ -112,11 +125,23 @@ async function api<T>(url:string,options:RequestInit={}):Promise<T>{
  if(new Headers(options.headers).get('Accept')==='text/event-stream')return res as T
  return res.json()
 }
+// A fast route change must not miss the new page's snapshot while another request finishes.
+let refreshPending=false
+function requestRefresh(){
+ if(busy.value)refreshPending=true
+ else void guard(refresh)
+}
 async function guard(action:()=>Promise<void>){
  if(busy.value)return
  busy.value=true;error.value=""
  try{await action()}catch(e){error.value=e instanceof Error?e.message:String(e)}
- finally{busy.value=false}
+ finally{
+  busy.value=false
+  if(refreshPending && !lifetime.signal.aborted){
+   refreshPending=false
+   void guard(refresh)
+  }
+ }
 }
 async function openReport(id:string){
  if(report.value?.run_id===id)return
@@ -154,15 +179,6 @@ async function refresh(){
  risk.value=stop.status==='fulfilled'?stop.value:undefined
  if(!ops.value||!risk.value)throw Error('运维或全局风控状态不可用，请刷新检查服务。')
 }
-async function connect(){
- const res=await fetch('/health/ready',{cache:'no-store'})
- if(!res.ok)throw Error("服务器暂未就绪")
- const info=await res.json()
- if(!info.ready||info.live_trading!==false||!['paper','research'].includes(info.environment))throw Error('未能验证运行环境，禁止进入工作台。')
- environment.value=info.environment
- loginRequired.value=info.login_required!==false
- if(!loginRequired.value)await refresh()
-}
 async function start(){
  const job=await api<{id:string}>("training-runs",{method:"POST",headers:{"Idempotency-Key":crypto.randomUUID()},body:JSON.stringify({
   epochs:epochs.value,network:network.value||null,window:lookback.value,band_bp:bandBp.value,annual_cost_usd:cost.value,offline:offline.value,archive:!selected.value&&!!history.value?.available&&useArchive.value,snapshot_id:selected.value||null
@@ -184,49 +200,39 @@ async function fullscreen(){
  else await document.documentElement.requestFullscreen()
 }
 function onFullscreen(){wall.value=!!document.fullscreenElement}
-function logout(){
- generation++;online.value=false;token.value="";selected.value="";menu.value=false
- run.value=undefined;ops.value=undefined;risk.value=undefined;history.value=undefined;workbench.value=undefined;jobs.value=[];environment.value=""
- latest="";currentJob.value="";error.value=""
+function resume(){
+ if(!document.hidden && online.value)guard(refresh)
 }
 onMounted(()=>{
- route();guard(connect)
- window.addEventListener('hashchange',route)
- document.addEventListener('fullscreenchange',onFullscreen)
- timer=window.setInterval(()=>{if(online.value&&page.value!=='overview'&&!document.hidden)guard(refresh)},10000)
+ route()
+ window.addEventListener("hashchange",route)
+ document.addEventListener("fullscreenchange",onFullscreen)
+ document.addEventListener("visibilitychange",resume)
 })
 onBeforeUnmount(()=>{
- window.removeEventListener('hashchange',route);document.removeEventListener('fullscreenchange',onFullscreen);clearInterval(timer)
+ generation++
+ lifetime.abort()
+ window.removeEventListener("hashchange",route)
+ document.removeEventListener("fullscreenchange",onFullscreen)
+ document.removeEventListener("visibilitychange",resume)
 })
 </script>
 <template>
-<div class="shell terminal" :class="{closed:!online,wall,overview:page==='overview'}" @keydown.esc="menu=false">
- <button v-if="menu" class="shade" aria-label="关闭导航" @click="menu=false"></button>
- <aside id="workspace-navigation" v-if="online&&page!=='overview'" :class="{open:menu}">
-  <Brand @click="menu=false"/>
-  <nav aria-label="工作区">
-   <div v-for="g in groups" :key="g.label">
-    <a class="major" :href="link(g.items[0][0])" :aria-current="page===g.items[0][0]?'page':undefined" :class="{on:g===group}" @click="menu=false">
-     <Icon :name="g.icon"/>{{g.label}}<Icon v-if="g.items.length>1" :name="g===group?'down':'right'"/>
-    </a>
-    <div class="subgroup" v-if="g===group&&g.items.length>1">
-     <a v-for="[id,title] in g.items.slice(1)" :key="id" class="minor" :aria-current="page===id?'page':undefined" :href="link(id)" @click="menu=false">{{title}}</a>
-    </div>
-   </div>
-  </nav>
-  <a class="sidefoot" href="#/settings" @click="menu=false"><Icon name="shield"/>仅模拟 · 实盘关闭<small>AlphaForge Quant　{{workbench?.version}}</small></a>
- </aside>
- <main>
-  <TerminalBar v-if="online&&workbench" :bench="workbench" :page="page" :wall="wall" :busy="busy" :login="!!loginRequired" :menu-open="menu"
-    @menu="menu=!menu" @refresh="manualRefresh" @logout="logout" @fullscreen="guard(fullscreen)"/>
+<div class="dq-shell">
+  <WorkspaceMenu ref="workspaceMenu" :current="page" @choose="go"/>
+  <TerminalBar :page="page" :wall="wall" :role="role" :username="username" :api="api"
+    @menu="workspaceMenu?.open()" @home="emit('home')" @logout="emit('logout')"
+    @fullscreen="guard(fullscreen)"/>
+  <main class="dq-workspace terminal" ref="contentArea" tabindex="0" aria-label="中心内容"
+    :class="{wall,overview:page==='overview'}">
   <RuntimeControl v-if="online&&workbench&&['runtime','account','signals','journal'].includes(page)"
     ref="runtimeBar" :api="api" :role="workbench.role" :page="page" :section="panelSection"
     @trading="trading=$event" @refresh="guard(refresh)" v-slot="{tab,offline:unavailable,runtime}">
    <AutonomousPanel v-if="tab==='agents'" :api="api" :editable="editable"/>
    <CollectionCenter v-if="tab==='collect'" :api="api" :editable="editable" control-panel @ready="selectSnapshot"/>
    <FactorLab v-if="tab==='factors'" :api="api" :editable="editable" control-panel/>
-   <StrategyCenter v-if="tab==='strategy'" :api="api" :editable="editable" :seed="selected||report?.snapshot.snapshot||''" :runtime="runtime" :unavailable="unavailable" :refresh-key="viewRefresh" control-panel/>
-   <StrategyContinuous v-if="tab==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable" :unavailable="unavailable" :refresh-key="viewRefresh" control-panel/>
+   <StrategyCenter v-if="tab==='strategy'" :api="api" :editable="editable" :seed="selected||report?.snapshot.snapshot||''" :runtime="runtime" :unavailable="unavailable" control-panel/>
+   <StrategyContinuous v-if="tab==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable" :unavailable="unavailable" control-panel/>
    <SimulationCenter v-if="tab==='accounts'" :api="api" page="account" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" control-panel @changed="runtimeBar?.refresh()"/>
    <template v-if="tab==='risk'">
     <select v-if="success.length&&report" aria-label="选择风控实验" :disabled="busy" :value="report.run_id" @change="(e)=>guard(()=>openReport((e.target as HTMLSelectElement).value))">
@@ -258,19 +264,15 @@ onBeforeUnmount(()=>{
    </template>
   </RuntimeControl>
   <div class="wrap" :class="{'model-workspace':group.icon==='model'}" :key="page">
-   <section v-if="!online&&!loginRequired" class="card login">
-    <h1>量化研究工作台</h1><button v-if="error" @click="guard(connect)">重新连接</button><p v-else>正在读取本机实验…</p>
+   <section v-if="!online" class="card login">
+     <h1>{{selectedPage[1]}}</h1>
+     <button v-if="error" :disabled="busy" @click="guard(refresh)">重新连接</button>
+     <p v-else>正在读取本机实验…</p>
    </section>
-   <form v-if="!online&&loginRequired" class="card login" @submit.prevent="guard(refresh)">
-    <small>ALPHAFORGE　/　LOCAL</small><h1>量化研究工作台</h1>
-    <p>使用本地身份访问。密钥只保存在当前页面内存。</p>
-    <label for="token">本地访问密钥</label><input id="token" v-model="token" type="password" autocomplete="off" required/>
-    <button :disabled="busy">进入工作台</button>
-   </form>
    <p v-if="error" class="alert" role="alert">{{error}}</p>
    <SystemOverview v-if="online&&workbench&&page==='overview'" :api="api" :environment="environment"/>
    <template v-else-if="online&&workbench&&page!=='runtime'">
-    <div class="top title" v-if="!centers.has(page)">
+    <div class="top title" v-if="!centerPages.has(page)">
      <div>
       <h1>{{selectedPage[1]}}</h1>
       <small v-if="page==='factors'">全局实验选择仅用于底部封存记录，研究使用工作台内的快照。</small>
@@ -290,21 +292,21 @@ onBeforeUnmount(()=>{
      <strong>{{states[active.state]}} · {{active.note}}</strong><a class="link" href="#/runtime?tab=training">前往控制面板</a>
     </div>
     <p class="alert" v-if="!standalone&&jobs[0]?.state==='failed'">最近训练任务失败 · {{jobs[0].note}}</p>
-    <DataCenterOverview v-if="page==='data-center'" :api="api" :open-events="openDataEvents" :refresh-key="viewRefresh"/>
-    <SimulationCenter :refresh-key="viewRefresh" v-else-if="page==='trading-center'" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>
-    <ValidationDashboard v-else-if="page==='validation-center'" :api="api" :refresh-key="viewRefresh"/>
-    <ModuleCenter v-else-if="centers.has(page)&&page!=='model-center'" :group="group" :jobs="jobs" :report="report" :ops="ops" :risk="risk"/>
-    <IndependentCenter v-if="page==='validation-center'" :api="api" :refresh-key="viewRefresh"/>
+    <DataCenterOverview v-if="page==='data-center'" :api="api" :open-events="openDataEvents"/>
+    <SimulationCenter v-else-if="page==='trading-center'" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>
+    <ValidationDashboard v-else-if="page==='validation-center'" :api="api"/>
+    <ModuleCenter v-else-if="centerPages.has(page)&&page!=='model-center'" :group="group" :jobs="jobs" :report="report" :ops="ops" :risk="risk"/>
+    <IndependentCenter v-if="page==='validation-center'" :api="api"/>
     <ModelCenterV5 v-if="page==='model-center'" :key="report?.run_id" :report="report" :api="api" :ops="ops" :completed="success" @open="id=>guard(()=>openReport(id))"/>
-    <StrategyCenter v-if="page==='strategy'" :key="studyId+panelSection" :api="api" :editable="editable" :seed="selected" :initial-study="studyId" :section="panelSection" :refresh-key="viewRefresh"/>
-    <StrategyContinuous v-if="page==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable" :refresh-key="viewRefresh"/>
+    <StrategyCenter v-if="page==='strategy'" :key="studyId+panelSection" :api="api" :editable="editable" :seed="selected" :initial-study="studyId" :section="panelSection"/>
+    <StrategyContinuous v-if="page==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable"/>
     <ModelTrainingLive v-if="page==='jobs'" :api="api" compact/>
     <section v-if="page==='jobs'" class="card training-form">
      <div class="top"><h2>实验队列</h2><a class="link" href="#/runtime?tab=training">控制面板 · 模型训练</a></div>
      <JobsTable :jobs="jobs" :rid="report?.run_id" @open="id=>guard(()=>inspect(id))"/>
     </section>
-    <DataWorkbench v-if="group.icon==='data'&&!centers.has(page)" :key="page" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
-    <Operations v-else-if="group.icon==='panel'&&!centers.has(page)" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="ops" @open="id=>guard(()=>inspect(id))"/>
+    <DataWorkbench v-if="group.icon==='data'&&!centerPages.has(page)" :key="page" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
+    <Operations v-else-if="group.icon==='panel'&&!centerPages.has(page)" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="ops" @open="id=>guard(()=>inspect(id))"/>
     <FactorLab v-else-if="page==='factors'" :api="api" :editable="editable"/>
     <ProfitCenter v-else-if="page==='profit'" :api="api" :editable="editable"/>
     <template v-else-if="page==='plan'">
@@ -316,11 +318,11 @@ onBeforeUnmount(()=>{
       <BacktestPanel v-if="report&&run" :key="report.run_id" :api="api" :report="report" :selected="selected" :editable="editable&&report.protocol.version===workbench.protocol" :fills="run.ledger.events.filter(e=>e.quantity)"/>
     </HistoricalCenter>
     <template v-else-if="['account','signals','journal'].includes(page)">
-     <SimulationCenter :key="page" :refresh-key="viewRefresh" :trade="trading" @changed="runtimeBar?.refresh()" :api="api" :page="page" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)"/>
+     <SimulationCenter :key="page" :trade="trading" @changed="runtimeBar?.refresh()" :api="api" :page="page" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)"/>
      <h2 v-if="report&&run">日线实验与原始前瞻记录</h2>
      <AccountPanel v-if="report&&run" :key="page+report.run_id" :api="api" :page="page" :run="run" :selected="selected" :editable="editable" :bench="workbench"/>
     </template>
-    <template v-else-if="centers.has(page)"></template>
+    <template v-else-if="centerPages.has(page)"></template>
     <template v-else-if="page==='strategy'||page==='portfolio'"></template>
     <p v-else-if="!report&&success.length" role="status">{{busy?'正在核验实验记录…':'实验读取失败，请刷新重试。'}}</p>
     <section v-else-if="(!report||!run)" class="card">
@@ -328,8 +330,8 @@ onBeforeUnmount(()=>{
      <div class="row"><a class="link" href="#/sources">导入日线</a><a class="link" href="#/jobs">训练任务</a></div>
     </section>
     <template v-else-if="report&&run">
-     <ModelPanel v-if="group.icon==='model'&&!centers.has(page)" :key="page+report.run_id" :page="page" :report="report" :api="api" :bench="workbench"/>
-     <AccountPanel v-else-if="group.icon==='wallet'&&!centers.has(page)" :key="page+report.run_id" :api="api" :page="page" :run="run" :selected="selected" :editable="editable" :bench="workbench"/>
+     <ModelPanel v-if="group.icon==='model'&&!centerPages.has(page)" :key="page+report.run_id" :page="page" :report="report" :api="api" :bench="workbench"/>
+     <AccountPanel v-else-if="group.icon==='wallet'&&!centerPages.has(page)" :key="page+report.run_id" :api="api" :page="page" :run="run" :selected="selected" :editable="editable" :bench="workbench"/>
     </template>
      <details class="drilldown" v-if="page==='backtest'&&report&&run">
        <summary>分段收益、策略筛选与近期实验</summary>
@@ -346,7 +348,12 @@ onBeforeUnmount(()=>{
     <ValidationPanel v-if="run&&['samples','profit','shadow','risk','jobs'].includes(page)" :key="page+run.report.run_id" :page="page" :api="api" :report="run.report" :evidence="run.evidence"/>
    </template>
   </div>
-  <footer v-if="online"><span>AlphaForge Quant　/　V{{workbench?.version}}　·　仅模拟</span><span>{{group.label}}　/　{{String(pages.indexOf(selectedPage)+1).padStart(2,'0')}}　·　{{pages.length}}</span></footer>
- </main>
+  </main>
+  <footer class="wrap dq-footer">
+    <span class="dq-feed" role="status" :class="{subscribed:online&&!error}">{{error?'请求异常':busy?'正在更新':online?'已连接':'正在连接'}}</span>
+    <span class="dq-clock">美股交易日 · 纽约时间</span>
+    <span class="dq-mode"><Icon name="lock"/>{{environment==='paper'?'模拟环境':'研究环境'}} · 实盘关闭</span>
+    <StudioCopyright class="dq-copyright"/>
+  </footer>
 </div>
 </template>

@@ -37,16 +37,23 @@ def macro(path, key):
         ):
             raise ValueError("BLS 序列不符")
         rows = []
+        missing = set()
         for point in series[0]["data"]:
             month = point["period"]
             if month == "M13":
                 continue
             if not re.fullmatch("M(0[1-9]|1[0-2])", month):
                 raise ValueError("BLS 月份无效")
+            observed = date(int(point["year"]), int(month[1:]), 1)
+            if point["value"] == "-":
+                if observed in missing:
+                    raise ValueError("BLS 缺失月份重复")
+                missing.add(observed)
+                continue
             rows.append(
                 dict(
                     symbol=key[4:],
-                    date=date(int(point["year"]), int(month[1:]), 1),
+                    date=observed,
                     value=float(point["value"]),
                     unit=BLS[key[4:]],
                 )
@@ -72,6 +79,10 @@ def macro(path, key):
     df = pd.DataFrame(rows)
     if df.empty or df.date.duplicated().any() or not np.isfinite(df.value).all():
         raise ValueError("宏观数据缺失或冲突")
+    if key.startswith("bls/") and missing:
+        if missing.intersection(df.date):
+            raise ValueError("BLS 缺失标记与观测值冲突")
+        df.attrs["missing_months"] = [d.isoformat()[:7] for d in sorted(missing)]
     return df.sort_values("date")
 
 
