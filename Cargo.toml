@@ -10,3 +10,7 @@ crate-type = ["cdylib","rlib"]
 
 [profile.release]
 overflow-checks = true
+
+[[bin]]
+name = "afq-orchestrator"
+path = "crates/orchestrator/main.rs"

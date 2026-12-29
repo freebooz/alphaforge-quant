@@ -36,14 +36,34 @@ def evaluate(row, benchmark, attempts, expenses):
         reasons.append("扣除前三笔正贡献后无盈利")
     for key, title in [
         ("stress", "三倍交易成本及半容量"),
+        ("capacity", "五倍资金及四分之一容量"),
         ("neighbor", "相邻止损参数"),
     ]:
+        if key not in row or key not in benchmark:
+            reasons.append(title + "未验证")
+            continue
         test = row[key]
         if (
             test["net_return"] <= max(0, benchmark[key]["net_return"])
             or test["max_drawdown"] >= LIMITS.freeze
         ):
             reasons.append(title + "未通过")
+    simulation = final.get("simulation")
+    if (
+        not simulation
+        or simulation.get("mode") != "replay"
+        or simulation.get("forward_days") != 0
+    ):
+        reasons.append("缺少独立模拟回放或验证类型不符")
+    else:
+        if (
+            simulation["net"] <= 0
+            or simulation["drawdown"] >= LIMITS.freeze
+            or simulation["fills"] < 30
+        ):
+            reasons.append("模拟交易引擎扣费收益、回撤或成交样本未通过")
+        if simulation["status"] != "NORMAL" or simulation["pending"]:
+            reasons.append("模拟交易账户受限或仍有在途委托")
     research_passed = not reasons
     if not expenses["complete"]:
         reasons.append("运营费用凭据不全")

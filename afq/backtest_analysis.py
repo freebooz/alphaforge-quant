@@ -119,6 +119,7 @@ def summarize(acc, days, folds, check=lambda: None):
     losses = pnl[pnl < 0]
     cost = sum(acc.cost.values())
     metrics.update(
+        volume_breaches=stats["volume_breaches"],
         initial=init / 100,
         gross_return=metrics["net_return"] + cost / init,
         trades=stats["fills"],
@@ -221,6 +222,7 @@ def review(rows):
                         metrics=r["metrics"],
                         frozen=bool(
                             r["metrics"]["unresolved"] or r["metrics"]["frozen"]
+                            or r.get("independent", {}).get("invalid_reasons")
                         ),
                     )
                     for k, r in pair.items()
@@ -229,6 +231,8 @@ def review(rows):
             verdicts[name] = {k: v for k, v in test.items() if k != "strategies"}
     return dict(
         status="research_only",
+        invalid={k: v["independent"]["invalid_reasons"] for k, v in rows.items()
+                 if v.get("independent", {}).get("invalid_reasons")},
         paper_allowed=False,
         comparisons=verdicts,
         reasons=[

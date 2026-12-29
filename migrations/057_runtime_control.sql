@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS runtime_system (
+ id INTEGER PRIMARY KEY, state TEXT NOT NULL, version INTEGER NOT NULL,
+ preset TEXT NOT NULL, settings TEXT NOT NULL, changed TEXT NOT NULL
+);
+INSERT INTO runtime_system VALUES(1,'RUNNING',0,'all','{}','') ON CONFLICT(id) DO NOTHING;
+CREATE TABLE IF NOT EXISTS runtime_trade (
+ id INTEGER PRIMARY KEY, mode TEXT NOT NULL, version INTEGER NOT NULL, account TEXT NOT NULL,
+ session_id TEXT NOT NULL, binding TEXT NOT NULL, changed TEXT NOT NULL
+);
+INSERT INTO runtime_trade VALUES(1,'OFF',0,'','','','') ON CONFLICT(id) DO NOTHING;

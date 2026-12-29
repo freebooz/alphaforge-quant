@@ -30,7 +30,7 @@ def outcomes(rows, days, symbols, calendar, horizon, truth):
     ):
         raise ValueError("三分类概率无效")
     ready = calendar.close.iloc[days + horizon] + pd.Timedelta(minutes=5)
-    return pd.DataFrame(
+    results = pd.DataFrame(
         dict(
             id=rows.id.to_numpy(),
             horizon=horizon,
@@ -53,6 +53,27 @@ def outcomes(rows, days, symbols, calendar, horizon, truth):
             excess=truth["excess"][ix],
         )
     )
+    if "extreme" in truth:
+        for key in ("extreme", "stop", "illiquid", "trough", "threshold"):
+            results[key] = truth[key][ix]
+        results["cause"] = np.select(
+            [
+                results.extreme.astype(bool) & (forecast("extreme") < 0.5),
+                results.illiquid.astype(bool) & (forecast("illiquid") < 0.5),
+                ~results.covered,
+                ~results.correct & (probability.max(1) >= 0.7),
+                ~results.correct,
+            ],
+            [
+                "尾部损失低估",
+                "流动性收缩低估",
+                "区间失覆盖",
+                "高置信方向错误",
+                "方向偏差",
+            ],
+            "命中",
+        )
+    return results
 
 
 def historical_feedback(out, panel, cal, targets, active, verify=False):
@@ -119,6 +140,8 @@ def settle(db, run, panel, plan, snapshot, stamp):
         ):
             raise ValueError("到期记录与历史行情不一致")
         for rec in outcomes(rows, days, symbols, cal, h, truth).to_dict("records"):
+            if pd.Timestamp(stamp) < pd.Timestamp(rec["ready_at"]):
+                raise ValueError("行情尚不可见，禁止提前结算")
             rec.update(snapshot=snapshot, recorded_at=stamp)
             jobs.sql(
                 db,

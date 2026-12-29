@@ -1,20 +1,20 @@
-.facts{display:flex;flex-wrap:wrap;gap:1rem 2.5rem;margin:1rem 0;color:#516477}
-.facts b{display:block;color:#153941;font-size:1.15rem}
-.fields{font:14px/1.7 Consolas,monospace;padding:9px 12px;background:#f0f5f6;overflow-wrap:anywhere}
+.facts{display:flex;flex-wrap:wrap;gap:1rem 2.5rem;margin:1rem 0;color:var(--muted)}
+.facts b{display:block;color:var(--text);font-size:1.15rem}
+.fields{font:14px/1.7 Consolas,monospace;padding:9px 12px;background:var(--control);overflow-wrap:anywhere}
 .row.import{margin-top:18px}.row input,.title input{max-width:100%;min-width:0}
 .truncate{max-width:20ch;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;display:inline-block;vertical-align:middle}
-tr.chosen{background:#ebf8f5}
-.drawer{margin:0 0 0 auto;max-width:100vw;width:650px;height:100dvh;max-height:100dvh;border:0;padding:0;color:#163444;box-shadow:0 0 42px #00142826}
+tr.chosen{background:var(--selected)}
+.drawer{margin:0 0 0 auto;max-width:100vw;width:650px;height:100dvh;max-height:100dvh;border:0;padding:0;color:var(--text);box-shadow:0 0 42px #00142826}
 .drawer::backdrop{background:#07163069}.sheet{padding:24px;overflow-wrap:anywhere}
 .sheet .square{padding:9px;display:flex}.sheet svg{width:18px;height:18px}
-.equity{color:white;background:#0b2243;border-color:#17345a}
+.equity{color:white;background:var(--panel);border-color:var(--panel-line)}
 .equity small,.chart-foot{color:#bbd3e9;font-size:13px}
-.equity .tabs{display:flex;gap:2px;border-radius:7px;background:#143255;padding:3px}
+.equity .tabs{display:flex;gap:2px;border-radius:7px;background:var(--table-head);padding:3px}
 .equity button{background:transparent;color:#c5dce8;font-size:13px;padding:5px 10px}
-.equity .tabs [aria-pressed=true]{background:#294e74;color:white}
+.equity .tabs [aria-pressed=true]{background:var(--primary);color:white}
 .equity .legend{margin:12px 0;gap:0}
 .legend i{display:inline-block;width:20px;border-width:1px 0;vertical-align:middle;margin-right:5px}
 .legend [aria-pressed=false]{text-decoration:line-through;opacity:.55}
 .equity .chart-foot{margin-top:8px}
-.module-nav button:focus-visible,button:focus-visible{outline:3px solid #3987e6;outline-offset:2px}
+.module-nav button:focus-visible,button:focus-visible{outline:3px solid var(--ice);outline-offset:2px}
 @media(max-width:540px){.module-nav .row{display:grid;width:100%;grid-template-columns:1fr 1fr}.sheet{padding:16px}.row.import{align-items:stretch;flex-direction:column}.equity .legend button{padding:4px}.legend i{width:12px}}

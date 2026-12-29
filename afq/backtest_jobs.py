@@ -17,6 +17,7 @@ from .backtest_analysis import bounds, review, summarize
 from .backtest_data import (
     AI,
     Config,
+    causal_check,
     code_id,
     forecast,
     preflight,
@@ -29,6 +30,8 @@ from .data import atomic, digest, utc
 from .history import checksum
 from .jobs import sql
 from .strategy_rules import encode
+from .validation_protocol import environment
+from .independent_ledger import verify_report
 
 
 def pin(c):
@@ -43,6 +46,9 @@ def pin(c):
     }
     plan["factor_engine"] = factor_engine.ENGINE
     plan["native"] = hasattr(NATIVE, "historical_match")
+    plan["environment"] = environment()
+    plan["evidence_type"] = ("HISTORICAL_RESEARCH" if c.mode == "research" else
+                             "WALK_FORWARD" if AI.intersection(c.strategies) else "HISTORICAL_RESEARCH")
     plan["experiments"] = len(c.strategies) * (1 + len(c.stress))
     if plan["experiments"] > int(os.getenv("AFQ_HISTORY_MAX_EXPERIMENTS", "110")):
         raise ValueError("超出历史实验数量限制")
@@ -60,6 +66,8 @@ def check_holdout(plan):
 
 def submit(c, priority=5, repeat=False, expected=None):
     plan = pin(c)
+    from .center_rights import historical
+    historical(plan,c)
     conf = encode(c.model_dump())
     key = digest((conf + encode(plan)).encode())
     if expected and expected != key:
@@ -88,6 +96,8 @@ def submit(c, priority=5, repeat=False, expected=None):
                 (key,),
             ).fetchone()["id"]
         jobs.audit(db, jid, "history-queued", key)
+        from .center_governance import link_history
+        link_history(db,plan,jid)
         if plan["incomplete_days"]:
             sql(
                 db,
@@ -136,6 +146,9 @@ def claim():
     now = time.time()
     token = uuid4().hex
     with jobs.connect() as db:
+        from .runtime_control import allowed
+        if not allowed(db, "backtest", lock=True):
+            return
         if sql(
             db,
             "SELECT 1 FROM historical_runs WHERE state='running' AND lease>=?",
@@ -186,6 +199,10 @@ def predict_cached(t, c, a, start, stop, plan, check):
                 plan["dataset"],
                 plan["code"],
                 plan["calendar"],
+                plan.get("manifest"),
+                plan.get("environment"),
+                plan.get("factor_engine"),
+                c.seed,
                 t.days[0],
                 t.days[start],
                 t.days[stop - 1],
@@ -229,7 +246,9 @@ def predict_cached(t, c, a, start, stop, plan, check):
 def compute(row, points, check):
     plan = json.loads(row["plan"])
     c = Config(**json.loads(row["config"]))
-    if plan["code"] != code_id() or plan["native"] != hasattr(
+    from .center_rights import historical
+    historical(plan,c)
+    if plan.get("environment") != environment() or plan["code"] != code_id() or plan["native"] != hasattr(
         NATIVE, "historical_match"
     ):
         raise ValueError("执行代码或原生核心改变，须创建新版本")
@@ -252,6 +271,7 @@ def compute(row, points, check):
     check("训练、标签隔离及内部校准")
     folds, preds, pred_seal = predict_cached(t, c, a, start, end, plan, check)
     targets = signals(t, c, a, preds, start, end)
+    causality = causal_check(t, c, start, end, targets, check) if c.mode == "audit" else None
     rows = {}
     for name in c.strategies:
         for scenario in ["base", *c.stress]:
@@ -279,12 +299,15 @@ def compute(row, points, check):
                 if acc.audit:
                     item["ledger"] = []
                     item["trade_days"] = []
+                    item["event_days"] = []
                     worst = 0
                     item["worst_day"] = None
                     for i in range(0, len(dates), 63):
                         check()
                         chunk = acc.log[i : i + 63]
                         for k, day in enumerate(chunk):
+                            if day["events"]:
+                                item["event_days"].append(i+k)
                             for event in day["events"]:
                                 if event.get("realized", 0) < worst:
                                     item["worst_day"] = i + k
@@ -309,9 +332,7 @@ def compute(row, points, check):
             and rec["stress"].get("double", {}).get("net_return", 1) < 0
         ):
             rec["risks"].append("双倍成本转亏")
-    verdict = review(rows)
-    check_holdout(plan)
-    return dict(
+    report = dict(
         backtest_id=row["id"],
         experiment_id=row["id"],
         configuration_fingerprint=row["fingerprint"],
@@ -325,9 +346,24 @@ def compute(row, points, check):
         valid_bars=int(t.valid[start:end].sum()),
         folds=folds,
         predictions=pred_seal,
+        causality=causality,
+        stress_evidence_type="STRESS_TEST",
         strategies=rows,
-        validation=verdict,
     )
+    if c.mode == "audit":
+        def read_checked(seal):
+            check()
+            return get(seal)
+
+        audit = verify_report(report, read_checked)
+        for name, item in rows.items():
+            item["independent"] = audit["strategies"][name]
+            item["risks"].extend(item["independent"]["invalid_reasons"])
+    report["validation"] = review(rows)
+    if plan["code"] != code_id():
+        raise ValueError("运行期间执行代码变更，禁止封存")
+    check_holdout(plan)
+    return report
 
 
 def process():

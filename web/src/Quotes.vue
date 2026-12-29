@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeNo } from "./display"
 import { computed, ref, watch } from "vue";
 import type { Api, Snapshot, Page } from "./research";
 type Bar = {
@@ -85,7 +86,7 @@ const extent = computed(() => {
       <div class="row" v-if="list.length">
         <select v-model="sid" aria-label="行情快照">
           <option v-for="s in list" :key="s.snapshot" :value="s.snapshot">
-            {{ s.end }} · {{ s.snapshot }}
+            {{ s.end }} · {{ timeNo(s.snapshot,s.created) }}
           </option>
         </select>
         <template v-if="page === 'prices'">

@@ -18,6 +18,7 @@ const props = defineProps<{
   bench: Workbench;
   report?: Report;
   risk?: GlobalRisk;
+  controlPanel?: boolean;
 }>();
 const emit = defineEmits<{ changed: [] }>();
 const account = ref<Account>(),
@@ -28,7 +29,7 @@ const entry = computed(() =>
   props.bench.registry.find((e) => e.run_id === props.report?.run_id),
 );
 const canStop = computed(() =>
-  ["dev", "research", "risk"].includes(props.bench.role),
+  props.controlPanel && ["dev", "research", "risk"].includes(props.bench.role),
 );
 const nextStage: Record<string, string> = {
   candidate: "validated",
@@ -117,14 +118,15 @@ async function send(action: string, description: string) {
         placeholder="填写原因后选择操作"
     /></label>
     <template v-if="page === 'risk'">
-      <h3>全局控制</h3>
+      <a v-if="!controlPanel" class="link" href="#/runtime?tab=risk">控制面板 · 风险控制</a>
+      <h3>全局风险</h3>
       <p v-if="risk" :class="{ minus: risk.frozen }">
         {{ risk.frozen ? "全局已冻结" : "未触发紧急停止" }} · 版本
         {{ risk.version }} · {{ risk.reason }}
       </p>
       <p v-else class="alert">全局状态不可用。</p>
       <p>
-        紧急停止将撤销在途模拟意图，并冻结所有模拟账户。全局恢复后，账户依然要单独复核。
+        紧急停止会冻结模拟账户并撤销在途委托，持仓保留。解除冻结后需单独复核账户并重新授权交易。
       </p>
       <button
         class="halt"
@@ -135,11 +137,11 @@ async function send(action: string, description: string) {
         全局紧急停止
       </button>
       <button
-        v-if="risk?.frozen && bench.role === 'risk'"
+        v-if="controlPanel && risk?.frozen && bench.role === 'risk'"
         :disabled="disabled"
-        @click="send('risk/global/resume', '恢复全局调度')"
+        @click="send('risk/global/resume', '解除全局冻结')"
       >
-        恢复全局调度
+        解除全局冻结
       </button>
       <h3>所选实验账户</h3>
       <template v-if="account?.initialized">
@@ -159,7 +161,7 @@ async function send(action: string, description: string) {
         </button>
         <button
           v-if="
-            account.frozen_reason &&
+            controlPanel && account.frozen_reason &&
             bench.role === 'risk' &&
             risk &&
             !risk.frozen
@@ -246,7 +248,7 @@ async function send(action: string, description: string) {
 </template>
 <style scoped>
 .halt {
-  background: #873335;
+  background: var(--danger);
   border: 1px solid #d97b7b;
   color: white;
 }

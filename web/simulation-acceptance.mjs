@@ -1,7 +1,7 @@
 // Only execute on a disposable local verification server with its own ledger.
 import assert from 'node:assert/strict'
 import {chromium} from 'playwright-core'
-const root='http://127.0.0.1:18897'
+const root='http://127.0.0.1:18898'
 if(process.env.AFQ_SIM_ISOLATED!=='1')throw Error('Requires a disposable simulation ledger')
 const browser=await chromium.launch({channel:'chrome',headless:true})
 try{
@@ -52,8 +52,9 @@ try{
  }
  for(const width of [1920,390]){
   await page.setViewportSize({width,height:width===1920?1080:844})
-  for(const name of ['持仓','委托','行情与决策','净值与复盘','账户对照','流水']){
+  for(const name of ['持仓','委托','行情与决策','净值与复盘','风险与执行','分录与追溯','账户对照','流水']){
    await click(name)
+   if(name==='分录与追溯')await host.getByText('借贷分录 · 美元').waitFor()
    await check(width+' '+name)
   }
   await click('详情')
@@ -64,7 +65,8 @@ try{
  await page.reload()
  await host.getByText('$101,000.00',{exact:true}).first().waitFor()
  const account=host.getByLabel('切换模拟账户')
- if(await account.locator('option[value="replay-spy"]').count()){
+ await account.locator('option[value="replay-spy"]').waitFor({state:'attached'})
+ {
   await account.selectOption("replay-spy")
   await host.getByText("入场记录").first().waitFor()
   await check('390 replay positions')
@@ -76,6 +78,32 @@ try{
   await check('1920 replay ledger')
   await click('详情')
   await check('1920 replay drawer')
+  await click('关闭')
+  await account.selectOption('replay-ai')
+  await host.getByText(/结算 T\+\d+ · ai\b/).first().waitFor()
+  for(const width of [1920,390]){
+   await page.setViewportSize({width,height:width===1920?1080:844})
+   await click('风险与执行')
+   await host.getByRole('img',{name:'账户与同期市场收益百分比'}).waitFor()
+   await host.getByText(/当前服务性能/).click()
+   await check(width+' AI risk')
+   await click('分录与追溯')
+   await host.getByText('借贷分录 · 美元').waitFor()
+   await click('追溯成交')
+   await host.getByRole('dialog').getByText('委托时间线').waitFor()
+   await click('查看节点')
+   await host.getByRole('dialog').getByText('节点记录').waitFor()
+   await check(width+' AI trace drawer')
+   await click('关闭')
+   await host.locator('svg [role="button"]').first().press('Enter')
+   await host.getByRole('dialog').waitFor()
+   await check(width+' candle drawer')
+   await click('关闭')
+   await host.getByLabel('追溯代码').selectOption('AAPL')
+   await host.getByText('借贷分录 · 美元').waitFor()
+   await host.getByText('AAPL 预测、因子与实际结果').click()
+   await check(width+' AAPL journal')
+  }
  }
  assert.deepEqual(errors,[])
  console.log('simulation browser verified')

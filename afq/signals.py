@@ -7,9 +7,13 @@ import pandas as pd
 
 from . import jobs, monitor
 from .execution import intent
-from .policy import ADV, SINGLE, TARGET, GROSS, FEE, COST_BP
+from .policy import ADV, TARGET, GROSS, FEE, COST_BP, TOP_K
+from .strategy_risk import LIMITS
 from .data import HORIZON
-from .research import weights
+from .research import weights, constrain_increases, PREDICTION_STATES
+
+# The account-local sizing function caps each target at nine percent.
+ACCOUNT_TARGET = min(TARGET, LIMITS.gross, TOP_K * min(0.09, LIMITS.single))
 
 
 def estimate_cost(quantity, price):
@@ -84,6 +88,11 @@ def describe(predictions, axis, active=None, quantity=None, *, exposure=TARGET):
                 expected_excess=p.get("h20_excess"),
                 path_probabilities={k:p.get("h20_"+k) for k in ("up","flat","down")},
                 disagreement=p.get("disagreement"),
+                prediction_status=PREDICTION_STATES[int(p.get("h20_state",0))],
+                extreme_probability=p.get("h20_extreme"),
+                stop_probability=p.get("h20_stop"),
+                liquidity_probability=p.get("h20_illiquid"),
+                opportunity=p.get("opportunity"),
                 return_interval=[p.get("h20_lower"),p.get("h20_upper")],
                 interval_center=p.get("h20_return"),
                 confidence=2 * abs(p["probability"] - 0.5),
@@ -107,10 +116,12 @@ def describe(predictions, axis, active=None, quantity=None, *, exposure=TARGET):
     return sorted(signals, key=lambda r: -r["score"]), target
 
 
-def decide(panel, state, book, forecasts, closes, next_day, entry, approved, timely):
+def decide(panel, state, book, forecasts, closes, next_day, entry, approved, timely,
+           *, shadow_book=False):
     axis = state["axis"]
     active = panel["member"].iloc[-1, :-1].to_numpy() if "member" in panel else None
-    signals, w = describe(forecasts, axis, active, exposure=state.get("target", TARGET))
+    exposure = min(state.get("target", TARGET), ACCOUNT_TARGET)
+    signals, w = describe(forecasts, axis, active, exposure=exposure)
     day = state["day"]
     guard = monitor.forecast_risk(signals)
     if monitor.abnormal(
@@ -133,7 +144,7 @@ def decide(panel, state, book, forecasts, closes, next_day, entry, approved, tim
         result["reason"] = "账户已冻结 · " + book.frozen_reason
     elif not timely:
         result["reason"] = "无及时登记的增量行情，仅保留预测"
-    elif entry["state"] != "paper" or not approved:
+    elif entry["state"] != ("shadow" if shadow_book else "paper") or not approved:
         result["reason"] = "未通过模拟准入 · " + entry["reason"]
     elif not result["monthly"]:
         result["reason"] = "本交易日不调仓"
@@ -143,9 +154,10 @@ def decide(panel, state, book, forecasts, closes, next_day, entry, approved, tim
         result["reason"] = "有效成分不足"
     else:
         order = intent(
-            w, book.qty, closes, state["nav"], SINGLE, bool(book.frozen_reason)
+            w, book.qty, closes, state["nav"], LIMITS.single, bool(book.frozen_reason)
         )
         indexed = {p["symbol"]: p for p in forecasts}
+        constrain_increases(order,[indexed[s].get("h20_state",0) for s in axis[:-1]])
         capacity = (
             np.floor(panel["volume"].iloc[-20:].mean().to_numpy() * ADV)
             .astype(int)
@@ -167,7 +179,7 @@ def decide(panel, state, book, forecasts, closes, next_day, entry, approved, tim
                 axis,
                 active,
                 order.quantity,
-                exposure=state.get("target", TARGET),
+                exposure=exposure,
             )
             result["executable"] = any(order.quantity)
             if result["executable"]:
@@ -204,6 +216,15 @@ def decide(panel, state, book, forecasts, closes, next_day, entry, approved, tim
     return result
 
 
+def preview_only(record):
+    """A target and its estimated costs can be inspected, never submitted directly."""
+    reason = "仅发布信号，委托由授权的模拟账户执行"
+    record.update(executable=False, reason=reason)
+    for signal in record["signals"]:
+        if signal.get("executable"):
+            signal.update(executable=False, risk_check="仅供观察", reason=reason)
+
+
 def latest(run):
     """The last replay signal is an explicit read-only preview, never an order."""
     from .registry import get
@@ -211,8 +232,12 @@ def latest(run):
     from . import forward, feeds
 
     entry = get(run)
-    report = jobs.sealed_report(run)
     with jobs.connect() as db:
+        from .trials import blinded
+        if blinded(db,run):
+            return dict(day=None,source="shadow",model_state=entry["state"],
+                        reason="独立终检封存前隐藏预测与交易",signals=[],events=[],executable=False)
+        report = jobs.sealed_report(run)
         row = jobs.sql(
             db,
             "SELECT body FROM paper_days WHERE run_id=? ORDER BY day DESC LIMIT 1",
@@ -230,8 +255,12 @@ def latest(run):
                 record.get("due")
                 and pd.Timestamp(forward.utc()) >= feeds.clock(record["day"])[1]
             )
+            from . import runtime_daily
             active = bool(
                 current["pending"]
+                and current["pending"].get("account_grant")
+                and current["pending"]["account_grant"] == runtime_daily.permit(db,run,entry["version"],stop)
+                and record.get("executable")
                 and record.get("pending") == current["pending"]
                 and entry["state"] == "paper"
                 and current["pending"].get("model_version") == entry["version"]
@@ -240,6 +269,10 @@ def latest(run):
                 and not stop["frozen"]
                 and not expired
             )
+            if not record.get("executable") and any(
+                item.get("executable") for item in record.get("signals", [])
+            ):
+                preview_only(record)
             if record.get("executable") and not active:
                 record["reason"] = (
                     "信号已过期，等待对应交易日对账"

@@ -1,76 +1,68 @@
 """Bounded training and read-only operating state for the local console."""
 
 import os
-import sys
 import time
-import shutil
 
+from . import native_resources as native
 from .data import load, save, utc
+
+# Budget checks fail closed. Display APIs keep unavailable readings nullable.
+def budget_free_bytes(root):
+    size = native.free_bytes(root)
+    if size is None:
+        raise RuntimeError("无法读取磁盘余量，暂停任务")
+    return size
 
 
 def resident_mb():
-    if sys.platform == "win32":
-        import ctypes
-        from ctypes import wintypes
+    rss = native.mib(native.core().afq_process().rss)
+    if rss is None:
+        raise RuntimeError("无法读取工作进程内存，暂停任务")
+    return rss
 
-        class Counters(ctypes.Structure):
-            _fields_ = [
-                ("size", wintypes.DWORD),
-                ("faults", wintypes.DWORD),
-                ("peak", ctypes.c_size_t),
-                ("current", ctypes.c_size_t),
-                ("rest", ctypes.c_size_t * 6),
-            ]
 
-        stats = Counters()
-        stats.size = ctypes.sizeof(stats)
-        handle = ctypes.c_void_p(-1)
-        if not ctypes.windll.psapi.GetProcessMemoryInfo(
-            handle, ctypes.byref(stats), stats.size
-        ):
-            return None
-        return int(stats.current // 1048576)
-    if sys.platform == "linux":
-        from pathlib import Path
+def cpu_seconds():
+    value = native.core().afq_process().seconds
+    return value if value >= 0 else None
 
-        try:
-            return (
-                int(Path("/proc/self/statm").read_text().split()[1])
-                * os.sysconf("SC_PAGE_SIZE")
-                // 1048576
-            )
-        except (OSError, ValueError, IndexError):
-            pass
-    import resource
 
-    return int(
-        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        // (1048576 if sys.platform == "darwin" else 1024)
-    )
+def elapsed_cpu(start):
+    end = cpu_seconds()
+    return end - start if end is not None and start is not None and end >= start else None
+
+
+def training_gpu():
+    import torch
+
+    # Map the CUDA logical device to a physical UUID, even with CUDA_VISIBLE_DEVICES.
+    try:
+        props = torch.cuda.get_device_properties(torch.cuda.current_device())
+        uuid = str(getattr(props, "uuid", "") or "")
+    except (RuntimeError, AssertionError, ValueError):
+        uuid = ""
+    if uuid and not uuid.startswith(("GPU-", "MIG-")):
+        uuid = "GPU-" + uuid
+    return native.gpu(uuid.encode())
 
 
 def worker_state(root):
     import torch
 
     available = torch.cuda.is_available()
-    device = {}
-    if available:
-        free, total = torch.cuda.mem_get_info()
-        device = dict(
-            gpu_name=torch.cuda.get_device_name(),
-            gpu_free_mb=free // 1048576,
-            gpu_total_mb=total // 1048576,
-            cuda=torch.version.cuda,
-        )
+    system = native.system(sample=True)
+    device = training_gpu() if available else native.gpu()
     save(
         root / "worker.json",
         dict(
             time=time.time(),
             mode="paper",
-            cpu_limit=2,
-            memory_mb=resident_mb(),
+            collector="rust",
+            cpu_limit=system["container_cpus"],
+            memory_mb=native.mib(native.core().afq_process().rss),
             gpu_available=available,
+            cuda=torch.version.cuda if available else None,
             train_device=os.getenv("AFQ_TRAIN_DEVICE", "auto"),
+            **system,
             **device,
             max_seconds=int(os.environ.get("AFQ_MAX_SECONDS", "3600")),
             max_memory_mb=int(os.environ.get("AFQ_MAX_MEMORY_MB", "3072")),
@@ -87,29 +79,36 @@ def status(root):
         except (OSError, ValueError, AttributeError):
             return dict.fromkeys(keys)
 
+    readings = (
+        "cpu_cores", "cpu_utilization", "memory_mb", "memory_free_mb",
+        "gpu_available", "gpu_name", "gpu_free_mb", "gpu_total_mb", "gpu_utilization", "cuda",
+    )
     state = read(
         root / "worker.json",
         (
-            "memory_mb",
-            "gpu_available",
-            "gpu_name",
-            "gpu_free_mb",
-            "gpu_total_mb",
-            "cuda",
-            "train_device",
-            "max_seconds",
-            "max_memory_mb",
-            "min_free_mb",
-            "cpu_limit",
+            "time", "collector", "cpu_limit", "container_memory_mb", "container_cpus",
+            "train_device", "max_seconds", "max_memory_mb", "min_free_mb", *readings,
         ),
     )
+    stamp = state["time"]
+    if not isinstance(stamp, (int, float)) or not 0 < stamp <= time.time() + 5:
+        state["time"] = None
+    if state["collector"] != "rust" or not state["time"] or time.time() - stamp > 90:
+        state.update(dict.fromkeys(readings))
+        state["collector"] = None
+    # A worker's cgroup is not the API's cgroup. Preserve its actual limits.
+    system = native.system()
+    if not state["collector"]:
+        for key in ("container_memory_mb", "container_cpus"):
+            state[key] = system[key]
+        state["cpu_limit"] = system["container_cpus"]
     backup = read(root / "backup-status.json", ("verified_at", "runs"))
     backup["available"] = bool(backup["verified_at"])
     return dict(
         **state,
-        cpu_count=os.cpu_count(),
+        cpu_count=system["cpu_count"],
         training_concurrency=1,
         backup=backup,
         observed_at=utc(),
-        free_bytes=shutil.disk_usage(root).free,
+        free_bytes=native.free_bytes(root),
     )

@@ -14,6 +14,7 @@ router = APIRouter()
 
 class Start(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
+    network: str | None = Field(default=None,max_length=32)
     snapshot_id: str = Field(pattern="^[0-9a-f]{20}$")
     source: str = Field(min_length=2, max_length=80, pattern=r"^[\w.（）()·-]+$")
     epochs: int = Field(default=5, ge=1, le=50)
@@ -99,6 +100,7 @@ def start(body: Start):
         body.epochs,
         body.every,
         body.annual_cost_usd,
+        body.network,
     )
     automation.tick()
     return automation.status()

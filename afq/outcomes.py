@@ -11,6 +11,13 @@ TASKS = ("return", "excess", "rank", "volatility", "drawdown", "net")
 FIRST = 179
 
 
+def known_volatility(daily):
+    import pandas as pd
+
+    trailing = pd.DataFrame(np.log(daily)).rolling(20).std().fillna(0).to_numpy()
+    return np.vstack([np.zeros_like(daily[:1]), trailing])
+
+
 def horizon_targets(panel, active, horizons=HORIZONS, *, plan=None):
     """Decision at close, enter next open ex-dividend, mark from entry through h."""
     c, o, d, s = [
@@ -25,6 +32,16 @@ def horizon_targets(panel, active, horizons=HORIZONS, *, plan=None):
     else:
         threshold = ROUND_TRIP
     daily = (c[1:] + d[1:]) * s[1:] / c[:-1]
+    dynamic = plan and "risk_band" in plan
+    if dynamic:
+        past = known_volatility(daily)
+        amount = panel["volume"] * panel["close"]
+        turnover = (
+            amount.div(amount.rolling(20).mean().shift().clip(lower=1))
+            .fillna(1)
+            .to_numpy()
+        )
+        trough, liquid = low[1:] / o[1:], turnover[1:]
     wealth = c[1:] / o[1:]
     realized = np.square(np.log(wealth))
     peak = np.maximum(1.0, wealth)
@@ -40,6 +57,10 @@ def horizon_targets(panel, active, horizons=HORIZONS, *, plan=None):
                 dividend = d[h:]
             # The open is observed before the extremes. Ambiguous intrabar ties lose.
             opening = units * (o[h:] + dividend)
+            if dynamic and h > 1:
+                bottom = units * (low[h:] + dividend)
+                trough = np.minimum(trough[:-1], bottom)
+                liquid = np.minimum(liquid[:-1], turnover[h:])
             floor, cap = 1 - plan["stop_loss"], 1 + plan["take_profit"]
             hit = np.select(
                 [
@@ -66,6 +87,10 @@ def horizon_targets(panel, active, horizons=HORIZONS, *, plan=None):
             return np.pad(values, ((0, h), (0, 0)), constant_values=np.nan)
 
         r = pad(wealth[:, :-1] - 1)
+        if dynamic:
+            threshold = np.maximum(
+                plan["band_bp"] / 10000, plan["risk_band"] * past[:, :-1] * np.sqrt(h)
+            )
         use = active & np.isfinite(r)
         rank = rankdata(np.where(use, r, np.nan), axis=1, nan_policy="omit")
         pct = (rank - 0.5) / use.sum(axis=1, keepdims=True).clip(min=1)
@@ -88,6 +113,14 @@ def horizon_targets(panel, active, horizons=HORIZONS, *, plan=None):
                 duration=pad(np.where(duration, duration, h)[:, :-1]),
                 risk_adjusted=(r - ROUND_TRIP)
                 / (result[h]["volatility"] + result[h]["drawdown"] + ROUND_TRIP),
+            )
+        if dynamic:
+            result[h].update(
+                threshold=np.where(np.isfinite(r), threshold, np.nan),
+                trough=pad(trough[:, :-1] - 1),
+                extreme=pad((trough[:, :-1] <= 0.90).astype(float)),
+                stop=pad((event[:, :-1] < 0).astype(float)),
+                illiquid=pad((liquid[:, :-1] < 0.30).astype(float)),
             )
     return result
 
@@ -263,6 +296,24 @@ def fit_targets(x, targets, active, names, decision, *, plan=None, check=lambda:
         else:
             class_beta = ridge(z, np.eye(3)[classes], alpha, weights)
         err = cy[:, 0] - cz @ beta[:, 0]
+        if "extreme" in labels:
+            card["residuals"] = np.quantile(err, [0.05, 0.5, 0.95]).tolist()
+            card["train_risk"] = float(np.std(y[:, 0]))
+            card["risks"] = {}
+            for key in ("extreme", "stop", "illiquid"):
+                check()
+                event = labels[key][train][active[train]]
+                if not np.isfinite(event).all():
+                    raise ValueError("未成熟风险标签")
+                if event.min() == event.max():
+                    prior = (event.sum() + 0.5) / (len(event) + 1)
+                    coeff = [
+                        float(np.log(prior / (1 - prior))),
+                        *([0.0] * (z.shape[1] - 1)),
+                    ]
+                else:
+                    coeff = logistic(z, event)
+                card["risks"][key] = dict(beta=coeff, events=int(event.sum()))
         card.update(
             beta=beta.tolist(),
             class_beta=class_beta.tolist(),
@@ -312,6 +363,28 @@ def predict_targets(x, cards):
             out[prefix + "prior_up"] = np.full(
                 x.shape[:-1], card["train_class_counts"][2] / card["samples"]
             )
+            if "risks" in card:
+                for key, model in card["risks"].items():
+                    out[prefix + key] = expit(z @ model["beta"])
+                for key, offset in zip(
+                    ("q05", "q50", "q95"), card["residuals"], strict=True
+                ):
+                    out[prefix + key] = fitted[..., 0] + offset
+                out[prefix + "raw_up"] = softmax(scores, axis=-1)[..., 2]
+                deviation = np.max(np.abs(z[..., 1:]), axis=-1, initial=0.0)
+                out[prefix + "deviation"] = deviation
+                out[prefix + "state"] = np.select(
+                    [
+                        deviation >= 8,
+                        not card["probability_calibration"]["sufficient"],
+                        card["half_width"] > 3 * card["train_risk"],
+                        out[prefix + "extreme"] >= 0.5,
+                        probabilities.max(-1) < 0.4,
+                        out[prefix + "net"] <= 0,
+                    ],
+                    [1, 2, 3, 4, 5, 6],
+                    default=0,
+                )
         out[prefix + "q10"] = fitted[..., 0] + card["q10"]
         out[prefix + "uncertainty"] = np.full(x.shape[:-1], card["half_width"])
     return out

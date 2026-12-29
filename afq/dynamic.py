@@ -8,7 +8,7 @@ import io
 import json
 from pathlib import Path
 import platform
-import sys
+from . import native_resources
 import time
 
 import numpy as np
@@ -114,31 +114,8 @@ def day_asof(root: Path, day: str, as_of: str, size: int | None = None):
 
 
 def _peak_mb():
-    if sys.platform == "win32":
-        import ctypes as ct
-        from ctypes import wintypes
-
-        class Counters(ct.Structure):
-            _fields_ = [
-                ("cb", wintypes.DWORD),
-                ("page_faults", wintypes.DWORD),
-                ("peak_working_set", ct.c_size_t),
-                ("remaining", ct.c_size_t * 7),
-            ]
-
-        stats = Counters()
-        stats.cb = ct.sizeof(stats)
-        fn = ct.windll.psapi.GetProcessMemoryInfo
-        if fn(ct.c_void_p(-1), ct.byref(stats), stats.cb):
-            return round(stats.peak_working_set / 1024**2, 1)
-        return None
-    import resource
-
-    return round(
-        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        / (1024**2 if sys.platform == "darwin" else 1024),
-        1,
-    )
+    peak = native_resources.core().afq_process().peak
+    return round(peak / native_resources.MIB, 1) if peak >= 0 else None
 
 
 def fit(m, active, cutoff):

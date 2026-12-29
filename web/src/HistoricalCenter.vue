@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeNo } from "./display"
 import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { type Api, states, money, pct } from "./research";
 import Drawer from "./Drawer.vue";
@@ -49,8 +50,12 @@ type Plan = {
   missing: [string, string, number][];
   fingerprint: string;
   experiments: number;
+  price_coverage?: number;
+  ohlcv_coverage?: number;
+  uncovered_sessions?: number;
 };
 type Task = {
+  created: string;
   id: string;
   config: Inputs;
   plan: Plan;
@@ -101,8 +106,10 @@ const periods: Record<string, string> = {
   "3y": "近 3 年",
   "5y": "近 5 年",
   "10y": "近 10 年",
+  "15y": "近 15 年",
   "20y": "近 20 年",
   "30y": "近 30 年",
+  "40y": "近 40 年",
   "50y": "近 50 年",
   max: "最大历史",
   custom: "自定义",
@@ -240,7 +247,7 @@ onBeforeUnmount(() => clearInterval(timer));
               :class="{ focus: selected === t.id }"
             >
               <td :title="t.id">
-                {{ t.id.slice(0, 8) }}{{ t.revised ? " · 归档已更新" : "" }}{{ t.code_changed ? " · 旧引擎" : "" }}
+                {{ timeNo(t.id, t.created) }}{{ t.revised ? " · 归档已更新" : "" }}{{ t.code_changed ? " · 旧引擎" : "" }}
               </td>
               <td
                 :title="
@@ -305,6 +312,7 @@ onBeforeUnmount(() => clearInterval(timer));
     :key="selected"
     :api="api"
     :id="selected"
+    :created="dashboard?.runs.find(t=>t.id===selected)?.created"
     :names="dashboard.names"
     :stress-names="stressNames"
   />
@@ -450,7 +458,7 @@ onBeforeUnmount(() => clearInterval(timer));
               >测试日<input
                 type="number"
                 v-model.number="form.test"
-                min="63"
+                min="21"
                 max="504"
                 required
             /></label>
@@ -520,6 +528,7 @@ onBeforeUnmount(() => clearInterval(timer));
             成分行情不完整 {{ preview.incomplete_days }} /
             {{ preview.days }} 日。{{ preview.bias }}
           </p>
+          <p>归档内成分有效价格覆盖 {{ pct(preview.price_coverage) }}，完整日线覆盖 {{ pct(preview.ohlcv_coverage) }}。缺少整日成分清单 {{ preview.uncovered_sessions ?? '待验证' }} 日。退市对价与公司行为覆盖率待验证。</p>
           <details v-if="preview.missing.length">
             <summary>查看缺口</summary>
             <p v-for="g in preview.missing">

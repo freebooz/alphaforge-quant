@@ -11,6 +11,19 @@ x-runtime: &runtime
     - /tmp:size=1g,mode=1777
   volumes: [research:/var/lib/afq]
   environment: &variables
+    AFQ_DATA_GRANTS: "${AFQ_DATA_GRANTS:-}"
+    AFQ_VALIDATION_MIN_EXCESS_BP: "${AFQ_VALIDATION_MIN_EXCESS_BP:-}"
+    AFQ_OPENAI_ENABLED: "${AFQ_OPENAI_ENABLED:-0}"
+    AFQ_OPENAI_RETENTION_ACK: "${AFQ_OPENAI_RETENTION_ACK:-0}"
+    AFQ_OPENAI_MODEL: "${AFQ_OPENAI_MODEL:-}"
+    AFQ_OPENAI_DAY_USD: "${AFQ_OPENAI_DAY_USD:-0}"
+    AFQ_OPENAI_MONTH_USD: "${AFQ_OPENAI_MONTH_USD:-0}"
+    AFQ_OPENAI_INPUT_USD_PER_M: "${AFQ_OPENAI_INPUT_USD_PER_M:-0}"
+    AFQ_OPENAI_CACHED_USD_PER_M: "${AFQ_OPENAI_CACHED_USD_PER_M:-${AFQ_OPENAI_INPUT_USD_PER_M:-0}}"
+    AFQ_OPENAI_OUTPUT_USD_PER_M: "${AFQ_OPENAI_OUTPUT_USD_PER_M:-0}"
+    AFQ_OPENAI_MAX_INPUT_TOKENS: "${AFQ_OPENAI_MAX_INPUT_TOKENS:-8192}"
+    AFQ_OPENAI_MAX_OUTPUT_TOKENS: "${AFQ_OPENAI_MAX_OUTPUT_TOKENS:-1024}"
+    AFQ_OPENAI_SYMBOL_INTERVAL_S: "${AFQ_OPENAI_SYMBOL_INTERVAL_S:-3600}"
     AFQ_DB_HOST: db
     AFQ_MODE: paper
     TRADING_MODE: "${TRADING_MODE:-paper}"
@@ -52,6 +65,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?missing database password}
       AFQ_API_PASSWORD: "${AFQ_API_PASSWORD:?run the start script to initialize credentials}"
       AFQ_WORKER_PASSWORD: "${AFQ_WORKER_PASSWORD:?run the start script to initialize credentials}"
+      AFQ_SCHEDULER_PASSWORD: "${AFQ_SCHEDULER_PASSWORD:-}"
     depends_on:
       db:
         condition: service_healthy
@@ -61,6 +75,7 @@ services:
     environment:
       <<: *variables
       AFQ_DB_USER: afq_worker
+      OPENAI_API_KEY: "${AFQ_OPENAI_WORKER_KEY:-}"
       AFQ_STRATEGY_POLL: "${AFQ_STRATEGY_POLL:-60}"
       POSTGRES_PASSWORD: "${AFQ_WORKER_PASSWORD:-}"
       AFQ_MAX_SECONDS: "${AFQ_MAX_SECONDS:-3600}"
@@ -81,6 +96,28 @@ services:
       timeout: 15s
       retries: 5
       start_period: 30s
+  scheduler:
+    <<: *runtime
+    profiles: [autonomous]
+    volumes: [research:/var/lib/afq:ro]
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      <<: *variables
+      AFQ_DB_USER: afq_scheduler
+      POSTGRES_PASSWORD: "${AFQ_SCHEDULER_PASSWORD:-}"
+      AFQ_REVISION: "${AFQ_REVISION:-}"
+    cpus: "1"
+    mem_limit: 1200m
+    command: ["afq-orchestrator"]
+    healthcheck:
+      test: ["CMD","python","-m","automation.scheduler","--health"]
+      interval: 60s
+      timeout: 20s
+      retries: 3
+      start_period: 15s
   api:
     <<: *runtime
     build:
@@ -98,9 +135,11 @@ services:
       AFQ_VIEWER_TOKEN: "${AFQ_VIEWER_TOKEN:-}"
       AFQ_VALIDATOR_TOKEN: "${AFQ_VALIDATOR_TOKEN:-}"
       AFQ_RISK_TOKEN: "${AFQ_RISK_TOKEN:-}"
+      AFQ_TRADER_TOKEN: "${AFQ_TRADER_TOKEN:-}"
       AFQ_DEV_MODE: "${AFQ_DEV_MODE:-0}"
       AFQ_ARCHIVE_POLL: "${AFQ_ARCHIVE_POLL:-1}"
-      AFQ_CENTER_ARCHIVE_DOWNLOAD: "${AFQ_CENTER_ARCHIVE_DOWNLOAD:-1}"
+      AFQ_CENTER_ARCHIVE_DOWNLOAD: "${AFQ_CENTER_ARCHIVE_DOWNLOAD:-0}"
+      BEA_API_KEY: "${BEA_API_KEY:-}"
       AFQ_FREE_SOURCES: "${AFQ_FREE_SOURCES:-}"
       AFQ_SEC_CONTACT: "${AFQ_SEC_CONTACT:-}"
       AFQ_PUSH: "${AFQ_PUSH:-0}"

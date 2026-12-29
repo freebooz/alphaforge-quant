@@ -18,3 +18,7 @@ CREATE TABLE IF NOT EXISTS sim_actions (
 );
 CREATE INDEX IF NOT EXISTS sim_effective_actions ON sim_actions(symbol,effective,received);
 CREATE INDEX IF NOT EXISTS sim_symbol_history ON sim_events(account,symbol,seq);
+CREATE TABLE IF NOT EXISTS sim_invalid_batches (
+ part TEXT PRIMARY KEY, received TEXT NOT NULL, payload TEXT NOT NULL,
+ reason TEXT NOT NULL, isolated_at TEXT NOT NULL
+);

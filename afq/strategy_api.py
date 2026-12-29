@@ -2,14 +2,13 @@
 
 from dataclasses import asdict
 from typing import Annotated, Literal
-import gzip
 import json
 from fastapi import APIRouter, HTTPException, Header
 from pydantic import Field
 
-from . import jobs, strategy_jobs as queue
+from . import jobs, strategy_jobs as queue, strategy_continuous as portfolios
 from .jobs import sql
-from .data import digest, load
+from .data import load
 from .strategy_rules import (
     NAMES,
     VERSION,
@@ -46,6 +45,41 @@ class Rotation(Strict):
     incumbent: ID
     candidate: ID
     version: int = Field(ge=1)
+
+
+class Mandate(Strict):
+    study: ID
+    mode: Literal["rehearsal", "observe"]
+
+
+class MandateControl(Strict):
+    revision: int = Field(ge=1)
+    enabled: bool
+
+
+@router.get("/continuous")
+def portfolios_list():
+    with jobs.connect() as db:
+        return call(portfolios.overview, db)
+
+
+@router.post("/continuous", status_code=202)
+def enroll_portfolio(body: Mandate):
+    with jobs.connect() as db:
+        return dict(id=call(portfolios.register, db, body.study, body.mode))
+
+
+@router.get("/continuous/{uid}")
+def portfolio_day(uid: ID, seq: int | None = None):
+    with jobs.connect() as db:
+        return call(portfolios.detail, db, uid, seq)
+
+
+@router.post("/continuous/{uid}")
+def portfolio_control(uid: ID, body: MandateControl):
+    with jobs.connect() as db:
+        call(portfolios.control, db, uid, body.revision, body.enabled)
+        return dict(revision=body.revision + 1, enabled=body.enabled)
 
 
 @router.get("/rotation")
@@ -97,6 +131,8 @@ def dashboard():
             sql(db, "SELECT frozen,reason FROM paper_stop WHERE id=1").fetchone()
         )
         sources = []
+        from . import center_rights
+
         for f in sorted(
             (jobs.ROOT / "snapshots").glob("*/manifest.json"),
             key=lambda f: f.stat().st_mtime,
@@ -104,8 +140,16 @@ def dashboard():
         ):
             meta = load(f)
             if meta.get("point_in_time"):
+                blocked = ""
+                try:
+                    center_rights.snapshot(
+                        meta, "factor", "training", "backtest", "validation"
+                    )
+                except ValueError as exc:
+                    blocked = str(exc)
                 sources.append(
-                    {
+                    {"blocked": blocked}
+                    | {
                         k: meta[k]
                         for k in ("snapshot", "symbols", "start", "end", "rows")
                     }
@@ -152,6 +196,16 @@ def schedule(body: Policy):
             )
             if not meta.get("point_in_time"):
                 raise HTTPException(422, "需要逐日成分快照")
+            from . import center_rights
+
+            call(
+                center_rights.snapshot,
+                meta,
+                "factor",
+                "training",
+                "backtest",
+                "validation",
+            )
         if not sql(
             db,
             "UPDATE strategy_schedule SET enabled=?,config=?,version=version+1 WHERE id=1 AND version=?",
@@ -204,10 +258,9 @@ def trace(
     if key not in r["results"]:
         raise HTTPException(404, "未知策略")
     seal = r["results"][key]["traces"][phase]
-    payload = call((queue.folder(jid) / (seal + ".json.gz")).read_bytes)
-    if digest(payload) != seal:
-        raise HTTPException(409, "决策记录校验失败")
-    records = json.loads(gzip.decompress(payload))
+    from .strategy_review import trace as verified
+
+    records = call(verified, queue.folder(jid), r, key, phase)
     record = next((v for v in records if v["day"] == day), None) if day else records[-1]
     if not record:
         raise HTTPException(404, "该交易日没有记录")

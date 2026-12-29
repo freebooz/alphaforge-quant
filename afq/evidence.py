@@ -63,10 +63,12 @@ def _verify(root, run, expected_seal):
         if "learning" in protocol:
             from .learning import recipe
             plan=protocol["learning"]
-            if (plan!=recipe(protocol["window"],plan["band_bp"]) or
+            if (plan!=recipe(protocol["window"],plan["band_bp"],plan.get("network")) or
                 (trial and trial["spec"].get("learning")!=plan)):
                 raise ValueError("训练配方与登记不符")
             required |= {"path-outcomes.parquet"}
+            if plan.get("network"):
+                required |= {f"models/{tag}/sequence.pt" for tag in TAGS}
 
         decision = load(out / "report.json")
         extra = conditional.registered(protocol, decision["gate"])

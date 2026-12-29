@@ -112,6 +112,10 @@ def test_incremental_revision_and_parallel(tmp_path):
 
 def test_research_api_and_lease(tmp_path, monkeypatch):
     local_env(monkeypatch, tmp_path)
+    monkeypatch.setenv(
+        "AFQ_DATA_GRANTS",
+        '{"local":{"uses":["local","retention","factor","training","backtest","validation"],"expires":"2099-01-01T00:00:00Z","evidence":"testing"}}',
+    )
     jobs.migrate()
     jobs.migrate()
     path = tmp_path / "p.parquet"

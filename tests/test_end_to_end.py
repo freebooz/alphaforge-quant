@@ -165,7 +165,8 @@ def test_end_to_end(monkeypatch, tmp_path):
 
 
 def check_forward_flow(client, rid, monkeypatch, tmp_path, result):
-    from afq import forward
+    from afq import automation, feeds, forward
+    from .test_automation import move_clock
     from afq.data import reopen, snapshot, sessions
 
     sid = result["snapshot"]["snapshot"]
@@ -205,9 +206,9 @@ def check_forward_flow(client, rid, monkeypatch, tmp_path, result):
         lambda: (extra.close.iloc[-1] + pd.Timedelta(minutes=6)).isoformat(),
     )
     state = sync(target)
-    assert (
-        state["matured"] == 160 and state["pending"] == 4 and state["forward_days"] == 1
-    )
+    # Importing 21 days from disk can mature records, but has no live receipt.
+    assert state["matured"] == 160 and state["pending"] == 4
+    assert state["forward_days"] == 0
     assert state == sync(target)
     url = f"/api/v1/models/{rid}/forecasts"
     day = str(last.date())
@@ -266,6 +267,20 @@ def check_forward_flow(client, rid, monkeypatch, tmp_path, result):
     )
     assert matured["snapshot"] == target and matured["outcome_snapshot"] == outcome
     assert matured["observed_return"] is not None
+    assert state["forward_days"] == 0
+    # Prove the positive case through ingestion, selection and a one-day advance.
+    next_cal = sessions(more.index[-1], more.index[-1] + pd.Timedelta(days=12)).iloc[1:]
+    move_clock(monkeypatch, next_cal)
+    settings = automation.start(outcome, "fixture", 1, 20)
+    day = str(next_cal.index[0].date())
+    daily = history[history.date == more.index[-1]].assign(
+        date=day, available_at=(next_cal.close.iloc[0] + pd.Timedelta(minutes=2)).isoformat()
+    )
+    feeds.publish(daily.to_csv(index=False).encode(), day, "fixture")
+    timely = feeds.next_batch(settings)["snapshot"]
+    state = sync(timely)
+    assert state["forward_days"] == 1 and state["qualified_days"] == 0
+    assert state == sync(timely)
     args = {"run_id": rid, "version": state["version"], "reason": "test freeze"}
     assert (
         client.post("/api/v1/risk/freeze", json=args).json()["frozen_reason"]
@@ -273,4 +288,4 @@ def check_forward_flow(client, rid, monkeypatch, tmp_path, result):
     )
     assert client.post("/api/v1/risk/freeze", json=args).status_code == 409
     assert client.post("/api/v1/risk/resume", json=args).status_code == 403
-    assert sync(outcome)["frozen_reason"] == "test freeze"
+    assert sync(timely)["frozen_reason"] == "test freeze"

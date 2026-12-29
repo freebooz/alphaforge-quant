@@ -1,5 +1,9 @@
 <script setup lang="ts">
+import { useNumber } from "./display"
+const numberOf = useNumber()
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
+import ModelNetwork from "./ModelNetwork.vue";
+const network=ref("auto")
 type Plan = {
   paper_monitor?:string|null;
   paper_monitor_stopped?:boolean;
@@ -174,6 +178,7 @@ async function run(action = "") {
                 start
                   ? {
                       snapshot_id: props.seed,
+                      network: network.value||null,
                       epochs: props.epochs,
                       source: "AFQ-LocalDaily",
                       every: 20,
@@ -261,10 +266,10 @@ onBeforeUnmount(() => clearInterval(timer));
             }}</span
           >。夜间补录仅用于研究和到期核验。
         </p>
-        <p v-if="plan.monitor">成熟标签 {{plan.monitor.matured??"—"}} · 市场状态 {{plan.monitor.regime??"—"}} · 漂移 {{plan.monitor.drift??"—"}} · Brier {{plan.monitor.brier??"—"}}</p><p v-if="plan.trigger?.length">训练触发 · {{plan.trigger.join("、")}}</p>
-        <p v-if="plan.paper_monitor">当前模拟监测版本 {{plan.paper_monitor}}</p>
+        <p v-if="plan.monitor">成熟标签 {{plan.monitor.matured??"—"}} · 市场状态 {{plan.monitor.regime??"—"}} · 漂移 {{plan.monitor.drift??"—"}} · Brier（布里尔分数） {{plan.monitor.brier??"—"}}</p><p v-if="plan.trigger?.length">训练触发 · {{plan.trigger.join("、")}}</p>
+        <p v-if="plan.paper_monitor">当前模拟监测版本 {{numberOf(plan.paper_monitor)}}</p>
         <p v-if="plan.paper_monitor_stopped" class="alert">无可用的已审批模拟账户，已停止汇总监测。冻结和在途订单按各账户独立处理。</p>
-        <p v-if="plan.last_recovery">最近模拟监测回退 · {{plan.last_recovery.day}} · {{plan.last_recovery.source}} → {{plan.last_recovery.target || "停止"}} · {{plan.last_recovery.reason}}</p>
+        <p v-if="plan.last_recovery">最近模拟监测回退 · {{plan.last_recovery.day}} · {{numberOf(plan.last_recovery.source)}} → {{plan.last_recovery.target?numberOf(plan.last_recovery.target):'停止'}} · {{plan.last_recovery.reason}}</p>
         <div class="row" v-if="editable">
           <button
             class="plain"
@@ -331,7 +336,7 @@ onBeforeUnmount(() => clearInterval(timer));
           <div class="top">
             <h2>模型信号 · {{ daily.day }}</h2>
             <small
-              >{{ id?.slice(0, 8) }} · {{ stages[daily.model_state] }}</small
+              >{{ numberOf(id) }} · {{ stages[daily.model_state] }}</small
             >
           </div>
           <p>
@@ -413,13 +418,15 @@ onBeforeUnmount(() => clearInterval(timer));
       </template>
     </template>
     <template v-else-if="expanded && plan">
+      <ModelNetwork v-if="editable" v-model="network"/>
+      <p v-if="network">八周期训练需要 2100 个交易日和覆盖自动处理、训练、验证、回测与模拟风控的用途授权。</p>
       <p>
         绑定所选日线快照，首次立即训练。每增加 20
         个交易日再训练一次，收盘后预测，月末确定股数，下一交易日按开盘价模拟撮合。未获准入的模型只观察。
       </p>
       <p>
         起始快照 {{ seed || "请先选择已校验的快照" }} ·
-        训练 {{epochs}} 轮，年度增量运营费 {{annualCost==null?"未登记":annualCost+" 美元"}}。可在「训练任务」调整实验参数。绑定后保持同一标的池与账户历史。
+        训练 {{epochs}} 轮，年度增量运营费 {{annualCost==null?"未登记":annualCost+" 美元"}}。可在控制面板的「模型训练」调整实验参数。绑定后保持同一标的池与账户历史。
       </p>
       <button v-if="editable" :disabled="busy || !seed || !Number.isInteger(epochs) || epochs<1 || epochs>50" @click="run('start')">
         启用自动模拟

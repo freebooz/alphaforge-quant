@@ -195,10 +195,16 @@ def evaluate(prob, expected, score, y, active):
 
 
 def compare_models(pred, y, use):
-    return {
+    comparisons = {
         name: evaluate(pred[p], pred[r], pred[s], y, use)
         for name, (p, r, s) in MODELS.items()
     }
+    if "ols" in pred:
+        comparisons["sequence"]=evaluate(pred["sequence_probability"],pred["sequence_return"],pred["sequence"],y,use)
+        for name in ("ols","lasso","elastic_net"):
+            if name in pred and np.isfinite(pred[name][use]).all():
+                comparisons[name]=evaluate(pred[name+"_probability"],pred[name],pred[name],y,use)
+    return comparisons
 
 
 def factors(x, y, active, names, card, targets):
@@ -284,6 +290,8 @@ def horizon_metrics(targets, pred, active, start, end):
             },
         )
         if f"h{h}_up" in pred:
+            if h==20 and "garch_20" in pred:
+                summary[str(h)]["garch_mae"]=float(np.abs(pred["garch_20"][index][mask]-truth("volatility")).mean())
             probabilities = np.column_stack([values(k) for k in ("down", "flat", "up")])
             labels = truth("three").astype(int) + 1
             chosen = values("three").astype(int) + 1

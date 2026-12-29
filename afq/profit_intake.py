@@ -1,11 +1,10 @@
 """Consume immutable upstream events once. No search or parameter updates here."""
 
-import json
 from uuid import uuid4
 
 from . import jobs, strategy_jobs, factor_jobs, profit_policy as policy
 from .jobs import sql
-from .data import utc, digest
+from .data import utc
 from .strategy_rules import encode
 
 
@@ -32,10 +31,7 @@ def compare_versions(new, old):
 
 def inspect(db, topic, source, seal):
     if topic == "factor":
-        data = (factor_jobs.output(source) / (seal + ".json")).read_bytes()
-        if digest(data) != seal:
-            raise ValueError("因子证据校验失败")
-        result = json.loads(data)
+        result = factor_jobs.read_report(source,seal)
         return dict(
             summary="因子增量贡献复核",
             status=policy.GAP,
@@ -46,7 +42,7 @@ def inspect(db, topic, source, seal):
                     adjusted=r["adjusted"],
                     coverage=r["coverage"],
                     reason=r["veto"],
-                    value="待增量对照",
+                    value=result.get("combo",{}).get("contribution",{}).get(r["id"],"待增量对照"),
                 )
                 for r in result["definitions"]
             ],

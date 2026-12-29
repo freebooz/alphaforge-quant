@@ -3,6 +3,7 @@
 from datetime import datetime
 from email.utils import parsedate_to_datetime
 import io
+import os
 import zipfile
 import xml.etree.ElementTree as ET
 import pandas as pd
@@ -10,6 +11,7 @@ import numpy as np
 from .collector_io import receipt
 from .data import load, digest
 from .history import checksum
+from . import center_official, center_rights
 
 NASDAQ = "https://www.nasdaqtrader.com/"
 CBOE = "https://cdn-api.cboe.com/api/global/us_indices/daily_prices/"
@@ -29,6 +31,8 @@ FRED = {
     "T10Y2Y": "percentage_points",
 }
 URL = {
+    **{"bls/" + s: center_official.url("bls/" + s) for s in center_official.BLS},
+    "bea/gdp": "https://apps.bea.gov/api/data/",
     "directory": NASDAQ + "dynamic/SymDir/nasdaqtraded.txt",
     "halts": NASDAQ + "rss.aspx?feed=tradehalts",
     "fed": "https://www.federalreserve.gov/feeds/press_all.xml",
@@ -39,12 +43,56 @@ URL = {
 
 
 def endpoint(key):
+    if key.startswith("treasury/"):
+        year = key.split("/")[1]
+        if (
+            not year.isdecimal()
+            or len(year) != 4
+            or not 1990 <= int(year) <= datetime.now().year
+        ):
+            raise ValueError("期限利率年份无效")
+        return URL["treasury"].format(year=year)
+    if key.startswith("volume/"):
+        return center_official.url(key)
     if key.startswith("sec/"):
         return SEC + key.split("/")[1] + ".zip"
     return URL[key].format(year=datetime.now().year)
 
 
+def provider(key):
+    if key in FRED:
+        return "fred"
+    if key.startswith(("sec/", "bea/", "bls/", "treasury/")):
+        return key.split("/")[0]
+    if key.startswith("volume/") or key in ("SPX", "VIX"):
+        return "cboe"
+    return {"directory": "nasdaq", "halts": "nasdaq"}.get(key, key)
+
+
 def fetch(root, key):
+    if not center_rights.rights(provider(key))["collect"]:
+        from .collector_io import Wait
+
+        raise Wait(403, 86400)
+    if key == "bea/gdp":
+        if not os.getenv("BEA_API_KEY"):
+            from .collector_io import Wait
+
+            raise Wait(403, 86400)
+        return receipt(
+            root,
+            key,
+            endpoint(key),
+            params=dict(
+                UserID=os.environ["BEA_API_KEY"],
+                method="GetData",
+                DatasetName="NIPA",
+                TableName="T10101",
+                Frequency="Q",
+                Year="ALL",
+                ResultFormat="JSON",
+            ),
+        )
     if key.startswith("sec/"):
         info = root / "receipts" / (digest(key.encode()) + ".json")
         if info.exists():
@@ -133,6 +181,10 @@ def news(path, key):
 
 
 def series(path, key):
+    if key.startswith(("bls/", "bea/")):
+        return center_official.macro(path, key)
+    if key.startswith("volume/"):
+        return center_official.volume(path, key)
     if key == "directory":
         return directory(path)
     if key in ("halts", "fed"):
@@ -145,7 +197,9 @@ def series(path, key):
         x["value"] = pd.to_numeric(x.value.replace(".", np.nan))
         x = x.dropna().copy()
         x["unit"] = FRED[key]
-    elif key == "treasury":
+    elif key == "treasury" or key.startswith("treasury/"):
+        if "10 Yr" not in x or "Date" not in x:
+            raise ValueError("期限利率字段不符")
         x = (
             x.melt("Date", var_name="maturity", value_name="value")
             .dropna()
@@ -165,7 +219,9 @@ def series(path, key):
             )
         x["unit"] = "index_points"
     x["date"] = pd.to_datetime(x.date, format="mixed").dt.date
-    keys = ["date", "maturity"] if key == "treasury" else ["date"]
+    if key.startswith("treasury/") and any(day.year != int(key[-4:]) for day in x.date):
+        raise ValueError("期限利率年份不符")
+    keys = ["date", "maturity"] if provider(key) == "treasury" else ["date"]
     if (
         x.duplicated(keys).any()
         or not np.isfinite(x.select_dtypes("number")).all().all()

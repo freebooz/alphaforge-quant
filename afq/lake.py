@@ -192,9 +192,9 @@ def latest(db, stream, cutoff=None):
     row = jobs.sql(
         db,
         "SELECT manifest FROM center_parts WHERE stream=?"
-        + (" AND committed<=?" if cutoff else "")
+        + (" AND committed<=? AND received<=?" if cutoff else "")
         + " ORDER BY revision DESC LIMIT 1",
-        (stream, cutoff) if cutoff else (stream,),
+        (stream, cutoff, cutoff) if cutoff else (stream,),
     ).fetchone()
     return json.loads(row["manifest"]) if row else None
 
@@ -206,16 +206,25 @@ def partfile(root, m, name="data", verify=False):
     return f
 
 
-def publish(db, m):
+def publish(db, m, *, frame=None):
+    from . import center_metrics, center_recovery
     stream = m["stream"]
     prior = latest(db, stream)
-    if prior and prior["sha"] == m["sha"]:
+    if (
+        prior
+        and prior["sha"] == m["sha"]
+        and (not m.get("rebuilt_from") or prior["id"] == m["id"])
+    ):
+        center_metrics.batch(db, prior, prior)
         return prior
+    if m.get("rebuilt_from") and (not prior or prior["id"] != m["rebuilt_from"]):
+        raise ValueError("已发布更新版本，禁止过期修复覆盖")
     m.update(
         revision=prior["revision"] + 1 if prior else 1,
         committed=utc(),
         previous=prior["id"] if prior else None,
     )
+    center_recovery.inspect(db, m, prior)
     jobs.sql(
         db,
         "INSERT INTO center_parts VALUES(?,?,?,?,?,?,?,?,?)",
@@ -231,7 +240,45 @@ def publish(db, m):
             json.dumps(m, allow_nan=False),
         ),
     )
+    from .center_governance import review, query, event
+
+    verified = review(db, m)["verified"]
+    center_metrics.batch(db, m, prior, frame=frame, verified=verified)
+    center_recovery.observe(db, m, verified)
+    if m.get("rebuilt_from"):
+        from .center_governance import integrity
+
+        if not integrity(m):
+            raise ValueError("重建分区未通过原始凭据核验")
+        event(
+            db,
+            "restored",
+            m["id"],
+            dict(stream=stream, previous=prior["id"], sha=m["sha"]),
+        )
+        if not center_recovery.reasons(m, True) and not any(
+            m.get(k)
+            for k in (
+                "gaps",
+                "gaps_to_check",
+                "rejected",
+                "missing_symbols",
+                "uncovered",
+            )
+        ):
+            jobs.sql(
+                db,
+                "UPDATE center_demands SET state='resolved',changed=? WHERE origin='audit' AND target=?",
+                (m["committed"], prior["id"]),
+            )
     if prior and not stream.startswith(("live/", "push/", "quote/")):
+        dependents = query(
+            db,
+            "SELECT consumer,target,first_day,last_day,symbols FROM center_dependencies WHERE part_id=?",
+            (prior["id"],),
+        )
+        for link in dependents:
+            event(db, "revalidation", m["id"], dict(link, previous=prior["id"]))
         affected = [
             dict(x)
             for x in jobs.sql(db, "SELECT run_id,state FROM model_registry").fetchall()
@@ -246,6 +293,7 @@ def publish(db, m):
                 json.dumps(
                     dict(
                         review=affected,
+                        confirmed_dependencies=dependents,
                         scope="potential",
                         stages=[
                             "factors",
@@ -268,16 +316,23 @@ def process(root, key, provider, payload, prior=None):
     if key == "archive":
         src, receipt = archive_source(root.parent)
         receipt["sha"] = digest((receipt["sha"] + start + "coverage-v3").encode())
-    elif provider in ("nasdaq", "cboe", "fred", "treasury", "fed", "sec"):
+        receipt["requested_start"] = start
+    elif provider in ("nasdaq", "cboe", "fred", "treasury", "fed", "sec", "bls", "bea"):
         src, receipt = pub.fetch(root, key)
     else:
         from .vendors import fetch
 
         src, receipt = fetch(root, provider, payload)
+    rebuild = False
     if prior and prior["sha"] == receipt["sha"]:
-        for name in prior["files"]:
-            partfile(root, prior, name, True)
-        return prior, receipt["downloaded"]
+        try:
+            for name in prior["files"]:
+                partfile(root, prior, name, True)
+            return prior, receipt["downloaded"]
+        except (ValueError, OSError):
+            if key != "archive" and checksum(src) != receipt["sha"]:
+                raise ValueError("原始凭据不可用")
+            rebuild = True
     uid = uuid4().hex
     out = root / "parts" / uid
     out.mkdir(parents=True)
@@ -287,8 +342,14 @@ def process(root, key, provider, payload, prior=None):
     elif provider == "sec":
         details = write_facts(src, out)
     else:
-        if provider in ("nasdaq", "cboe", "fred", "treasury", "fed"):
+        if provider in ("nasdaq", "cboe", "fred", "treasury", "fed", "bls", "bea"):
             df = pub.series(src, key)
+            if key.startswith("volume/"):
+                details.update(
+                    feed="us-equities-exchanges-trf-eod",
+                    basis="shares/USD/trades",
+                    op="volume",
+                )
         else:
             from .vendors import normalize
 
@@ -297,7 +358,7 @@ def process(root, key, provider, payload, prior=None):
                 from .center_quality import price_checks
 
                 with jobs.connect() as db:
-                    details["comparisons"] = price_checks(db, key, df)
+                    details["comparisons"] = price_checks(db, key, df, details)
         if "invalid" in df:
             bad = df.pop("invalid")
             if bad.any():
@@ -349,6 +410,7 @@ def process(root, key, provider, payload, prior=None):
         provider=provider,
         **receipt,
         **details,
+        **({"rebuilt_from": prior["id"]} if rebuild else {}),
         files={p.stem: checksum(p) for p in out.glob("*.parquet")},
         forward_eligible=False,
     ), receipt["downloaded"]

@@ -39,6 +39,9 @@ def fixture(n=720):
 
 
 def local_env(monkeypatch, tmp_path):
+    import json
+    monkeypatch.setenv("AFQ_DATA_GRANTS",json.dumps({"local":dict(evidence="local CSV test fixture",
+        expires="2099-01-01T00:00:00Z",uses=["local","retention","factor","training","validation","backtest"])}))
     monkeypatch.setattr(jobs, "ROOT", tmp_path)
     monkeypatch.setenv("AFQ_DATA_DIR", str(tmp_path))
     monkeypatch.delenv("AFQ_DB_HOST", raising=False)
@@ -330,7 +333,9 @@ def test_import_and_selection(monkeypatch, tmp_path):
         a = c.post(url, content=body, headers=headers).raise_for_status().json()
         assert a["source"] == "用户登记 · fixture"
         b = c.post(url, content=body, headers=headers).raise_for_status().json()
-        assert a == b and len(c.get("/api/v1/snapshots").json()) == 1
+        snapshots = c.get("/api/v1/snapshots").raise_for_status().json()
+        assert a == b and len(snapshots) == 1
+        assert snapshots[0]["created"] == a["created"] == b["created"]
         s = a["snapshot"]
         assert c.get("/api/v1/snapshots/" + s).json() == a
         bars = f"/api/v1/snapshots/{s}/bars"

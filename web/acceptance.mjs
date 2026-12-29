@@ -29,6 +29,8 @@ try {
   const text = (s) => page.getByText(s, { exact: true }).first();
   const shell = page.locator(".terminal-bar");
   const navigate = async (id) => {
+    if (await page.locator(".system-overview").count())
+      await page.locator('.market-bar a[href="#/runtime"]').click();
     await page.getByRole("button", { name: "全部页面", exact: true }).click();
     const destination = page.locator(
       'dialog .page-index a[href="#/' + id + '"]',
@@ -38,7 +40,7 @@ try {
     await page.waitForURL("**/#/" + id);
     await page.locator("dialog").waitFor({ state: "hidden" });
     if (id !== "overview")
-      await page.locator(".title h1").filter({ hasText: label }).waitFor();
+      await page.locator(".title h1, .module-center h1, .model-heading h1, .sim .top h2, [data-testid=validation-dashboard] h1, .rc-stage h1").filter({ hasText: label }).waitFor();
   };
   const calls = new Set();
   const track = (r) => r.url().includes("/api/v1/");
@@ -159,7 +161,7 @@ try {
   if (process.env.AFQ_COLD_CSV) {
     assert.equal((await get("/api/v1/jobs")).length, 0);
     await page.goto(base.href);
-    await text("暂无完成的实验").waitFor();
+    await page.locator(".system-overview").waitFor();
     assert.equal(await page.locator("canvas").count(), 0);
     await navigate("sources");
     await page.getByLabel("日线文件").setInputFiles(process.env.AFQ_COLD_CSV);
@@ -170,9 +172,9 @@ try {
     await text("导入并校验").click();
     await text("取消选择").waitFor();
     await text("配置实验").click();
-    await page.locator("input[type=number]").fill("1");
+    await page.getByLabel("训练轮数").fill("1");
     await text("启动实验").click();
-    await text("取消任务").waitFor();
+    await page.getByRole("link",{name:"前往控制面板"}).waitFor();
     await page.reload();
     await page.getByLabel("选择实验").waitFor({ timeout: 200000 });
     await navigate("backtest");
@@ -196,13 +198,16 @@ try {
   const report = await get("/api/v1/evaluations/" + id);
   await page.goto(base.href);
   await shell.waitFor();
-  await page.locator(".dash canvas").waitFor();
+  await page.locator('.market-bar a[href="#/runtime"]').click();
+  await page.locator(".rc-board").waitFor();
   assert.equal(await page.locator("input[type=password]").count(), 0);
   await page.getByRole("button", { name: "全部页面", exact: true }).click();
   const routes = await page
     .locator("dialog .page-index a")
     .evaluateAll((nodes) => nodes.map((n) => n.hash.slice(2)));
-  assert.equal(new Set(routes).size, 24);
+  assert.equal(new Set(routes).size, 31);
+  assert.equal(routes.length, new Set(routes).size);
+  assert(routes.includes("runtime") && !routes.includes("schedule") && !routes.includes("trade-control"));
   assert.equal(await page.locator("dialog .page-index>div").count(), 6);
   await page.keyboard.press("Escape");
   await page.locator("dialog").waitFor({ state: "hidden" });
@@ -215,14 +220,8 @@ try {
       await navigate(id);
       await rendered(width + " " + id);
       if (id === "overview") {
-        await page.waitForFunction(() => {
-          const chart = document.querySelector(".dash .chart");
-          const canvas = chart?.querySelector("canvas");
-          return canvas && Math.abs(canvas.clientWidth - chart.clientWidth) < 2;
-        });
-        await page.locator(".drilldown summary").click();
-        await rendered("overview detail");
-        await page.locator(".drilldown summary").click();
+        assert.equal(await page.locator(".overview-center").count(), 5);
+        assert.equal(await page.locator("input,button,select,summary").count(), 0);
       }
       if (id === "models") {
         assert.equal(
@@ -315,7 +314,7 @@ try {
             await page.locator('[data-testid="auto"] tbody tr').count(),
             auto.axis.length - 1,
           );
-        } else if (!auto.configured) await text("启用自动模拟").waitFor();
+        } else if (!auto.configured) await text("控制面板 · 模拟计划").waitFor();
         await text("收起计划").click();
         await text("计划与信号").click();
       }
@@ -327,6 +326,9 @@ try {
         if (report.validation) await text("3 倍").waitFor();
       }
       if (id === "backtest") {
+        await text("分段收益、策略筛选与近期实验").click();
+        await rendered("backtest detail");
+        await text("分段收益、策略筛选与近期实验").click();
         await text("分年收益、回撤与拒单分析").click();
         await page.getByText(/年化跟踪误差/).waitFor();
         await rendered("attribution");

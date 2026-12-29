@@ -6,9 +6,11 @@ import logging
 import os
 import time
 from uuid import uuid4
-from . import lake, jobs, center, vendors
+from . import lake, jobs, center, vendors, center_rights
 from .data import atomic, utc, digest
 from .history import checksum
+from .sim_monitor import stream
+from .center_metrics import socket_event, feed_update
 
 
 def targets():
@@ -26,11 +28,7 @@ def publish(items, feed="iex"):
 
     frame = vendors.ticks(items, feed)
     received = utc()
-    if frame.empty and not any(x["T"] == "s" for x in items):
-        return
     if frame.empty:
-        with jobs.connect() as db:
-            ingest(db, items, uuid4().hex, received, feed)
         return
     raw = json.dumps(items, separators=(",", ":"), allow_nan=False).encode()
     root = jobs.ROOT / "center"
@@ -56,8 +54,30 @@ def publish(items, feed="iex"):
         forward_eligible=False,
     )
     with jobs.connect() as db:
-        lake.publish(db, m)
-        ingest(db, items, uid, received, feed)
+        saved = lake.publish(db, m, frame=frame)
+        feed_update(db, feed, "ticks", items, saved["committed"])
+        if saved["id"] != uid:
+            return
+        uses = center_rights.rights("alpaca")["uses"]
+        if all(uses[p] for p in ("paper", "risk", "local", "retention")):
+            from .center_governance import assess, integrity
+
+            # A halt may restrict an account. Unverified quotes must never authorize a fill.
+            approved = all(
+                assess(saved, p, integrity(saved))["admitted"]
+                for p in ("paper", "risk")
+            )
+            eligible = (
+                items
+                if approved
+                else [
+                    t
+                    for t in items
+                    if t["T"] == "s" and t.get("sc") in ("H", "T1", "T2")
+                ]
+            )
+            if eligible:
+                ingest(db, eligible, saved["id"], saved["received"], feed)
 
 
 async def collect(names, stop, feed="iex"):
@@ -87,6 +107,8 @@ async def collect(names, stop, feed="iex"):
             )
         )
         await expect("authenticated")
+        stream(feed, True)
+        await asyncio.to_thread(socket_event, feed, "open")
         await ws.send(
             json.dumps(
                 dict(
@@ -114,6 +136,9 @@ async def collect(names, stop, feed="iex"):
                 if any(row["T"] == "error" for row in rows):
                     raise ValueError("订阅失败")
                 received = utc()
+                for row in rows:
+                    if row.get("T") == "subscription":
+                        await asyncio.to_thread(socket_event, feed, "ack", row)
                 batch.extend(
                     dict(row, _received=received)
                     for row in rows
@@ -121,6 +146,8 @@ async def collect(names, stop, feed="iex"):
                 )
             if batch:
                 await asyncio.to_thread(publish, batch, feed)
+            else:
+                await asyncio.to_thread(socket_event, feed, "heartbeat")
 
 
 async def serve(stop, feed="iex"):
@@ -130,8 +157,15 @@ async def serve(stop, feed="iex"):
             names = await asyncio.to_thread(targets)
             if names:
                 await collect(names, stop, feed)
+                stream(feed, False)
+                await asyncio.to_thread(socket_event, feed, "closed")
             delay = 10
         except Exception as exc:
+            stream(feed, False, failed=True)
+            try:
+                await asyncio.to_thread(socket_event, feed, "failed")
+            except jobs.DatabaseUnavailable:
+                logging.getLogger(__name__).warning("行情监控状态暂不可写")
             logging.getLogger(__name__).warning(
                 "%s stream %s", feed, type(exc).__name__
             )

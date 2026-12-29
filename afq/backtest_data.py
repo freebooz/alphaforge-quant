@@ -17,7 +17,7 @@ from . import center, dynamic, dynamic_data as dd, strategy_rules as rules
 from .data import HORIZON, digest, load, sessions
 from .history import checksum
 
-ENGINE = "history-daily-3.0.2"
+ENGINE = "history-daily-5.0.0"
 NAMES = dict(
     cash="现金",
     spy="SPY 持有（含风控）",
@@ -33,7 +33,7 @@ RANGES = {
     "1m": 1,
     "3m": 3,
     "6m": 6,
-    **{f"{n}y": n * 12 for n in (1, 3, 5, 10, 20, 30, 50)},
+    **{f"{n}y": n * 12 for n in (1, 3, 5, 10, 15, 20, 30, 40, 50)},
 }
 STRESS = (
     "zero",
@@ -78,7 +78,7 @@ class Config(rules.Strict):
     step: int = Field(21, ge=5, le=63)
     train: int = Field(504, ge=126, le=2520)
     window: Literal["fixed", "expanding"] = "fixed"
-    test: int = Field(252, ge=63, le=504)
+    test: int = Field(252, ge=21, le=504)
     seed: int = Field(29, ge=0, le=2147483647)
     paths: int = Field(1000, ge=100, le=10000)
     stress: list[str] = Field(
@@ -118,6 +118,9 @@ def code_id():
             "backtest_engine",
             "backtest_analysis",
             "backtest_jobs",
+            "independent_ledger",
+            "sim_ledger",
+            "validation_protocol",
             "dynamic_data",
             "dynamic",
             "execution",
@@ -159,7 +162,7 @@ def catalog(root):
 
 def preflight(root, c):
     meta, counts, today, last = catalog(root)
-    end = c.end or last
+    end = c.end or str((pd.Timestamp(today) - pd.Timedelta(days=1)).date())
     start = c.start or (
         counts.index[0]
         if c.period == "max"
@@ -187,6 +190,8 @@ def preflight(root, c):
     if len(calendar) <= warm or calendar[warm] >= pd.Timestamp(possible.index[-1]):
         raise ValueError("历史预热与训练隔离期不足，不能执行所选方案")
     earliest = max(str(calendar[warm].date()), possible.index[0])
+    expected = int(section.expected.sum())
+    leading = section.expected.isna()
     return dict(
         dataset=meta["snapshot"],
         requested=[start, end],
@@ -198,7 +203,14 @@ def preflight(root, c):
         missing=missing,
         incomplete_days=int(gaps.sum()),
         days=len(section),
-        expected=int(section.expected.sum()),
+        expected=expected,
+        uncovered_sessions=int(leading.sum()),
+        membership_coverage=float(section.records.sum()/expected) if expected else None,
+        price_coverage=float(section.observed.sum()/expected) if expected else None,
+        ohlcv_coverage=float(section.ohlcv.sum()/expected) if expected else None,
+        delisting_coverage=None,
+        corporate_action_coverage=None,
+        manifest=checksum(root / "history" / meta["snapshot"] / "manifest.json"),
         ohlcv=int(section.ohlcv.sum()),
         first_ohlcv=supported.index[0],
         tickers=meta["members"]["tickers"],
@@ -211,7 +223,10 @@ def preflight(root, c):
 
 
 def prepare(root, plan, check=lambda: None):
-    meta = load(root / "history" / plan["dataset"] / "manifest.json")
+    path = root / "history" / plan["dataset"] / "manifest.json"
+    if plan.get("manifest") and checksum(path) != plan["manifest"]:
+        raise ValueError("冻结后历史数据清单已变更")
+    meta = load(path)
     first = max(
         pd.Timestamp(plan["first_ohlcv"]),
         pd.Timestamp(plan["available"][0])
@@ -225,6 +240,10 @@ def prepare(root, plan, check=lambda: None):
         execution_only=True,
         check=check,
     )
+    return features(p, check)
+
+
+def features(p, check=lambda: None):
     n, k = p.close.shape
     if n <= 60 or k <= 1:
         raise ValueError("历史交易日或可还原成分不足")
@@ -352,3 +371,27 @@ def forecast(t, c, active, start, end, check=lambda: None):
                 expit(logit(np.clip(pr, 1e-9, 1 - 1e-9)) + shift),
             )
     return folds, predictions
+
+
+def causal_check(t, c, start, end, targets, check=lambda: None):
+    """Reconstruct prefix features and retrain with no access to later observations."""
+    from .backtest_engine import signals
+    inspected = []
+    # One early decision and a later, aligned rebalance. Keep allocations bounded.
+    for i in sorted({start, start + ((end - start - 1) // (2 * c.step)) * c.step}):
+        check()
+        # Keep the original rolling origin for identical floating point accumulation.
+        raw = dd.Panel(t.p.dates[:i+1], t.p.symbols,
+                       *(getattr(t.p, f.name)[:i+1] for f in fields(t.p)[2:]))
+        prefix = features(raw, check)
+        active = universe(prefix, c)
+        pred = {}
+        if AI.intersection(c.strategies):
+            # Labels whose exits would occur after the close are absent from this fit.
+            _, pred = forecast(prefix, c, active, start, i+1, check)
+        earlier = signals(prefix, c, active, pred, i, i+1)[i]
+        if earlier != targets[i]:
+            raise ValueError(t.days[i] + " · 截断未来行情后预测或历史决策变化")
+        inspected.append(t.days[i])
+        del prefix, active, raw
+    return dict(prefix_dates=inspected, passed=True, scope="抽样截断未来行情并重算因子、预测与目标仓位")

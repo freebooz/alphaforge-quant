@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeNo } from "./display"
 import { computed, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { type Api, money, pct, when } from "./research";
 import Drawer from "./Drawer.vue";
@@ -22,6 +23,8 @@ type Metric = {
   gross_return: number;
 };
 type Strategy = {
+  independent?: { invalid_reasons:string[] };
+  event_days?: number[];
   metrics: Metric;
   nav: number[];
   exposure: number[];
@@ -46,6 +49,8 @@ type Strategy = {
   } | null;
 };
 type Report = {
+  ledger_review?: { error?:string; strategies?: Record<string,{invalid_reasons:string[]}> };
+  causality?: { prefix_dates:string[] };
   config: { drawdown: number; capital: number };
   index_price_reference?: number[];
   actual: string[];
@@ -87,6 +92,7 @@ type Review = {
   }>;
 };
 type Event = {
+  seq?: number;
   time: string;
   symbol: string;
   id?: string;
@@ -114,6 +120,7 @@ type Frame = {
   bars: Record<string, number[]>;
 };
 const props = defineProps<{
+  created?: string;
   id: string;
   api: Api;
   names: Record<string, string>;
@@ -132,6 +139,8 @@ const frame = ref<Frame>(),
   filter = ref(""),
   metric = ref("nav");
 const row = computed(() => report.value?.strategies[focus.value]);
+const invalid = computed(() => report.value?.ledger_review?.error ||
+  (report.value?.ledger_review?.strategies?.[focus.value]||row.value?.independent)?.invalid_reasons.join("、"));
 const review = ref<Review>();
 const checking = ref(false);
 const reviewError = ref("");
@@ -172,7 +181,7 @@ const series = computed(() => {
   for (const key of new Set([focus.value, "equal", "spy"])) {
     const item = report.value.strategies[key];
     if (!item) continue;
-    let peak = item.nav[0];
+    let peak = report.value.config.capital * 100;
     list[props.names[key]] = item.nav.map((x, i) => {
       peak = Math.max(peak, x);
       return metric.value === "nav"
@@ -197,6 +206,18 @@ const events = computed(() =>
   ),
 );
 const current = computed(() => report.value?.days[cursor.value]);
+const position = ref(-1);
+const nextEventDay = computed(() => (row.value?.event_days || row.value?.trade_days || []).find(i=>i>cursor.value));
+function nextEvent() {
+  pause();
+  if (position.value+1 < (events.value?.length||0)) position.value++;
+  else if (nextEventDay.value != null) {
+    filter.value="";
+    cursor.value=nextEventDay.value;
+    position.value=0;
+  }
+}
+watch(filter,()=>{position.value=-1});
 let timer: number | undefined,
   request = 0;
 function pause() {
@@ -228,6 +249,7 @@ async function load() {
 }
 function jump(i: number) {
   pause();
+  position.value=-1;
   if (i >= 0) cursor.value = i;
 }
 function seek(e: EventTarget | null) {
@@ -235,6 +257,7 @@ function seek(e: EventTarget | null) {
   if (target) jump(report.value!.days.findIndex((d) => d >= target));
 }
 function play() {
+  position.value=-1;
   if (playing.value) pause();
   else {
     playing.value = true;
@@ -249,6 +272,7 @@ watch(tab, (value) => {
   if (value === "review") checkReview();
 });
 watch([focus, tab], () => {
+  position.value=-1;
   pause();
   request++;
   frame.value = undefined;
@@ -276,7 +300,7 @@ onBeforeUnmount(() => {
   <p v-if="error" class="minus" role="alert">{{ error }}</p>
   <section v-if="report && row" class="card" data-testid="history-result">
     <div class="top">
-      <h2>策略对照 · {{ id.slice(0, 8) }}</h2>
+      <h2>策略对照 · <span :title="id">{{ timeNo(id, created) }}</span></h2>
       <b>仅供研究 · 未获模拟准入</b>
     </div>
     <p>
@@ -287,6 +311,8 @@ onBeforeUnmount(() => {
       个交易日　本金 {{ money(report.config.capital) }} 美元　回撤冻结线 {{ pct(report.config.drawdown) }}
     </p>
     <small>{{ report.plan.precision }}。{{ report.plan.bias }}</small>
+    <p class="alert" v-if="invalid" role="alert">{{ names[focus] }} · 执行证据无效 · {{ invalid }}</p>
+    <p v-if="report.causality">已截断未来行情并重算决策 · {{ report.causality.prefix_dates.join('、') }}</p>
     <div class="scroll">
       <table>
         <thead>
@@ -367,7 +393,7 @@ onBeforeUnmount(() => {
       <p v-else-if="review?.state === 'unreviewed'">本次回测尚无对应审核。独立验证采用单独的风控和成本设置。</p>
       <template v-else-if="review?.state === 'done' && verdict">
         <p v-if="review.stale" class="minus">数据、引擎或审核规则已更新，以下记录仅供追溯。</p>
-        <p :title="review.id">审核批次 {{ review.id?.slice(0, 8) }} · {{ review.rule }} · {{ review.completed && when(review.completed) }}</p>
+        <p :title="review.id">审核批次 {{ timeNo(review.id, review.completed) }} · {{ review.rule }} · {{ review.completed && when(review.completed) }}</p>
         <div class="facts" data-testid="history-verdict">
           <span>验证结果<b>{{ verdict.validation_status }}</b></span>
           <span>准入结论<b>{{ admission[verdict.admission_status] || verdict.admission_status }}</b></span>
@@ -538,6 +564,8 @@ onBeforeUnmount(() => {
           >
             下一成交
           </button>
+          <button class="plain" @click="nextEvent" :disabled="!frame || (position+1 >= (events?.length||0) && nextEventDay==null)">下一事件</button>
+          <button v-if="position>=0" class="plain" @click="position=-1">显示全天事件</button>
           <button
             class="plain"
             v-if="row.worst_day != null"
@@ -562,7 +590,7 @@ onBeforeUnmount(() => {
           style="width: 100%"
         />
         <template v-if="frame">
-          <small>{{ frame.as_of }} · USD</small>
+          <small>{{ frame.as_of }} · 日终持仓及账户快照 · USD</small>
           <label
             >回放证券<select v-model="symbol" @change="pause">
               <option
@@ -627,13 +655,14 @@ onBeforeUnmount(() => {
             </table>
           </div>
           <div class="top">
-            <h3>当日决策与成交</h3>
+            <h3>当日决策与成交 <small v-if="position>=0">事件 {{ position+1 }} / {{ events?.length }}</small></h3>
             <input placeholder="代码、订单、信号或原因" v-model="filter" />
           </div>
           <div class="scroll">
             <table>
               <thead>
                 <tr>
+                  <th>事件序号</th>
                   <th>时间 UTC</th>
                   <th>证券</th>
                   <th>事件</th>
@@ -644,7 +673,8 @@ onBeforeUnmount(() => {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="e in events">
+                <tr v-for="(e,i) in position<0 ? events : events?.slice(0,position+1)" :class="{focus:position===i}">
+                  <td>{{ e.seq ?? frame.events.indexOf(e)+1 }}</td>
                   <td>{{ e.time.slice(11, 19) }}</td>
                   <td>{{ e.symbol || "—" }}</td>
                   <td>{{ e.status }}</td>

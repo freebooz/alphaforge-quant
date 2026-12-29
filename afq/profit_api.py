@@ -12,8 +12,16 @@ from .strategy_rules import encode
 router = APIRouter(prefix="/profit")
 
 
+@router.get("/independent")
+def independent_status():
+    from .validation_center import overview
+    with jobs.connect() as db:
+        return dict(overview(db), names=NAMES, rules=policy.RULES, live_trading=False)
+
+
 @router.get("")
 def dashboard():
+    from .validation_center import overview
     latest = jobs.ROOT / "history/latest.json"
     dataset = load(latest)["snapshot"] if latest.exists() else None
     revision = queue.version()
@@ -57,6 +65,7 @@ def dashboard():
             )
         ]
         feedback = profit_watch.tasks(db)
+        independent = overview(db)
         events = [
             dict(
                 topic=r["topic"],
@@ -77,6 +86,7 @@ def dashboard():
         )
     return dict(
         names=NAMES,
+        independent=independent,
         runs=runs,
         registry=registry,
         feedback=feedback,

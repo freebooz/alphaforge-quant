@@ -18,6 +18,11 @@ from .resources import resident_mb, worker_state
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = Path(os.getenv("AFQ_DATA_DIR", BASE / "afq-data")).resolve()
+MAX_AUTOMATIC_ATTEMPTS = 3
+
+
+class DatabaseUnavailable(RuntimeError):
+    """A new PostgreSQL connection could not be opened. No statement was sent."""
 
 
 def check_mode():
@@ -32,14 +37,17 @@ def connect():
         import psycopg
         from psycopg.rows import dict_row
 
-        db = psycopg.connect(
-            host=os.environ["AFQ_DB_HOST"],
-            dbname="afq",
-            user=os.getenv("AFQ_DB_USER", "afq"),
-            password=os.environ["POSTGRES_PASSWORD"],
-            row_factory=dict_row,
-            connect_timeout=5,
-        )
+        try:
+            db = psycopg.connect(
+                host=os.environ["AFQ_DB_HOST"],
+                dbname="afq",
+                user=os.getenv("AFQ_DB_USER", "afq"),
+                password=os.environ["POSTGRES_PASSWORD"],
+                row_factory=dict_row,
+                connect_timeout=5,
+            )
+        except psycopg.OperationalError as exc:
+            raise DatabaseUnavailable("数据库暂不可用，请稍后重试") from exc
     else:
         ROOT.mkdir(parents=True, exist_ok=True)
         db = sqlite3.connect(ROOT / "jobs.db", timeout=20)
@@ -59,6 +67,9 @@ def sql(db, statement, values=()):
 
 def migrate():
     with connect() as db:
+        if isinstance(db,sqlite3.Connection):
+            # DDL must commit as one unit. A crash must not expose half a queue schema.
+            db.execute("BEGIN IMMEDIATE")
         for path in sorted((BASE / "migrations").glob("*.sql")):
             for stmt in path.read_text(encoding="utf8").split(";"):
                 if stmt.strip():
@@ -66,17 +77,38 @@ def migrate():
         if isinstance(db, sqlite3.Connection):
             # SQLite has no read/insert-only roles. Register full trigger bodies
             # separately because the shared migration reader splits on semicolons.
-            for operation in ("UPDATE", "DELETE", "INSERT"):
-                duplicate = (
-                    "WHEN EXISTS (SELECT 1 FROM profit_evidence "
-                    "WHERE validation_id=NEW.validation_id)"
-                    if operation == "INSERT" else ""
-                )
-                db.execute(
-                    f"""CREATE TRIGGER IF NOT EXISTS profit_seal_guard_{operation}
-                    BEFORE {operation} ON profit_evidence {duplicate}
-                    BEGIN SELECT RAISE(ABORT, 'sealed profit evidence is append-only'); END"""
-                )
+            keys = {
+                "strategy_sessions": ("portfolio seq", "portfolio day", "seal"),
+                "center_parts": ("id", "stream revision"),
+                "profit_evidence": ("validation_id",),
+                "historical_evidence": ("run_id",),
+                "forward_plans": ("run_id",),
+                "forward_slots": ("family day",),
+                "forward_verdicts": ("run_id",),
+                "trial_registry": ("job_id",),
+                "trial_attempts": ("run_id",),
+                "profit_watch": ("run_id day",),
+                "validation_shadow": ("run_id day", "seal"),
+                "validation_reviews": ("run_id day phase",),
+                "paper_days": ("run_id day",),
+                "paper_forecasts": ("id", "run_id decision symbol model"),
+                "paper_actuals": ("id",),
+                "path_pending": ("id horizon",),
+                "path_actuals": ("id horizon",),
+                "model_shadow_books": ("cohort day",),
+                "model_experiments": ("job_id",),
+                "model_requests": ("request_key",),
+            }
+            for table, indexes in keys.items():
+                match = " OR ".join("(" + " AND ".join(f"{k}=NEW.{k}" for k in key.split()) + ")" for key in indexes)
+                name = "profit_seal" if table == "profit_evidence" else table
+                for operation in ("UPDATE", "DELETE", "INSERT"):
+                    duplicate = f"WHEN EXISTS (SELECT 1 FROM {table} WHERE {match})" if operation == "INSERT" else ""
+                    db.execute(
+                        f"""CREATE TRIGGER IF NOT EXISTS {name}_guard_{operation}
+                        BEFORE {operation} ON {table} {duplicate}
+                        BEGIN SELECT RAISE(ABORT, 'sealed evidence is append-only'); END"""
+                    )
         else:
             from .dbroles import configure
 
@@ -128,14 +160,29 @@ def submit(
     annual_cost_usd=None,
     window=60,
     band_bp=12,
+    network=None,
 ):
     if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,100}", key) or not 1 <= epochs <= 50:
         raise ValueError("无效任务标识或轮数")
     check_mode()
+    if network is not None:
+        from .learning import recipe
+        recipe(window,band_bp,network)
+        if local is None:
+            from .center_rights import require
+            require(("lean",),"training","validation","factor","backtest")
     if local is not None:
         _, meta = snapshot(ROOT, local, True)
+        from . import center_rights
+        center_rights.snapshot(meta,"training","validation","factor")
+        if network is not None:
+            center_rights.snapshot(meta,"backtest")
+            if meta["rows"]//len(meta["symbols"]) < 2100:
+                raise ValueError("V5 长周期训练至少需要 2100 个交易日")
         local = str(ROOT / "snapshots" / meta["snapshot"] / "bars.parquet")
     arguments = dict(epochs=epochs, offline=offline, local=local)
+    if network is not None:
+        arguments["network"]=network
     if window!=60 or band_bp!=12:
         arguments.update(window=window,band_bp=band_bp)
     if annual_cost_usd is not None:
@@ -150,6 +197,13 @@ def submit(
     jid = uuid4().hex
     now = utc()
     with connect() if db is None else nullcontext(db) as db:
+        if network is not None:
+            from .model_evolution import reserve
+            fingerprint, existing = reserve(db, key, arguments, now)
+            if existing:
+                return existing
+        elif sql(db,"SELECT 1 FROM model_requests WHERE request_key=?",(key,)).fetchone():
+            raise ValueError("幂等键已绑定不同参数")
         sql(
             db,
             """INSERT INTO jobs(id,job_key,created_at,updated_at,state,note,params)
@@ -163,6 +217,11 @@ def submit(
             from . import trials
 
             trials.submit(db, jid, params)
+            if network is not None:
+                sql(db, "INSERT INTO model_requests VALUES(?,?,?,?)", (key,fingerprint,jid,now))
+            if local is not None:
+                from .center_governance import link_snapshot
+                link_snapshot(db,meta,"training",jid)
             audit(db, jid, "queued", key)
         return rec["id"]
 
@@ -220,6 +279,9 @@ def claim(job=None):
             db, "SELECT pg_try_advisory_xact_lock(120042) AS owned"
         ).fetchone()["owned"]:
             return None
+        from .runtime_control import allowed
+        if not allowed(db, "training", lock=True):
+            return None
         current = time.time()
         if sql(
             db,
@@ -242,6 +304,22 @@ def claim(job=None):
         ).fetchone()
         if not row:
             return None
+        params = json.loads(row["params"])
+        if params.get("network") and row["state"] == "running":
+            attempts = sql(
+                db,
+                """SELECT count(*) AS n FROM trial_attempts WHERE job_id=?
+                   AND started_at>=coalesce((SELECT max(at_utc) FROM audit
+                   WHERE job_id=? AND action='continue'),'')""",
+                (row["id"],row["id"]),
+            ).fetchone()["n"]
+            if attempts >= MAX_AUTOMATIC_ATTEMPTS:
+                reason = "模型训练连续中断，已停止自动恢复，请核对资源和数据后继续"
+                sql(db, """UPDATE jobs SET state='failed',owner=NULL,note=?,updated_at=?
+                       WHERE id=? AND state='running' AND lease<?""",
+                    (reason,utc(),row["id"],current))
+                audit(db,row["id"],"recovery-limit",reason)
+                return None
         token = uuid4().hex
         res = sql(
             db,
@@ -254,7 +332,6 @@ def claim(job=None):
         audit(db, row["id"], "claim", token)
         from . import trials
 
-        params = json.loads(row["params"])
         params["trial"] = trials.begin(db, row["id"], token, row["params"])
         return row["id"], token, params
 
@@ -295,41 +372,61 @@ def run_one(jid=None):
     stop = threading.Event()
     budget = Budget(job, owner)
 
-    def update(state, note, run=None, seal=None):
+    step = 0
+
+    def update(state, note, run=None, seal=None, epoch=None):
+        nonlocal step
+        stamp = utc()
         with connect() as db:
             res = sql(
                 db,
                 """UPDATE jobs SET lease=?,updated_at=?,state=?,note=?,run_id=?
                      WHERE id=? AND state='running' AND owner=? AND lease>?""",
-                (time.time() + 180, utc(), state, note, run, job, owner, time.time()),
+                (time.time() + 180, stamp, state, note, run, job, owner, time.time()),
             )
             if not res.rowcount:
                 raise InterruptedError("任务已取消或租约无效")
+            if epoch is not None:
+                step += 1
+                sql(db, "INSERT INTO model_training_epochs VALUES(?,?,?,?,?)",
+                    (job, owner, step, stamp, json.dumps(dict(epoch, memory_mb=resident_mb()), allow_nan=False)))
             if state == "done":
                 out = ROOT / "runs" / run
                 if not seal or digest((out / "checksums.json").read_bytes()) != seal:
                     raise ValueError("独立复核期间证据发生变化")
-                gate = load(out / "report.json")["gate"]
+                report = load(out / "report.json")
+                gate = report["gate"]
                 sql(db, "INSERT INTO run_seals VALUES(?,?,?)", (run, seal, utc()))
                 sql(
                     db,
                     "INSERT INTO model_registry VALUES(?,?,?,?)",
                     (run, gate["status"], 0, gate["reason"]),
                 )
+                contest = report.get("competition") or {}
+                if "incremental_eligible" in contest:
+                    audit(db, run, "incremental-screen",
+                          "passed" if contest["incremental_eligible"] else "blocked")
             audit(db, job, state, note)
         print(job, state, note, flush=True)
 
     def heartbeat():
-        while not stop.wait(30):
+        last_lease = time.monotonic()
+        while not stop.wait(5):
             worker_state(ROOT)
-            with connect() as db:
-                res = sql(
-                    db,
-                    "UPDATE jobs SET lease=? WHERE id=? AND owner=? AND state='running' AND lease>?",
-                    (time.time() + 180, job, owner, time.time()),
-                )
-                if not res.rowcount:
-                    return
+            if time.monotonic() - last_lease < 30:
+                continue
+            last_lease = time.monotonic()
+            try:
+                with connect() as db:
+                    res = sql(
+                        db,
+                        "UPDATE jobs SET lease=? WHERE id=? AND owner=? AND state='running' AND lease>?",
+                        (time.time() + 180, job, owner, time.time()),
+                    )
+                    if not res.rowcount:
+                        return
+            except DatabaseUnavailable:
+                continue
 
     thread = threading.Thread(target=heartbeat, daemon=True)
     thread.start()
@@ -341,6 +438,7 @@ def run_one(jid=None):
             ROOT,
             owner,
             progress=lambda msg: update("running", msg),
+            on_epoch=lambda msg, row: update("running", msg, epoch=row),
             check=budget.check,
             **params,
         )
@@ -357,6 +455,9 @@ def run_one(jid=None):
         update("done", "已完成模拟回放与对账", owner, seal)
     except InterruptedError:
         pass
+    except DatabaseUnavailable:
+        # Only the next lease holder can resume. Never replay a write in place.
+        raise
     except Exception as exc:
         traceback.print_exc()
         try:
@@ -371,19 +472,39 @@ def run_one(jid=None):
     return True
 
 
-def worker():
+def event_worker():
+    from .model_events import tick
+    import logging
     while True:
-        worker_state(ROOT)
-        if not run_one():
-            from . import backtest_jobs
-            if backtest_jobs.process():
-                continue
-            from . import profit_jobs
-            if profit_jobs.idle():
-                continue
-            from . import strategy_jobs
-            if strategy_jobs.idle():
-                continue
-            from .factor_jobs import idle
-            idle()
-            time.sleep(2)
+        try:
+            from .runtime_control import active
+            if active("training"):
+                tick()
+        except Exception as exc:
+            # Do not log payloads, API exceptions or credentials.
+            logging.warning("外部事件分析暂停，本地模型继续运行 %s", type(exc).__name__)
+        time.sleep(60)
+
+
+def worker():
+    from . import runtime_control, backtest_jobs, profit_jobs, strategy_jobs, factor_jobs
+    handlers = dict(training=run_one, backtest=backtest_jobs.process, profit=profit_jobs.idle,
+                    strategy=strategy_jobs.idle, factor=factor_jobs.idle)
+    if os.getenv("AFQ_OPENAI_ENABLED") == "1":
+        threading.Thread(target=event_worker, name="model-events", daemon=True).start()
+    delay = 2
+    while True:
+        try:
+            worker_state(ROOT)
+            with connect() as db:
+                config = runtime_control.read(db)
+            for key in sorted(handlers, key=lambda k: config["settings"][k]["priority"]):
+                if runtime_control.permits(config, key) and handlers[key]():
+                    break
+            else:
+                time.sleep(2)
+            delay = 2
+        except DatabaseUnavailable:
+            print(f"数据库连接中断，{delay} 秒后重新检查任务租约", flush=True)
+            time.sleep(delay)
+            delay = min(60, delay * 2)

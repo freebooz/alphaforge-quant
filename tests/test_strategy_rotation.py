@@ -21,6 +21,7 @@ AXIS = ["AAPL", "SPY"]
 
 @pytest.fixture
 def ledger(tmp_path, monkeypatch):
+    monkeypatch.setenv("AFQ_VALIDATION_MIN_EXCESS_BP","25")
     monkeypatch.setattr(jobs, "ROOT", tmp_path)
     monkeypatch.delenv("AFQ_DB_HOST", raising=False)
     jobs.migrate()
@@ -45,11 +46,8 @@ def ledger(tmp_path, monkeypatch):
             )
             body = dict(axis=AXIS, ledger=dict(frozen_reason=""), max_drawdown=0.01)
             sql(db, "insert into paper_accounts values(?,?,?)", (run, 1, encode(body)))
-            sql(
-                db,
-                "insert into forward_verdicts values(?,?,?)",
-                (run, DATE, encode(dict(passed=True))),
-            )
+            from .validation_fixture import sealed_approval
+            sealed_approval(db, run, 3, AXIS)
             sql(
                 db,
                 "insert into profit_watch values(?,?,?,?,?)",
@@ -147,7 +145,7 @@ def test_upgrade_then_rollback_or_suspend_without_replaying(ledger, safe):
     sim_store.save(db, promoted, 2)
     sql(db, "update model_registry set state='quarantined' where run_id=?", (CHILD,))
     if not safe:
-        sql(db, "update profit_watch set state='SUSPENDED' where run_id=?", (BASE,))
+        sql(db, "insert into profit_watch values(?,?,?,?,?)", (BASE, "2025-01-03", "SUSPENDED", "{}", DATE))
     engine = sim_store.cycle(db, row(db), stop, at + 5, audit=True)
     book = engine.b
     assert book["model"] == (BASE if safe else CHILD)
@@ -172,11 +170,11 @@ def test_global_stop_and_approval_veto(ledger):
         enroll(db, e, dict(stop, frozen=1), BASE, CHILD, 3)
     with pytest.raises(ValueError):
         enroll(db, e, stop, BASE, CHILD, 4)
-    sql(
-        db,
-        "update forward_verdicts set evidence=? where run_id=?",
-        (json.dumps({"passed": False}), CHILD),
-    )
+    import sqlite3
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        sql(db, "update forward_verdicts set evidence=? where run_id=?",
+            (json.dumps({"passed": False}), CHILD))
+    sql(db, "update model_registry set state='rejected' where run_id=?", (CHILD,))
     with pytest.raises(ValueError):
         enroll(db, e, stop, BASE, CHILD, 3)
 
@@ -216,7 +214,7 @@ def test_nonpositive_increment_and_insufficient_fills():
 def test_watchlist_reduces_allocations_and_eliminates_candidate(ledger):
     db, e, stop = ledger
     start(db, e, stop)
-    sql(db, "update profit_watch set state='WATCHLIST' where run_id=?", (BASE,))
+    sql(db, "insert into profit_watch values(?,?,?,?,?)", (BASE, "2025-01-03", "WATCHLIST", "{}", DATE))
     current = sim_store.cycle(db, row(db), stop, START + 500, audit=True)
     assert current.b["rotation"]["weight"] == 0.5
     assert current.b["rotation"]["state"] == "rejected"
@@ -226,11 +224,16 @@ def test_watchlist_reduces_allocations_and_eliminates_candidate(ledger):
 
 
 @pytest.mark.parametrize("protect", [False, True])
-def test_rollback_keeps_positions_and_only_protective_orders(ledger, protect):
+def test_rollback_keeps_positions_and_only_protective_orders(ledger, protect, monkeypatch):
     db, e, stop = ledger
     start(db, e, stop)
     promoted = sim_store.cycle(db, row(db), stop, history(db, stop), audit=True)
     from afq.sim_engine import calendar
+    from .runtime_fixture import paper_grant
+    # Promotion invalidates the old binding. Issue a fresh, account-scoped grant.
+    sim_store.save(db, promoted, 2)
+    paper_grant(db, UID, monkeypatch)
+    promoted = sim_store.cycle(db, row(db), stop, promoted.b["clock"], audit=True)
 
     at = calendar(promoted.b["day"])[1][1] + 5000
     for n, price in enumerate([10000, 10000, 9300 if protect else 10000]):
@@ -252,7 +255,7 @@ def test_rollback_keeps_positions_and_only_protective_orders(ledger, protect):
         assert promoted.place("AAPL", True, 2)["state"] == "ACCEPTED"
     assert len(promoted.b["orders"]) == 1
     original_cash = promoted.b["cash"]
-    sim_store.save(db, promoted, 2)
+    sim_store.save(db, promoted, 3)
     sql(db, "update model_registry set state='quarantined' where run_id=?", (CHILD,))
     engine = sim_store.cycle(db, row(db), stop, at + 5, audit=True)
     book = engine.b
@@ -261,6 +264,6 @@ def test_rollback_keeps_positions_and_only_protective_orders(ledger, protect):
     assert len(book["orders"]) == int(protect)
     assert all(o["protective"] for o in book["orders"].values())
     sim_runtime.plan(db, engine, ["AAPL"], stop)
-    sim_store.save(db, engine, 3)
+    sim_store.save(db, engine, 4)
     assert sim_store.reconcile(db, book)["verified"]
     assert book["fills"] == 1 and not book["frozen"]

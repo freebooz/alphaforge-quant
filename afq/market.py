@@ -216,6 +216,9 @@ def prefetch(source, file, ids):
 
 
 def collect(day, axis):
+    from .center_rights import archive_download
+    if not archive_download():
+        raise ValueError("历史归档下载未获授权")
     deadline = time.monotonic() + 160
     with Asset(PRICE, deadline) as price:
         f = pq.ParquetFile(price)
@@ -270,9 +273,13 @@ def request_retry():
 
 
 def poll():
+    from .runtime_control import active
+    from .center_rights import archive_download
     if (
         os.getenv("AFQ_MODE", "paper") != "paper"
         or os.getenv("AFQ_ARCHIVE_POLL", "1") != "1"
+        or not archive_download()
+        or not active("data")
     ):
         return
     now = time.time()

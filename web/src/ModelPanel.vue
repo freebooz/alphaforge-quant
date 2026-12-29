@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useNumber, term, factorName } from "./display"
+const numberOf = useNumber()
 import { computed, ref } from "vue";
 import {
   type Page,
@@ -85,7 +87,7 @@ const loss = computed(() => {
       />
     </div>
     <p>
-      特征顺序来自封存协议。各折的 PSI 比较训练期与预测期分布。{{
+      特征顺序来自封存协议。各折的 PSI（群体稳定性指数） 比较训练期与预测期分布。{{
         test
           ? "选用列来自训练集筛选，IC 及衰减按样本外记录计算。"
           : "旧实验未登记因子筛选和衰减检验。"
@@ -98,24 +100,24 @@ const loss = computed(() => {
             <th>因子</th>
             <th>筛选</th>
             <th>冗余参照</th>
-            <th>IC</th>
-            <th>Rank IC</th>
+            <th>IC（信息系数）</th>
+            <th>Rank IC（秩信息系数）</th>
             <th>稳定度</th>
             <th>高低组差</th>
-            <th v-for="m in report.models" :key="m.model">{{ m.model }} PSI</th>
-            <th v-for="n in [1, 5, 10, 20, 60]" :key="n">{{ n }} 日 Rank IC</th>
+            <th v-for="m in report.models" :key="m.model">{{ term(m.model) }} PSI（群体稳定性指数）</th>
+            <th v-for="n in [1, 5, 10, 20, 60]" :key="n">{{ n }} 日 Rank IC（秩信息系数）</th>
           </tr>
         </thead>
         <tbody>
           <tr
             v-for="f in factors?.filter((f) =>
-              f.name.includes(search.toLowerCase()),
+              factorName(f.name).toLowerCase().includes(search.toLowerCase()),
             )"
             :key="f.name"
           >
-            <td>{{ f.name }}</td>
+            <td>{{ factorName(f.name) }}</td>
             <td>{{ !f.stats ? "—" : f.stats.selected ? "保留" : "排除" }}</td>
-            <td>{{ f.stats?.redundant_with || "—" }}</td>
+            <td>{{ factorName(f.stats?.redundant_with) }}</td>
             <td>{{ decimal(f.stats?.ic) }}</td>
             <td>{{ decimal(f.stats?.rank_ic) }}</td>
             <td>{{ pct(f.stats?.stability) }}</td>
@@ -132,6 +134,12 @@ const loss = computed(() => {
     </div>
   </section>
   <section class="card" v-if="page === 'models'">
+    <div class="kpi-row" aria-label="模型版本状态">
+      <div v-for="s in ['candidate','validated','shadow','paper','rejected','quarantined']" :key="s">
+        <small>{{stages[s]||s}}</small><strong>{{bench.registry.filter(r=>r.state===s).length}}</strong>
+        <small>当前版本列表</small>
+      </div>
+    </div>
     <div class="top">
       <h2>{{ report.protocol.version }}</h2>
       <span class="badge">{{
@@ -139,14 +147,14 @@ const loss = computed(() => {
       }}</span>
     </div>
     <p>
-      实验 {{ report.run_id }} · 父实验
-      {{ report.protocol.parent_run || "无" }} · 随机种子
+      实验 <span :title="report.run_id">{{ numberOf(report.run_id) }}</span> · 父实验
+      {{ report.protocol.parent_run ? numberOf(report.protocol.parent_run) : "无" }} · 随机种子
       {{ report.protocol.seed ?? "未登记" }}
     </p>
     <p>
       特征窗口 {{ report.protocol.window }} 日 · 预测周期
       {{ report.protocol.horizon }} 日 · 训练上限
-      {{ report.protocol.epochs }} 轮 · {{ report.protocol.core }}
+      {{ report.protocol.epochs }} 轮 · {{ term(report.protocol.core) }}
     </p>
     <div class="scroll">
       <table>
@@ -167,8 +175,8 @@ const loss = computed(() => {
         </thead>
         <tbody>
           <tr v-for="m in report.models" :key="m.model">
-            <td>{{ m.model }}</td>
-            <td>{{ m.parent || "独立拟合" }}</td>
+            <td>{{ term(m.model) }}</td>
+            <td>{{ m.parent ? term(m.parent) : '独立拟合' }}</td>
             <td>{{ m.parameters.toLocaleString() }}</td>
             <td>{{ m.best_epoch }}</td>
             <td>
@@ -179,7 +187,7 @@ const loss = computed(() => {
             <td>{{ m.samples?.test ?? "—" }}</td>
             <td>{{ m.update?.recent ?? "—" }}</td>
             <td>{{ m.update?.replay ?? "—" }}</td>
-            <td :title="m.resources?.fallback">{{ m.resources?.gpu && m.resources.device==='cuda' ? m.resources.gpu : m.resources?.device ?? "—" }}</td>
+            <td :title="m.resources?.fallback">{{ m.resources?.gpu && m.resources.device==='cuda' ? m.resources.gpu : term(m.resources?.device) }}</td>
             <td>{{m.resources ? (m.resources.amp ? "开启" : "关闭") : "—"}}</td>
             <td>{{m.resources?.peak_gpu_mb ?? "—"}}</td><td>{{decimal(m.fit_seconds)}}</td><td>{{decimal(m.predict_seconds)}}</td>
           </tr>
@@ -192,7 +200,7 @@ const loss = computed(() => {
         <div class="row">
           <label>训练版本 <select v-model="curveFold">
             <option v-for="(m,i) in report.models" :key="m.model" :value="i"
-              :disabled="!m.training_loss?.length">{{ m.model }}</option>
+              :disabled="!m.training_loss?.length">{{ term(m.model) }}</option>
           </select></label>
           <label>目标 <select v-model="objective">
             <option :value="-1">四项平均</option>
@@ -211,10 +219,10 @@ const loss = computed(() => {
         v-for="(ok, k) in test.incremental_checks"
         :key="k"
         :class="ok ? 'plus' : 'minus'"
-        >{{ k }} {{ ok ? "通过" : "未通过" }}　</span
+        >{{ term(k) }} {{ ok ? "通过" : "未通过" }}　</span
       >
     </p>
-    <small>代码 SHA-256　{{ report.protocol.source_sha256 || "未登记" }}</small>
+    <small>代码 SHA-256（安全散列摘要）　{{ report.protocol.source_sha256 || "未登记" }}</small>
     <template v-if="followup">
       <h3>
         条件分布补充对照 ·
@@ -236,10 +244,10 @@ const loss = computed(() => {
             <tr>
               <th>阶段</th>
               <th>绝对方向准确率</th>
-              <th>绝对方向 AUC</th>
+              <th>绝对方向 AUC（曲线下面积）</th>
               <th>绝对方向 MCC</th>
               <th>相对方向准确率</th>
-              <th>相对方向 AUC</th>
+              <th>相对方向 AUC（曲线下面积）</th>
               <th>相对方向 MCC</th>
               <th>条件组合净收益</th>
               <th>条件组合回撤</th>
@@ -325,26 +333,26 @@ const loss = computed(() => {
               <th>实际上涨</th>
               <th>准确率</th>
               <th>平衡准确率</th>
-              <th>MCC</th>
-              <th>ROC-AUC</th>
-              <th>PR-AUC</th>
-              <th>Brier</th>
-              <th>Log Loss</th>
-              <th>MAE</th>
-              <th>RMSE</th>
-              <th>IC</th>
-              <th>Rank IC</th>
-              <th>ICIR</th>
+              <th>MCC（马修斯相关系数）</th>
+              <th>ROC-AUC（受试者工作特征曲线下面积）</th>
+              <th>PR-AUC（精确率召回率曲线下面积）</th>
+              <th>Brier（布里尔分数）</th>
+              <th>Log Loss（对数损失）</th>
+              <th>MAE（平均绝对误差）</th>
+              <th>RMSE（均方根误差）</th>
+              <th>IC（信息系数）</th>
+              <th>Rank IC（秩信息系数）</th>
+              <th>ICIR（信息系数信息比率）</th>
               <th>精确率</th>
               <th>召回率</th>
-              <th>F1</th>
+              <th>F1（精确率与召回率调和平均）</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="(m, k) in variants" :key="k">
               <td>
                 <button class="link" @click="focus = k">
-                  {{ names[k] || k }} · 校准
+                  {{ term(k)===k ? names[k] || k : term(k) }} · 校准
                 </button>
               </td>
               <td :class="{ minus: m.degenerate }">
@@ -374,7 +382,7 @@ const loss = computed(() => {
       </div>
       <Drawer
         v-if="detail"
-        :title="(names[focus] || focus) + ' · 概率校准'"
+        :title="(term(focus)===focus ? names[focus] || focus : term(focus)) + ' · 概率校准'"
         @close="focus = ''"
       >
         <p :class="{ minus: detail.degenerate }">
@@ -450,14 +458,14 @@ const loss = computed(() => {
             <th>实际上涨</th>
             <th>方向准确率</th>
             <th>平衡准确率</th>
-            <th>AUC</th>
-            <th>Brier</th>
-            <th>融合 Rank IC</th>
+            <th>AUC（曲线下面积）</th>
+            <th>Brier（布里尔分数）</th>
+            <th>融合 Rank IC（秩信息系数）</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="m in report.models" :key="m.model">
-            <td>{{ m.model }}</td>
+            <td>{{ term(m.model) }}</td>
             <td>{{ pct(m.diagnostics?.predicted_up_share) }}</td>
             <td>{{ pct(m.diagnostics?.up_share) }}</td>
             <td>{{ pct(m.diagnostics?.hit_rate) }}</td>
@@ -471,25 +479,37 @@ const loss = computed(() => {
     </div>
   </section>
   <section class="card" v-if="page === 'samples' && test?.horizons">
+    <div class="kpi-row" v-if="report.coverage" aria-label="样本与标签概况">
+      <div><small>全期样本格数</small><strong>{{report.coverage.total_cells}}</strong></div>
+      <div><small>符合资格</small><strong>{{report.coverage.eligible_cells}}</strong></div>
+      <div><small>排除比例</small><strong>{{report.coverage.total_cells?pct(report.coverage.excluded_cells/report.coverage.total_cells):'—'}}</strong></div>
+      <div><small>20 日样本外成熟</small><strong>{{report.coverage.mature_oos}}</strong></div>
+      <div><small>样本外决策日</small><strong>{{report.coverage.oos_dates??'—'}}</strong></div>
+      <div><small>成分不足日数</small><strong>{{report.coverage.insufficient_days??'—'}}</strong></div>
+    </div>
     <h2>预测周期与标签误差</h2>
+    <small>已成熟、待成熟含冻结主模型与增量回放记录。类别分布及误差仅统计滚动样本外。</small>
     <div class="scroll">
       <table>
         <thead>
           <tr>
             <th>周期</th>
-            <th>收益 MAE</th>
-            <th>超额 MAE</th>
-            <th>Rank IC</th>
+            <th>已成熟</th><th>待成熟</th><th>上涨 / 震荡 / 下跌</th>
+            <th>收益 MAE（平均绝对误差）</th>
+            <th>超额 MAE（平均绝对误差）</th>
+            <th>Rank IC（秩信息系数）</th>
             <th>三分类准确率</th>
-            <th>波动 MAE</th>
-            <th>回撤 MAE</th>
-            <th>成本后 MAE</th>
+            <th>波动 MAE（平均绝对误差）</th>
+            <th>回撤 MAE（平均绝对误差）</th>
+            <th>成本后 MAE（平均绝对误差）</th>
             <th>区间覆盖率</th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="(v, k) in test.horizons" :key="k">
             <td>{{ k }} 日</td>
+            <td>{{report.paths?.[k]?.mature??'—'}}</td><td>{{report.paths?.[k]?.pending??'—'}}</td>
+            <td>{{v.three_counts?[1,0,-1].map(n=>v.three_counts?.[n]??0).join(' / '):'—'}}</td>
             <td>{{ pct(v.mae) }}</td>
             <td>{{ pct(v.excess_mae) }}</td>
             <td>{{ decimal(v.rank_ic) }}</td>
@@ -506,7 +526,7 @@ const loss = computed(() => {
   <section class="card" v-if="page === 'jobs'">
     <h2>已选实验</h2>
     <p>
-      {{ report.run_id }} · {{ when(report.finished) }} 完成 · 用时
+      <span :title="report.run_id">{{ numberOf(report.run_id) }}</span> · {{ when(report.finished) }} 完成 · 用时
       {{ report.runtime_seconds }} 秒
     </p>
     <a href="#/models" class="link">查看模型参数和重载记录</a>

@@ -1,6 +1,9 @@
 /* Detail panes and narrow viewports share the terminal table rules. */
+.terminal aside:has(.major) { width: 232px; max-width: 100vw; }
+.terminal aside .major { gap: 7px; padding-inline: 10px; white-space: nowrap; font-size: 14px; }
+.terminal aside .major .icon { flex-shrink: 0; }
 .terminal .minor[aria-current] {
-  background: linear-gradient(96deg, #1655b4c4, #0b3f824d);
+  background: var(--nav-active);
   color: white;
   box-shadow: inset 0 0 0 1px #2876d5;
 }
@@ -12,13 +15,13 @@
   min-height: 100%;
 }
 .terminal :is(input, select) {
-  accent-color: #198ad6;
+  accent-color: var(--primary-line);
 }
 .terminal input::placeholder {
   color: #91adcf;
 }
 .terminal .segment {
-  background: #143255;
+  background: var(--table-head);
   flex-wrap: wrap;
 }
 .terminal .wrap :is(.tabs, .segment) button {
@@ -48,7 +51,7 @@
   margin-top: 12px;
 }
 .terminal .wrap .halt {
-  background: #873335;
+  background: var(--danger);
   border: 1px solid #d97b7b;
   color: white;
 }
@@ -127,3 +130,11 @@
 .terminal .scroll table {min-width:max-content}
 .terminal .scroll :is(thead,tbody,tfoot,tr,td,th,td *,th *) {white-space:nowrap;overflow-wrap:normal}
 .terminal .scroll :is(td,th) .row {flex-wrap:nowrap}
+.module-center{display:grid;gap:18px}.module-intro{display:flex;align-items:center;justify-content:space-between;gap:24px}.module-intro h2{font-size:28px;margin:8px 0}.module-intro p{margin:0}.module-status{display:flex;gap:18px;flex-wrap:wrap}.module-status span{display:grid;gap:5px;white-space:nowrap}.module-status b{font-size:18px}.module-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}.module-link{display:grid;gap:12px;text-decoration:none;min-height:120px;transition:transform .15s,border-color .15s}.module-link:hover,.module-link:focus-visible{transform:translateY(-2px);border-color:var(--accent,#588bff)}.module-link-head{display:flex;justify-content:space-between}.module-link strong{font-size:18px}.module-link small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}@media(max-width:700px){.module-intro{display:grid}.module-grid{grid-template-columns:1fr}}
+
+/* Module landing pages and navigation hierarchy. */
+.terminal .trail{min-width:0}.terminal .trail a{color:#aac9ee;text-decoration:none;white-space:nowrap}.terminal .trail a:hover,.terminal .trail a:focus-visible{color:#fff;text-decoration:underline}.terminal .trail strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.terminal .major[aria-current=page]{background:var(--nav-active);box-shadow:inset 0 0 0 1px #2876d5}.terminal .major:focus-visible,.terminal .minor:focus-visible,.terminal .module-link:focus-visible{outline:2px solid #8bd8ff;outline-offset:2px}.module-section-title{font-size:16px;margin:4px 0 -5px;color:#b7d2f8}.module-center .module-intro{min-height:142px}.module-center .module-link{min-width:0;align-content:start}.module-center .module-link-head{color:#88c9ff}.module-center .module-link:hover .module-link-head{color:#fff}.module-center .module-status{align-self:center}@media(max-width:700px){.terminal .trail a:first-of-type{display:none}.module-center .module-intro{min-height:0}}
+
+.module-intro h1{font-size:28px;margin:8px 0}.module-center .module-status{display:flex;align-items:center;gap:14px;padding:12px 15px;border:1px solid var(--panel-line);border-radius:9px;text-decoration:none;color:#c9e4ff;background:var(--control);min-width:150px}.module-center .module-status:hover,.module-center .module-status:focus-visible{border-color:#88c9ff;color:white}.module-center .module-status .icon{margin-left:auto}.module-center .module-status b{display:block;color:white}.module-center .module-link{min-height:136px}.module-center .module-link strong{line-height:1.3}
+
+.module-center{width:100%}.terminal .refresh-state{font-size:12px;color:#a9d8ff;white-space:nowrap}.terminal .terminal-bar :is(a,button):focus-visible,.terminal .page-index a:focus-visible{outline:2px solid #8bd8ff;outline-offset:2px}.terminal .module-center .module-status:focus-visible{outline:2px solid #8bd8ff;outline-offset:2px}@media(max-width:700px){.terminal .refresh-state{position:absolute;left:-9999px}.terminal .module-center .module-status{width:100%}}

@@ -11,7 +11,7 @@ const rows=computed(()=>{
     ['方向验证',d.direction_ok==null?'无记录':d.direction_ok?'已通过':d.hit_rate<=(d.majority_accuracy??0)?'未超过基线':'方向退化',d.direction_ok],
     ['回撤低于 '+pct(limit(r)).replace('.00%','%'),pct(dd),dd<limit(r)],
     ['95% 区间下界',comparablePair(r.backtest)?pp(r.interval.low)+' pp':'不可比',comparablePair(r.backtest)&&r.interval.low>0],
-    ['真实前瞻',r.forward_days+' / 126 日',r.forward_days>=126],
+    ['真实前瞻',r.forward_days+' / 252 日',r.forward_days>=252],
   ] as const
 })
 </script>

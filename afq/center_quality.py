@@ -81,28 +81,84 @@ def _checks(root, signature):
     return out
 
 
-def price_checks(db, key, df):
-    # The same ticker is only a reconciliation candidate. Different feed volume is incomparable.
+def price_checks(db, key, df, manifest=None):
+    # Ticker matches identify candidates, never independent corroboration.
+    import json
     from .vendors import KEYS
 
     parts = key.split("/")
+    if len(parts) < 4:
+        return []
+    source = manifest or {}
     out = []
     for provider in ("alpaca", "massive", "twelve"):
-        if provider == parts[1] or provider not in KEYS:
+        if provider not in KEYS:
             continue
-        m = lake.latest(db, "/".join([parts[0], provider, *parts[2:]]))
-        if not m or not m["rows"]:
-            continue
-        other = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, verify=True))
-        item = dict(
-            other=m["id"],
-            provider=provider,
-            volume="different_scope",
-            **compare(df.set_index("date").close, other.set_index("date").close, 0.01),
-        )
-        if df.feed.iloc[0] == other.feed.iloc[0]:
-            item["volume"] = compare(
-                df.set_index("date").volume, other.set_index("date").volume, 0
+        prefix = f"bars/{provider}/{df.symbol.iloc[0]}/1Day/"
+        rows = jobs.sql(
+            db,
+            """SELECT p.manifest FROM center_parts p JOIN
+            (SELECT stream,max(revision) AS r FROM center_parts WHERE stream>=? AND stream<? AND stream<>?
+             GROUP BY stream) x ON x.stream=p.stream AND x.r=p.revision WHERE p.rows_n>0""",
+            (prefix, prefix[:-1] + "0", key),
+        ).fetchall()
+        for row in rows:
+            m = json.loads(row["manifest"])
+            if (
+                m.get("first", "")[:10] > str(df.date.max())
+                or m.get("last", "9999")[:10] < str(df.date.min())
+                or m.get("symbol") != df.symbol.iloc[0]
+            ):
+                continue
+            same = provider == parts[1]
+            equivalent = all(
+                source.get(k) and source[k] == m.get(k)
+                for k in ("feed", "currency", "basis", "session")
             )
-        out.append(item)
+            identity = bool(
+                source.get("security_id")
+                and source["security_id"] == m.get("security_id")
+            )
+            if not equivalent or not (same or identity):
+                out.append(
+                    dict(
+                        other=m["id"],
+                        provider=provider,
+                        compared=0,
+                        conflicts=0,
+                        comparable=False,
+                        reason="identity_or_scope_unconfirmed",
+                    )
+                )
+                continue
+            other = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, verify=True))
+            left, right = df.set_index("date"), other.set_index("date")
+            common = left.index.intersection(right.index)
+            delta = (
+                left.loc[common, ["open", "high", "low", "close", "volume"]]
+                - right.loc[common, ["open", "high", "low", "close", "volume"]]
+            ).abs()
+            bad = delta.gt(
+                [0, 0, 0, 0, 0] if same else [0.01, 0.01, 0.01, 0.01, 0]
+            ).any(axis=1)
+            independent = (
+                not same
+                and identity
+                and bool(
+                    source.get("upstream")
+                    and m.get("upstream")
+                    and source["upstream"] != m["upstream"]
+                )
+            )
+            out.append(
+                dict(
+                    other=m["id"],
+                    provider=provider,
+                    compared=len(common),
+                    conflicts=int(bad.sum()),
+                    comparable=True,
+                    independent=independent,
+                    examples=[str(x) for x in common[bad][:10]],
+                )
+            )
     return out

@@ -7,7 +7,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .data import digest
 
-VERSION = "daily-strategy-3.0.1"
+VERSION = "daily-strategy-5.0.0"
 NAMES = {
     "hold": "买入持有",
     "ma": "均线趋势",
@@ -27,9 +27,15 @@ NAMES = {
     "resonance": "多周期共振",
     "volume": "相对放量突破",
     "gap": "跳空修复",
+    "rotation": "行业相对轮动",
+    "event": "事件与量价确认",
+    "value": "盈利收益率与估值",
+    "growth": "营收与盈利改善",
+    "quality": "经营利润率与盈利质量",
 }
 BASELINES = tuple(NAMES)[:7]
 AI = {"ai", "adaptive"}
+FUNDAMENTAL = {"value", "growth", "quality"}
 REVERSE = {"revert", "rsi", "gap"}
 REGIMES = (
     "强势上涨",
@@ -68,7 +74,22 @@ class Rule(Strict):
     threshold: int = Field(54, ge=50, le=85)
     edge: int = Field(25, ge=0, le=500)
     weight: int = Field(850, ge=100, le=1000)
-    allocation: Literal["equal", "risk", "inverse_vol"] = "risk"
+    allocation: Literal[
+        "equal",
+        "risk",
+        "inverse_vol",
+        "mean_variance",
+        "risk_parity",
+        "min_variance",
+        "target_vol",
+        "factor_score",
+        "ai_return",
+        "market_cap",
+        "max_diversification",
+        "hrp",
+        "black_litterman",
+        "cvar",
+    ] = "risk"
     regimes: list[str] = Field(default_factory=list, max_length=7)
     dynamic: bool = False
     staged: bool = False
@@ -120,6 +141,8 @@ def preset(name):
 
 class Plan(Strict):
     snapshot: str = Field(pattern=r"^[a-f0-9]{20}$")
+    device: Literal["auto", "cuda"] = "auto"
+    method: Literal["evolution", "random", "grid", "bayesian"] = "evolution"
     population: int = Field(4, ge=2, le=16)
     generations: int = Field(2, ge=1, le=8)
     patience: int = Field(2, ge=1, le=8)
@@ -136,7 +159,7 @@ class Plan(Strict):
             "quiet",
         ],
         min_length=2,
-        max_length=17,
+        max_length=len(NAMES) - 1,
     )
     champions: list[str] = Field(default_factory=list, max_length=6)
     seed: int = Field(29, ge=0, le=2**31 - 1)
@@ -215,6 +238,15 @@ def baseline_matches(v, threshold):
 def matched(v, threshold):
     return {
         **baseline_matches(v, threshold),
+        "value": v.get("earnings_yield", 0) >= 0.055
+        and v.get("profitable_quarters", 0) >= 3
+        and v.get("revenue_growth", -1) > -0.1,
+        "growth": v.get("revenue_growth", 0) > 0.1
+        and v.get("income_growth", 0) > 0
+        and v.get("op_margin", 0) > 0,
+        "quality": v.get("op_margin", 0) > 0.15
+        and v.get("profitable_quarters", 0) == 4
+        and v.get("income_growth", -1) >= 0,
         "cross": v["ma_5"] < v["ma_20"] and v["slope"] > 0,
         "macd": v["macd_relative"] > 0 and v["return_5"] > 0,
         "breakout": v["channel"] >= 0.999 and v["ma_20"] > 0,
@@ -225,6 +257,12 @@ def matched(v, threshold):
         "quiet": v["vol_20"] < 0.015 and v["return_20"] > 0,
         "resonance": min(v["return_5"], v["return_20"], v["return_60"]) > 0,
         "volume": v["volume_ratio"] > 1.25 and v["channel"] >= 0.999 and v["ma_20"] > 0,
+        "rotation": v.get("industry_edge", 0) > 0
+        and v["return_20"] > 0
+        and v["factor"] >= 0.5,
+        "event": v.get("event_signal", 0) > 0
+        and v["return_5"] > 0
+        and v["volume_ratio"] >= 1,
         "gap": v["gap_reversal"] > 0.02
         and v["return_1"] > 0
         and v["return_60"] > -0.15,

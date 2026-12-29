@@ -97,6 +97,8 @@ def test_checkpoint_cancel_and_time_budget(tmp_path, monkeypatch):
 
 
 def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
+    import json
+
     from .test_opex import costs_fixture
 
     local_env(monkeypatch, tmp_path)
@@ -106,6 +108,7 @@ def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
     _, run, params = jobs.claim(jid)
     with jobs.connect() as db:
         jobs.sql(db, "UPDATE jobs SET run_id=?,state='done' WHERE id=?", (run, jid))
+        jobs.sql(db, "INSERT INTO run_seals VALUES(?,?,?)", (run,"b"*64,"2020-01-01"))
         jobs.sql(
             db,
             "INSERT INTO model_registry VALUES(?,?,?,?)",
@@ -115,9 +118,10 @@ def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
         "protocol": {
             "version": VERSION,
             "trial": params["trial"],
+            "axis": ["FIXA","FIXB","FIXC","SPY"],
             "annual_cost_usd": 36,
         },
-        "snapshot": {"end": "2020-01-01", "point_in_time": True},
+        "snapshot": {"snapshot":"synthetic","end": "2020-01-01", "point_in_time": True, "source": "本地导入 pytest"},
         "validation": {
             "annual_cost_usd": 36,
             "operational_costs_included": True,
@@ -155,6 +159,11 @@ def test_review_capabilities_and_concurrent_updates(tmp_path, monkeypatch):
         monkeypatch.setenv("AFQ_TOKEN", "research-" + TOKEN)
         assert c.post(path, json=payload).status_code == 409
         report["paper"]["strategies"]["ensemble"]["metrics"]["net_return"] = 0.05
+        # Validation alone does not grant permission to use the fixture for paper trading.
+        assert c.post(path, json=payload).status_code == 409
+        grants = json.loads(os.environ["AFQ_DATA_GRANTS"])
+        grants["local"]["uses"].append("paper")
+        monkeypatch.setenv("AFQ_DATA_GRANTS", json.dumps(grants))
         with ThreadPoolExecutor(max_workers=2) as pool:
             codes = sorted(
                 pool.map(lambda _: c.post(path, json=payload).status_code, range(2))

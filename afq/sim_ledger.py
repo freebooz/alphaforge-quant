@@ -1,13 +1,30 @@
 """USD cents. Postings live inside immutable, account-sequenced simulation events."""
 
 from collections import Counter
+from decimal import Decimal, ROUND_HALF_UP
 from .execution import CORE
+from .strategy_risk import LIMITS
 
 
 def reserve_cost(shares, limit, fee):
     if any(type(v) is not int or v < 0 for v in (shares, limit, fee)):
         raise ValueError("冻结参数错误")
     return shares * limit + fee if shares else 0
+
+
+def dividend_cents(shares, per_share):
+    """Apply the same cash rounding to an ex-date entitlement in both engines."""
+    amount = Decimal(str(per_share))
+    if not amount.is_finite() or amount < 0 or type(shares) is not int or shares < 0:
+        raise ValueError("分红金额或股数无效")
+    return int((amount * 100 * shares).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def average_cost(principal, basis, shares, sold):
+    """Release principal and charges independently, keeping residual cents on book."""
+    if not 0 < sold <= shares or not 0 <= principal <= basis:
+        raise ValueError("卖出数量或持仓成本无效")
+    return principal * sold // shares, (basis - principal) * sold // shares
 
 
 def settle(cash, held, signed_qty, price, fee):
@@ -84,8 +101,7 @@ def relieve(p, qty, method):
     remaining = qty
     lots = p["lots"]
     if method == "average":
-        principal = p["principal"] * qty // p["qty"]
-        fees = (p["basis"] - p["principal"]) * qty // p["qty"]
+        principal, fees = average_cost(p["principal"], p["basis"], p["qty"], qty)
     else:
         principal = fees = 0
     sold = []
@@ -126,6 +142,8 @@ class Audit:
         self.due = Counter()
         self.inventory = Counter()
         self.execution_ids = set()
+        self.liquidity = Counter()
+        self.orders = {}
 
     def apply(self, e):
         if e.get("entries", []) != postings(e):
@@ -133,7 +151,11 @@ class Audit:
         for v in e.get("entries", []):
             self.accounts[v["ledger_account"]] += v["debit"] - v["credit"]
         k = e["kind"]
-        if k == "FILL":
+        if k == "CREATED":
+            self.orders[e["order_id"]] = e["order"].copy()
+        elif k in {"CANCELLED", "EXPIRED", "RISK_REJECTED", "REJECTED", "FILLED"}:
+            self.orders.pop(e["order_id"], None)
+        elif k == "FILL":
             eid = e["execution_id"]
             if (
                 eid in self.execution_ids
@@ -142,6 +164,29 @@ class Audit:
                 raise ValueError("重复成交或成交时钟异常")
             self.execution_ids.add(eid)
             n = e["quantity"]
+            order = self.orders[e["order_id"]]
+            if e.get("match_version") == 5:
+                key = e["symbol"], e["event"]
+                cap = int(e["capacity_basis"] * LIMITS.participation)
+                if (
+                    e["capacity"] != cap
+                    or self.liquidity[key] != e["consumed"]
+                    or self.liquidity[key] + abs(n) > cap
+                    or not n
+                    or (n > 0) != order["buy"]
+                    or abs(n) > order["left"]
+                    or e["remaining"] != order["left"] - abs(n)
+                    or (order["tif"] == "FOK" and e["remaining"])
+                    or e["fee"] != order["fee"]
+                    or (order["limit"] and e["limit"] != order["limit"])
+                    or (e["limit"] and (e["price"] - e["limit"]) * n > 0)
+                    or (e["price"] - e["reference"]) * n != e["impact"] + e["slippage"]
+                    or e["cost"] != e["fee"] + e["spread"] + e["impact"] + e["slippage"]
+                ):
+                    raise ValueError("成交量、委托限价、剩余数量或费用复算失败")
+                self.liquidity[key] += abs(n)
+            order["left"] -= abs(n)
+            order["fee"] = 0
             self.inventory[e["symbol"]] += (
                 n * e["price"] if n > 0 else -e["principal_released"]
             )

@@ -135,6 +135,7 @@ def record(row, receipt):
 
 
 def run_once():
+    from .trading_control import effective, permits
     local, broker = setup()
     with jobs.connect() as db:
         rows = sql(
@@ -159,7 +160,8 @@ def run_once():
             reconcile(db, b)
             now = int(time.time() * 1000)
             valid = (
-                not stop["frozen"]
+                permits(effective(db, b, stop), ticket["buy"])
+                and not stop["frozen"]
                 and b["status"] == "NORMAL"
                 and not pending
                 and b["mode"] == "manual"
@@ -191,19 +193,30 @@ def run_once():
             ).rowcount
         if not changed or not valid:
             return
-        receipt = api(
-            "POST",
-            "orders",
-            json=dict(
-                symbol=ticket["symbol"],
-                client_order_id=client,
-                side="buy" if ticket["buy"] else "sell",
-                qty=str(ticket["qty"]),
-                type="limit",
-                time_in_force="day",
-                limit_price=f"{ticket['limit'] / 100:.2f}",
-            ),
-        )
+        # UNKNOWN was committed before I/O. Recheck under the stop lock to
+        # serialize an in-flight send against cancellation or emergency freeze.
+        with jobs.connect() as db:
+            stop = lock(db)
+            b = read(sql(db, "SELECT * FROM sim_accounts WHERE id=?", (local,)).fetchone())
+            if (not permits(effective(db, b, stop), ticket["buy"])
+                    or b["orders"].get(client) != ticket or b["status"] != "NORMAL"
+                    or not 0 <= int(time.time()*1000)-ticket["submitted"] <= TTL):
+                sql(db, """UPDATE sim_broker SET status='BLOCKED',changed=?
+                           WHERE client_id=? AND status='UNKNOWN'""", (utc(),client))
+                return
+            receipt = api(
+                "POST",
+                "orders",
+                json=dict(
+                    symbol=ticket["symbol"],
+                    client_order_id=client,
+                    side="buy" if ticket["buy"] else "sell",
+                    qty=str(ticket["qty"]),
+                    type="limit",
+                    time_in_force="day",
+                    limit_price=f"{ticket['limit'] / 100:.2f}",
+                ),
+            )
     else:
         receipt = api(
             "GET", "orders:by_client_order_id", params={"client_order_id": client}
@@ -220,7 +233,8 @@ def run_once():
                 "SELECT 1 FROM sim_events WHERE account=? AND order_id=? AND kind IN ('CANCELLED','EXPIRED')",
                 (local, client),
             ).fetchone()
-        if cancelled or ticket["buy"] and (stop["frozen"] or b["status"] != "NORMAL"):
+            revoked = not permits(effective(db, b, stop), ticket["buy"])
+        if cancelled or revoked or ticket["buy"] and (stop["frozen"] or b["status"] != "NORMAL"):
             api("DELETE", "orders/" + str(UUID(receipt["id"])))
 
 

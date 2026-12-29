@@ -1,0 +1,807 @@
+"""Trusted Windows bridge. No Docker socket, SQL connection or project credentials go to agents."""
+
+import json
+import os
+from pathlib import Path
+import queue
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+from urllib.request import getproxies
+from . import gate
+from .contracts import CFG, ROOT, A, encode, sha, schema, validate, policy_hash
+
+RUNTIME = Path(
+    os.getenv(
+        "AFQ_AGENT_ROOT",
+        Path(os.getenv("LOCALAPPDATA", Path.home())) / "AlphaForge" / "agents-v3",
+    )
+).resolve()
+OPTIONS = [
+    "--ignore-user-config",
+    "--ephemeral",
+    "--skip-git-repo-check",
+    "--json",
+    "--output-schema",
+    "--sandbox",
+]
+COMPOSE = [
+    "docker",
+    "compose",
+    "--profile",
+    "autonomous",
+    "exec",
+    "-T",
+    "scheduler",
+    "python",
+    "-m",
+    "automation.bridge",
+]
+
+
+def classify(message):
+    lower = message.lower()
+    for error, markers in [
+        (
+            "QUOTA_EXHAUSTED",
+            [
+                "insufficient_quota",
+                "exceeded your current quota",
+                "usage limit",
+                "billing hard",
+            ],
+        ),
+        ("RATE_LIMITED", ["rate limit", "429", "too many requests"]),
+        (
+            "AUTHENTICATION_EXPIRED",
+            [
+                "unauthorized",
+                "401",
+                "refresh token",
+                "session expired",
+                "token expired",
+            ],
+        ),
+        ("AUTHENTICATION_REQUIRED", ["not logged in", "login required"]),
+        (
+            "MODEL_UNAVAILABLE",
+            [
+                "model_not_found",
+                "model is not supported",
+                "model is not available",
+                "model not found",
+            ],
+        ),
+        (
+            "PERMISSION_BLOCKED",
+            [
+                "access is denied",
+                "permission denied",
+                "sandbox setup",
+                "forbidden",
+                "403",
+            ],
+        ),
+        (
+            "NETWORK_UNAVAILABLE",
+            [
+                "connection",
+                "network",
+                "dns",
+                "timed out",
+                "stream disconnected",
+                "sending request",
+            ],
+        ),
+    ]:
+        if any(x in lower for x in markers):
+            return error
+    return "EXECUTION_FAILED"
+
+
+def environment():
+    # Never inherit API keys, provider overrides, DB credentials or parent session variables.
+    names = {
+        "PATH",
+        "PATHEXT",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "USERPROFILE",
+        "HOME",
+        "SYSTEMROOT",
+        "WINDIR",
+        "COMSPEC",
+        "TEMP",
+        "TMP",
+        "PROGRAMFILES",
+        "PROGRAMFILES(X86)",
+        "PROGRAMDATA",
+        "USERNAME",
+        "USERDOMAIN",
+        "NUMBER_OF_PROCESSORS",
+        "PROCESSOR_ARCHITECTURE",
+        "LANG",
+        "SYSTEMDRIVE",
+    }
+    env = {k: v for k, v in os.environ.items() if k.upper() in names}
+    if os.name == "nt":
+        for name, value in getproxies().items():
+            parsed = urlsplit(value)
+            if (
+                name in ("http", "https")
+                and parsed.hostname in ("127.0.0.1", "localhost", "::1")
+                and parsed.scheme == "http"
+                and not parsed.username
+                and not parsed.password
+            ):
+                env[name.upper() + "_PROXY"] = value
+    return env
+
+
+def resources():
+    from afq import native_resources as native
+
+    s = native.system(sample=True)
+    if s["cpu_utilization"] is None:
+        time.sleep(0.1)
+        s = native.system(sample=True)
+    gpu = native.gpu()
+    disk = native.free_bytes(RUNTIME)
+    if disk is None or s["memory_free_mb"] is None:
+        raise RuntimeError("RESOURCE_LIMIT")
+
+    def percent(rate):
+        return round(rate * 100, 1) if rate is not None else None
+
+    return dict(
+        collector="rust",
+        memory_free_mb=s["memory_free_mb"],
+        cpu_percent=percent(s["cpu_utilization"]),
+        gpu_percent=percent(gpu["gpu_utilization"]),
+        disk_free_mb=native.mib(disk),
+    )
+
+
+def dispatch(request):
+    p = subprocess.run(
+        COMPOSE,
+        input=encode(request).encode(),
+        capture_output=True,
+        timeout=60,
+        cwd=ROOT.parent,
+    )
+    if p.returncode:
+        raise RuntimeError("BRIDGE_UNAVAILABLE")
+    result = json.loads(p.stdout)
+    if "error" in result:
+        raise RuntimeError(result["error"])
+    return result["data"]
+
+
+def test_container(path=None, file=None):
+    # Pin to the very image serving this queue, not a mutable tag. Nothing else is mounted.
+    service = (
+        subprocess.check_output(
+            ["docker", "compose", "--profile", "autonomous", "ps", "-q", "scheduler"],
+            timeout=15,
+            cwd=ROOT.parent,
+        )
+        .decode()
+        .strip()
+    )
+    if not re.fullmatch("[0-9a-f]{12,64}", service):
+        raise RuntimeError("IMAGE_UNAVAILABLE")
+    image = (
+        subprocess.check_output(
+            ["docker", "inspect", "--format", "{{.Image}}", service], timeout=15
+        )
+        .decode()
+        .strip()
+    )
+    if not re.fullmatch("sha256:[a-f0-9]{64}", image):
+        raise RuntimeError("IMAGE_UNAVAILABLE")
+    cmd = [
+        "docker",
+        "run",
+        "--rm",
+        "--network=none",
+        "--read-only",
+        "--user=10001:10001",
+        "--cap-drop=ALL",
+        "--security-opt=no-new-privileges",
+        "--cpus=1",
+        "--memory=1536m",
+        "--pids-limit=96",
+        "--tmpfs=/tmp:rw,size=1g,mode=1777",
+        "-e",
+        "AFQ_DATA_DIR=/tmp/afq",
+    ]
+    if path:
+        if path not in gate.RULES:
+            raise ValueError("PROTECTED_PATH")
+        cmd += ["--mount", f"type=bind,src={file},dst=/app/{path},readonly"]
+    return image, cmd + [image, "timeout", "140", "python"]
+
+
+def regression_tests(image, cmd, suites):
+    test = subprocess.run(
+        cmd
+        + [
+            "-m",
+            "pytest",
+            "-q",
+            "--disable-warnings",
+            "-p",
+            "no:cacheprovider",
+            *suites,
+        ],
+        timeout=155,
+        capture_output=True,
+    )
+    output = test.stdout.decode("utf8", "replace")
+    failures = re.findall(r"^FAILED (tests/test_\w+\.py::test_\w+)", output, re.M)
+    count = re.search(r"(\d+) passed", output)
+    return dict(
+        image=image,
+        exit_code=test.returncode,
+        output_sha256=sha(test.stdout),
+        suites=suites,
+        failures=sorted(set(failures)),
+        passed=bool(test.returncode == 0 and count),
+        count=int(count.group(1)) if count else 0,
+    )
+
+
+def compare_ledger(task):
+    # Only the trusted host handles these bytes. No Codex calls, accounts on disk,
+    # network, or persistent data mounts. Both runs see the same immutable input.
+    source = task["source"]
+    body = encode(task["snapshot"]).encode()
+    if (
+        sha(source) != task["summary"]["artifact_digest"]
+        or sha(body) != task["summary"]["snapshot_digest"]
+    ):
+        raise ValueError("INVALID_SHADOW_INPUT")
+    result = {}
+    with TemporaryDirectory(prefix="afq-shadow-") as tmp:
+        file = Path(tmp) / "sim_store.py"
+        file.write_text(source, encoding="utf8", newline="\n")
+        for mode in ("stable", "candidate"):
+            image, cmd = (
+                test_container()
+                if mode == "stable"
+                else test_container(gate.TRACE, file)
+            )
+            if result.setdefault("image", image) != image or sha(
+                file.read_bytes()
+            ) != sha(source):
+                raise ValueError("SHADOW_IMAGE_CHANGED")
+            cmd.insert(2, "--interactive")
+            proc = subprocess.run(
+                cmd + ["-m", "automation.ledger_shadow"],
+                input=body,
+                capture_output=True,
+                timeout=155,
+            )
+            if proc.returncode or len(proc.stdout) > 2048:
+                raise RuntimeError("SHADOW_REPLAY_FAILED")
+            result[mode] = json.loads(proc.stdout)
+    return result
+
+
+def verify(task, source, workspace):
+    if task["kind"] == "SYSTEM_REVIEW":
+        from .review import verify_snapshot
+
+        return verify_snapshot(source)
+    if task["path"] == gate.AGE:
+        return dict(
+            gate.probe(source), reproduced=not gate.probe(gate.ORIGINAL)["passed"]
+        )
+    file = workspace / task["path"]
+    if file.is_symlink() or sha(file.read_text(encoding="utf8")) != sha(source):
+        raise ValueError("ARTIFACT_CHANGED")
+    image, cmd = test_container(task["path"], file)
+    if task["path"] in gate.SUITES:
+        result = regression_tests(image, cmd, [gate.SUITES[task["path"]]])
+        result["artifact_digest"] = sha(source)
+        failures = set(task["observation"].get("failed_tests", []))
+        result["reproduced"] = bool(failures and failures.issubset(result["failures"]))
+        return result
+    p = subprocess.run(
+        cmd + ["-m", "automation.trace_check"], capture_output=True, timeout=155
+    )
+    if p.returncode:
+        raise RuntimeError("PROBE_FAILED")
+    checks = json.loads(p.stdout)
+    regression = None
+    if task["kind"] != "BASELINE":
+        test = subprocess.run(
+            cmd
+            + [
+                "-m",
+                "pytest",
+                "-q",
+                "-p",
+                "no:cacheprovider",
+                "tests/test_simulation.py",
+                "tests/test_simulation_v4.py",
+            ],
+            capture_output=True,
+            timeout=155,
+        )
+        regression = dict(
+            exit_code=test.returncode,
+            output_sha256=sha(test.stdout),
+            summary=test.stdout.decode("utf8", "replace").splitlines()[-1][:160]
+            if test.stdout
+            else "",
+        )
+    ok = set(checks) == {
+        "FILL.occurred",
+        "INITIAL.occurred",
+        "FILL.event_key",
+        "INITIAL.event_key",
+    }
+    return dict(
+        artifact_digest=sha(source),
+        image=image,
+        checks=checks,
+        regression=regression,
+        passed=bool(
+            ok and all(checks.values()) and regression and regression["exit_code"] == 0
+        ),
+        reproduced=ok and not any(checks.values()),
+    )
+
+
+class AgentExecutor:
+    def __init__(self, transport=dispatch):
+        RUNTIME.mkdir(parents=True, exist_ok=True)
+        self.rpc = transport
+        self.exe = shutil.which("codex.exe" if os.name == "nt" else "codex")
+        if os.name == "nt" and not self.exe:
+            # Windows Task Scheduler does not inherit the desktop app's private PATH.
+            base = Path(os.environ["LOCALAPPDATA"]) / "OpenAI" / "Codex" / "bin"
+            installed = sorted(
+                base.glob("*/codex.exe"), key=lambda p: p.stat().st_mtime, reverse=True
+            )
+            if installed:
+                self.exe = str(installed[0])
+            else:
+                base = (
+                    Path(os.environ["APPDATA"])
+                    / "npm/node_modules/@openai/codex/node_modules/@openai"
+                )
+                self.exe = next(
+                    (str(p) for p in base.glob("codex-win32-*/vendor/*/bin/codex.exe")),
+                    None,
+                )
+        self.proc = None
+        self.version = None
+        self.task = None
+        self.last_errors = []
+
+    def cli(self, *args):
+        return subprocess.run(
+            [self.exe, *args],
+            env=environment(),
+            capture_output=True,
+            cwd=RUNTIME,
+            timeout=20,
+        )
+
+    def check_capabilities(self):
+        if not self.exe:
+            return "EXECUTOR_UNAVAILABLE"
+        try:
+            flags = self.cli("exec", "--help").stdout.decode()
+            self.version = self.cli("--version").stdout.decode().strip()
+            return (
+                "AVAILABLE"
+                if all(f in flags for f in OPTIONS)
+                else "EXECUTOR_UNAVAILABLE"
+            )
+        except (OSError, subprocess.SubprocessError):
+            return "EXECUTOR_UNAVAILABLE"
+
+    def check_authentication(self):
+        result = self.cli("login", "status")
+        text = (result.stdout + result.stderr).decode("utf8", "replace").lower()
+        if result.returncode:
+            return "AUTHENTICATION_REQUIRED"
+        return (
+            "AVAILABLE" if "logged in using chatgpt" in text else "PERMISSION_BLOCKED"
+        )
+
+    def prepare_workspace(self, task):
+        if (
+            not re.fullmatch(r"AGENT_[AB]/RUN-[a-f0-9]{32}", task["workspace"])
+            or task["workspace"] != task["owner"] + "/" + task["execution_id"]
+            or (
+                task["path"] not in gate.RULES
+                and not (
+                    task["path"] == gate.REVIEW
+                    and task["kind"] == "SYSTEM_REVIEW"
+                    and task["owner"] == "AGENT_B"
+                )
+            )
+            or task["policy_hash"] != policy_hash()
+            or sha(task["source"]) != task["input_digest"]
+        ):
+            raise ValueError("INVALID_INPUT")
+        self.folder = RUNTIME / task["workspace"]
+        self.work = self.folder / "work"
+        self.out = self.folder / "result"
+        self.work.mkdir(parents=True, exist_ok=False)
+        self.out.mkdir()
+        file = self.work / task["path"]
+        file.parent.mkdir()
+        file.write_text(task["source"], encoding="utf8", newline="\n")
+        if task["owner"] != A:
+            file.chmod(0o444)
+        self.file = file
+
+    def prepare_context(self, task):
+        if len(task["context"].encode()) > CFG["max_input_bytes"]:
+            raise ValueError("CONTEXT_OVERFLOW")
+        return task["context"].encode()
+
+    def start(self, task):
+        self.task = task
+        self.last_errors = []
+        self.prepare_workspace(task)
+        prompt = self.prepare_context(task)
+        mode = "workspace-write" if task["owner"] == A else "read-only"
+        self.meta = dict(
+            workspace=task["workspace"],
+            sandbox=mode,
+            cli=self.version,
+            steps=0,
+            model=None,
+            context_digest=sha(prompt),
+            turn_completed=False,
+            usage={},
+            events=[],
+        )
+        self.result = self.out / "result.json"
+        cmd = [
+            self.exe,
+            "--ask-for-approval",
+            "never",
+            "exec",
+            *OPTIONS[:4],
+            "--sandbox",
+            mode,
+            "-c",
+            'web_search="disabled"',
+            "-c",
+            'forced_login_method="chatgpt"',
+            "-c",
+            'model_reasoning_effort="low"',
+            "-c",
+            'shell_environment_policy.inherit="none"',
+        ]
+        for name in (
+            "shell_tool",
+            "unified_exec",
+            "apps",
+            "plugins",
+            "hooks",
+            "multi_agent",
+        ):
+            cmd += ["--disable", name]
+        cmd += [
+            "--output-schema",
+            str(schema(task["owner"])),
+            "-o",
+            str(self.result),
+            "-",
+        ]
+        self.proc = subprocess.Popen(
+            cmd,
+            env=environment(),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            cwd=self.work,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+        )
+        self.meta["pid"] = self.proc.pid
+        self.proc.stdin.write(prompt)
+        self.proc.stdin.close()
+        self.save_checkpoint()
+
+    def get_status(self):
+        return self.proc.poll() if self.proc else None
+
+    def save_checkpoint(self):
+        if not self.rpc(
+            dict(op="pulse", run=self.task["execution_id"], meta=self.meta)
+        ):
+            raise RuntimeError("CANCELLED")
+
+    def collect_events(self):
+        q = queue.Queue()
+
+        def reader(stream, channel):
+            for line in stream:
+                q.put((channel, line.decode("utf8", "replace")))
+            q.put((channel, None))
+
+        for stream, channel in (
+            (self.proc.stdout, "event"),
+            (self.proc.stderr, "error"),
+        ):
+            threading.Thread(target=reader, args=(stream, channel), daemon=True).start()
+        ends = 0
+        started = last = time.monotonic()
+        fatal = None
+        while ends < 2:
+            now = time.monotonic()
+            if now - started > CFG[self.task["owner"].lower()]["timeout_seconds"]:
+                raise RuntimeError("TIMEOUT")
+            if now - last >= CFG["heartbeat_seconds"]:
+                self.save_checkpoint()
+                last = now
+            try:
+                channel, line = q.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            if line is None:
+                ends += 1
+                continue
+            if channel == "error":
+                self.last_errors = (self.last_errors + [classify(line)])[-10:]
+                continue
+            item = json.loads(line)
+            kind = item.get("type")
+            self.meta["events"].append(kind)
+            if kind == "thread.started":
+                self.meta["session_id"] = item["thread_id"]
+            if kind == "turn.completed":
+                self.meta.update(turn_completed=True, usage=item.get("usage") or {})
+            if kind == "item.completed":
+                self.meta["steps"] += 1
+                if item["item"]["type"] in (
+                    "command_execution",
+                    "mcp_tool_call",
+                    "web_search",
+                    "collab_tool_call",
+                ):
+                    raise RuntimeError("PERMISSION_BLOCKED")
+            if kind == "error" and classify(line) == "NETWORK_UNAVAILABLE":
+                self.meta["reconnects"] = self.meta.get("reconnects", 0) + 1
+                self.last_errors.append("NETWORK_UNAVAILABLE")
+            elif kind in ("turn.failed", "error"):
+                fatal = classify(line)
+            if item.get("model"):
+                self.meta["model"] = item["model"]
+            if (
+                sum(
+                    v or 0
+                    for k, v in self.meta["usage"].items()
+                    if k in ("input_tokens", "output_tokens")
+                )
+                > CFG["budget"]["max_tokens_per_run"]
+            ):
+                raise RuntimeError("BUDGET_EXHAUSTED")
+        self.meta["exit_code"] = self.proc.wait(timeout=10)
+        if fatal or self.proc.returncode or not self.meta["turn_completed"]:
+            raise RuntimeError(
+                fatal
+                or next(
+                    (x for x in self.last_errors if x != "EXECUTION_FAILED"),
+                    "EXECUTION_FAILED",
+                )
+            )
+
+    def collect_result(self):
+        if (
+            not self.result.is_file()
+            or self.result.stat().st_size > CFG["max_output_bytes"]
+        ):
+            raise ValueError("INVALID_RESULT")
+        raw = self.result.read_text(encoding="utf8")
+        if re.search(
+            r"(?i)\bsk-[a-z0-9_-]{15,}|bearer\s+\S+|(?:password|api_key)\s*[:=]", raw
+        ):
+            raise ValueError("SENSITIVE_OUTPUT")
+        response = validate(self.task, raw)
+        source = self.file.read_text(encoding="utf8")
+        if (
+            sha(source) != self.task["input_digest"]
+            or self.file.is_symlink()
+            or any(f.is_file() and f != self.file for f in self.work.rglob("*"))
+        ):
+            raise ValueError("ARTIFACT_CHANGED")
+        if self.task["owner"] == A and response["status"] == "CANDIDATE_READY":
+            source = gate.candidate(
+                self.task["path"], source, response["edits"], frozen=True
+            )
+            self.file.write_text(source, encoding="utf8", newline="\n")
+            self.file.chmod(0o444)
+        self.meta["artifact_digest"] = sha(source)
+        self.save_checkpoint()
+        checks = verify(self.task, source, self.work)
+        if sha(self.file.read_text(encoding="utf8")) != sha(source):
+            raise ValueError("ARTIFACT_CHANGED")
+        return raw, checks
+
+    def cancel(self):
+        if self.proc and self.proc.poll() is None:
+            self.proc.kill()
+            self.proc.wait(timeout=10)
+
+    def recover(self):
+        # Re-submit completed handovers only under the original lease fence.
+        for file in RUNTIME.glob("AGENT_*/RUN-*/result/outbox.json"):
+            if (file.parent / "receipt").exists():
+                continue
+            try:
+                self.rpc(json.loads(file.read_text(encoding="utf8")))
+            except RuntimeError as exc:
+                if str(exc) != "LEASE_LOST":
+                    raise
+            (file.parent / "receipt").touch()
+
+    def run_once(self):
+        self.recover()
+        status = self.check_capabilities()
+        if status == "AVAILABLE":
+            status = self.check_authentication()
+        task = self.rpc(
+            dict(
+                op="claim",
+                auth=status,
+                resources=resources(),
+                probe=True,
+                ledger_shadow=True,
+            )
+        )
+        if not task:
+            return False
+        if task["kind"] == "LEDGER_SHADOW":
+            outcome = compare_ledger(task)
+            lease = {k: task[k] for k in ("signature", "generation")}
+            self.rpc(dict(op="ledger_shadow", task=lease, outcome=outcome))
+            return True
+        if task["kind"] == "PROBE":
+            image, cmd = test_container()
+            # Include the independent probes without making their source an editable
+            # candidate in the development agent's allowlist.
+            suites = set(gate.SUITES.values()) | {
+                "tests/test_v5_independent.py","tests/test_v5_execution.py","tests/test_validation_v5.py",
+            }
+            outcome = regression_tests(image, cmd, sorted(suites))
+            self.rpc(dict(op="regression", task=task, outcome=outcome))
+            return True
+        self.meta = {}
+        request = dict(op="finish", run=task["execution_id"])
+        try:
+            self.start(task)
+            self.collect_events()
+            raw, checks = self.collect_result()
+            request.update(raw=raw, checks=checks)
+        except Exception as exc:
+            reason = str(exc)
+            request["error"] = (
+                reason if re.fullmatch("[A-Z_]{3,64}", reason) else "INVALID_RESULT"
+            )
+            print(task["kind"], request["error"], flush=True)
+        finally:
+            self.cancel()
+        request["meta"] = self.meta
+        folder = RUNTIME / task["workspace"] / "result"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "outbox.json").write_text(encode(request), encoding="utf8")
+        self.recover()
+        return True
+
+
+class DockerRecovery:
+    """Start the local engine only for an enabled Windows installation."""
+
+    def __init__(self, directory):
+        self.directory = directory
+        self.next_start = 0
+
+    def enabled(self):
+        return (self.directory / "enabled").is_file() and not (
+            self.directory / "stop"
+        ).exists()
+
+    def ready(self, now):
+        if not self.enabled():
+            return False
+        silent = dict(
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        try:
+            if (
+                subprocess.run(
+                    ["docker", "info", "--format", "{{.OSType}}"], timeout=15, **silent
+                ).returncode
+                == 0
+            ):
+                return True
+            if now < self.next_start or not self.enabled():
+                return False
+            self.next_start = now + 300
+            started = subprocess.run(
+                ["docker", "desktop", "start", "--timeout", "180"],
+                timeout=205,
+                **silent,
+            )
+            return self.enabled() and started.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            return False
+
+
+def main():
+    executor = AgentExecutor()
+    if "--check" in sys.argv:
+        status = executor.check_capabilities()
+        print(
+            encode(
+                dict(
+                    path=executor.exe,
+                    version=executor.version,
+                    capability=status,
+                    authentication=executor.check_authentication()
+                    if status == "AVAILABLE"
+                    else None,
+                    resources=resources(),
+                )
+            )
+        )
+        return
+    stop = ROOT.parent / ".dev" / "agent-service" / "stop"
+    stop.parent.mkdir(exist_ok=True, parents=True)
+    supervisor = None
+    if os.name == "nt" and "--once" not in sys.argv:
+        supervisor = DockerRecovery(stop.parent)
+        import msvcrt
+
+        # Keep this lock on the polling process itself, even if its parent exits.
+        handle = (stop.parent / "executor.lock").open("a+b")
+        handle.seek(0)
+        try:
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        except OSError:
+            handle.close()
+            return
+    check_engine = True
+    while not stop.exists():
+        if supervisor and not supervisor.enabled():
+            return
+        try:
+            if supervisor and check_engine and not supervisor.ready(time.monotonic()):
+                ran = False
+            else:
+                ran = executor.run_once()
+                check_engine = False
+        except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
+            if "--once" in sys.argv:
+                raise
+            print("bridge retry", type(exc).__name__, flush=True)
+            check_engine = True
+            ran = False
+        if "--once" in sys.argv or stop.exists():
+            return
+        if not ran:
+            for _ in range(CFG["poll_seconds"]):
+                if stop.exists():
+                    return
+                time.sleep(1)
+
+
+if __name__ == "__main__":
+    main()

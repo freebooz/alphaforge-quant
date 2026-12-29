@@ -1,0 +1,52 @@
+acceptance_policy:
+
+  engineering:
+    minimum_score: 95
+    mandatory_evidence_coverage: 1.0
+    critical_test_pass_rate: 1.0
+    unresolved_p0: 0
+    unresolved_p1: 0
+
+  autonomous_operation:
+    minimum_calendar_days: 7
+    critical_task_completion_rate: 1.0
+    duplicate_orders: 0
+    accounting_errors: 0
+    uncontrolled_risk_events: 0
+
+  dual_agent:
+    independent_execution_verified: true
+    automatic_wakeup_verified: true
+    task_handover_verified: true
+    checkpoint_recovery_verified: true
+    session_isolation_verified: true
+    permission_isolation_verified: true
+    duplicate_prevention_verified: true
+    budget_control_verified: true
+
+  forward_validation:
+    preliminary_days: 30
+    intermediate_days: 90
+    long_term_days: 252
+    require_sufficient_samples: true
+    require_unseen_data: true
+
+  investment:
+    require_positive_net_return: true
+    require_cost_adjusted_results: true
+    require_benchmark_comparison: true
+    require_risk_budget_compliance: true
+    require_statistical_evidence: true
+    require_pre_registered_thresholds: true
+
+  self_evolution:
+    require_candidate_validation: true
+    require_invalid_candidate_rejection: true
+    require_rollback_verification: true
+    require_forward_improvement_evidence: true
+
+  safety:
+    real_trading_enabled: false
+    allow_policy_override: false
+    allow_risk_relaxation: false
+    allow_unapproved_paid_api: false

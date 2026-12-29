@@ -1,23 +1,36 @@
 """Paper-only command surface. Market data, admission and clocks are never client inputs."""
 
+import asyncio
+from datetime import date
 import json
+import sqlite3
 import time
 from typing import Literal
 from uuid import uuid4
 
-from fastapi import APIRouter, Header, Query
+from fastapi import APIRouter, Header, Query, Request
+from fastapi.responses import StreamingResponse
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import center, forward, jobs
+from . import center, forward, jobs, sim_kpi
 from .jobs import sql
+from .data import utc
 from .paper_api import invoke
 from .sim_engine import freshness, is_open, new_book, totals, runtime_state
 from .sim_insights import summary
 from .sim_runtime import coverage, execute
-from .sim_store import admission, read, transact
+from .sim_store import admission, first_recorded, read, transact
 
 router = APIRouter(prefix="/simulation")
 KEY = Header(alias="Idempotency-Key", pattern=r"^[a-zA-Z0-9._-]{1,100}$")
+
+
+def snapshot_read(db):
+    if isinstance(db, sqlite3.Connection):
+        db.execute("BEGIN")
+    else:
+        db.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
 
 
 class Strict(BaseModel):
@@ -59,6 +72,7 @@ class Action(Strict):
     target: str = Field(default="", max_length=120)
     floor: int = Field(default=0, ge=0, le=100000000)
     take: int = Field(default=0, ge=0, le=100000000)
+    cancel_latency_ms: int = Field(default=0, ge=0, le=60000)
 
 
 class Order(Strict):
@@ -68,7 +82,8 @@ class Order(Strict):
     kind: Literal[
         "market", "limit", "stop", "stop_limit", "trailing", "bracket", "oco", "slice"
     ] = "market"
-    tif: Literal["DAY", "GTC", "IOC", "FOK"] = "DAY"
+    tif: Literal["DAY", "GTC", "GTD", "IOC", "FOK"] = "DAY"
+    expire_date: str | None = Field(default=None, pattern=r"^\d{4}-\d{2}-\d{2}$")
     limit: int = Field(default=0, ge=0, le=100000000)
     stop: int = Field(default=0, ge=0, le=100000000)
     take: int = Field(default=0, ge=0, le=100000000)
@@ -141,14 +156,31 @@ def command(uid: str, body: Action, key: str = KEY):
                 "emergency": ("EMERGENCY_STOP", "紧急停止"),
                 "archive": ("ARCHIVED", "归档"),
             }[a]
+            from . import trading_control
+            if trading_control.grant(db)["account"] == uid:
+                if a == "reduce" and e.permission in {"PAPER_ENABLED", "REDUCE_ONLY"}:
+                    sql(db, """UPDATE runtime_trade SET mode='REDUCE_ONLY',version=version+1,
+                        changed=? WHERE id=1""", (utc(),))
+                    trading_control.cancel_invalid(e, "REDUCE_ONLY", label)
+                    jobs.audit(db,uid,"trade-reduce-only","模拟账户切换为仅减仓")
+                else:
+                    trading_control.disarm(db, "account", label, cancel=False)
+                    trading_control.cancel_invalid(e, "OFF", label)
             e.restrict(state, label)
         elif a in {"deposit", "withdraw"}:
+            if a == "deposit" and b["mode"] in {"assisted","auto"}:
+                from .policy import CAPITAL
+                if b["capital"] + body.amount * 100 > CAPITAL:
+                    raise ValueError("入金将超过独立验证资金范围")
             e.transfer(body.amount * 100 * (1 if a == "deposit" else -1))
         elif a == "cancel":
             o = b["orders"].get(body.target)
             if not o or o["protective"]:
                 raise ValueError("无可撤订单或属于保护退出")
-            e.cancel(o, "手动撤销")
+            e.cancel(o, "手动撤销", latency_ms=body.cancel_latency_ms)
+            result = dict(
+                order_id=o["id"], state=o["state"], cancel_at=o.get("cancel_at")
+            )
         elif a == "accept":
             if b["mode"] != "assisted" or admission(db, b):
                 raise ValueError("仅限已准入的辅助账户")
@@ -158,6 +190,8 @@ def command(uid: str, body: Action, key: str = KEY):
                 and body.target not in coverage(db, center.config(db))["selected"]
             ):
                 raise ValueError("建议已失效或缺少实时监控")
+            if not e.permitted(signal["delta"] > 0):
+                raise ValueError("未授权该方向，请检查独立交易开关")
             result = execute(e, signal)
         elif a == "protect":
             p = b["positions"][body.target]
@@ -178,6 +212,9 @@ def order(uid: str, body: Order, key: str = KEY):
     def apply(db, e, stop, now):
         if e.b["mode"] != "manual":
             raise ValueError("仅手动模拟账户允许人工委托")
+        if not e.permitted(body.buy):
+            e.log("RISK_REJECTED", body.symbol, reason="未授权该方向", intent=key)
+            return e, dict(state="RISK_REJECTED", reason="交易锁定或仅允许减仓")
         if body.buy and body.symbol not in coverage(db, center.config(db))["selected"]:
             e.log("RISK_REJECTED", body.symbol, reason="实时监控额度不足", intent=key)
             return e, dict(state="RISK_REJECTED", reason="实时监控额度不足")
@@ -213,6 +250,7 @@ def overview():
                         )
                     }
                     | totals(b)
+                    | {"created": first_recorded(db, b["id"])}
                 )
             except (ValueError, KeyError, TypeError):
                 items.append(
@@ -242,6 +280,65 @@ def overview():
         )
 
 
+@router.get("/accounts/{uid}/kpi")
+def kpis(uid: str):
+    return invoke(sim_kpi.live, uid)
+
+
+@router.get("/accounts/{uid}/kpi/history")
+def kpi_history(
+    uid: str,
+    window: Literal["today", "5", "20", "60", "120", "year", "all", "custom"] = "20",
+    start: date | None = None,
+    end: date | None = None,
+):
+    return invoke(
+        sim_kpi.history,
+        uid,
+        window,
+        start and start.isoformat(),
+        end and end.isoformat(),
+    )
+
+
+async def kpi_events(uid, request, initial):
+    # Periodic reconnect revalidates the bearer token. No transaction survives a yield.
+    previous = {}
+    for tick in range(60):
+        if tick:
+            await asyncio.sleep(1)
+            if await request.is_disconnected():
+                break
+        try:
+            item = initial if not tick else await run_in_threadpool(sim_kpi.live, uid)
+            delta = {
+                k: v
+                for k, v in item.items()
+                if previous.get(k) != v or k not in previous
+            }
+            delta.update(
+                account=uid, revision=item["revision"], asof=item["asof"], full=not tick
+            )
+            payload = json.dumps(
+                delta, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            )
+        except (ValueError, KeyError, jobs.DatabaseUnavailable):
+            yield "event: unavailable\ndata: {}\n\n"
+            break
+        previous = item
+        yield f"data: {payload}\n\n"
+
+
+@router.get("/accounts/{uid}/kpi/stream")
+async def kpi_stream(uid: str, request: Request):
+    initial = await run_in_threadpool(invoke, sim_kpi.live, uid)
+    return StreamingResponse(
+        kpi_events(uid, request, initial),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+    )
+
+
 @router.get("/accounts/{uid}")
 def detail(
     uid: str,
@@ -250,6 +347,7 @@ def detail(
     order_id: str = "",
 ):
     with jobs.connect() as db:
+        snapshot_read(db)
         row = sql(db, "SELECT * FROM sim_accounts WHERE id=?", (uid,)).fetchone()
         b = invoke(read, row)
         if sql(db, "SELECT 1 FROM sim_faults WHERE account=?", (uid,)).fetchone():
@@ -338,6 +436,7 @@ def detail(
         b.pop("monitor", None)
         return dict(
             book=b,
+            revision=row["revision"],
             insights=insights,
             metrics=totals(b),
             days=days[::-1],
@@ -345,4 +444,119 @@ def detail(
             feedback=feedback,
             broker=broker,
             blocked=admission(db, b),
+        )
+
+
+@router.get("/accounts/{uid}/trace")
+def trace(
+    uid: str,
+    symbol: str = Query("", pattern=r"^[A-Z0-9.-]{0,16}$"),
+    before: int = Query(2**62, ge=1),
+):
+    """Journal, fills and decision lineage from the same committed account revision."""
+    from .sim_store import reconcile
+    from .sim_engine import date_at
+
+    with jobs.connect() as db:
+        snapshot_read(db)
+        row = sql(db, "SELECT * FROM sim_accounts WHERE id=?", (uid,)).fetchone()
+        b = invoke(read, row)
+        audit = invoke(reconcile, db, b)
+        args = [uid, min(before, b["seq"] + 1)]
+        condition = "account=? AND seq<?"
+        if symbol:
+            condition += " AND symbol=?"
+            args.append(symbol)
+        events = [
+            dict(json.loads(r["body"]), recorded=r["recorded"])
+            for r in sql(
+                db,
+                "SELECT body,recorded FROM sim_events WHERE "
+                + condition
+                + " ORDER BY seq DESC LIMIT 300",
+                args,
+            )
+        ]
+        journals = [v for v in events if v.get("entries")]
+        fills = [
+            dict(v, day=date_at(v["market_at"])) for v in events if v["kind"] == "FILL"
+        ]
+        # A fill can be pages after its originating decision. Resolve via the immutable signal id.
+        decisions = {}
+        orders = {}
+        ids = {v["order_id"] for v in fills}
+        for v in fills:
+            v["entry_orders"] = sorted(
+                {x["id"].split("/", 1)[0] for x in v.get("lots", [])}
+            )
+            ids.update(v["entry_orders"])
+        # An exit can consume many acquisition batches. Bound the number of bind variables per query.
+        keys = sorted(ids)
+        for i in range(0, len(keys), 400):
+            chunk = keys[i : i + 400]
+            marks = ",".join("?" for _ in chunk)
+            for r in sql(
+                db,
+                "SELECT body FROM sim_events WHERE account=? AND order_id IN ("
+                + marks
+                + ") ORDER BY seq",
+                [uid, *chunk],
+            ):
+                x = json.loads(r["body"])
+                orders.setdefault(x["order_id"], []).append(x)
+                if x["kind"] == "FILL":
+                    for key in ("signal", "origin_signal"):
+                        if x.get(key):
+                            decisions[x[key]] = None
+        if decisions:
+            for r in sql(
+                db,
+                "SELECT body FROM sim_events WHERE account=? AND kind='DECISION' AND seq<=? ORDER BY seq DESC",
+                (uid, b["seq"]),
+            ):
+                d = json.loads(r["body"])
+                ref = d.get("signal")
+                key = ref.get("id") if isinstance(ref, dict) else ref
+                if key in decisions and not decisions[key]:
+                    decisions[key] = d
+                if all(decisions.values()):
+                    break
+        related = {}
+        if fills:
+            moments = {(x["symbol"], x["at"]) for x in decisions.values() if x}
+            exits = {(v["symbol"], v["submitted"]) for v in fills if v["quantity"] < 0}
+            outcomes = {
+                date_at(x["at"]) + "/" + x["symbol"] for x in decisions.values() if x
+            }
+            for r in sql(
+                db,
+                "SELECT body FROM sim_events WHERE account=? AND kind IN ('PREDICTION','EXIT_SIGNAL','OUTCOME') ORDER BY seq",
+                (uid,),
+            ):
+                x = json.loads(r["body"])
+                stamp = (x["symbol"], x["at"])
+                if (x["kind"] == "PREDICTION" and stamp in moments) or (
+                    x["kind"] == "EXIT_SIGNAL" and stamp in exits
+                ):
+                    related.setdefault(str(x["at"]) + "/" + x["symbol"], []).append(x)
+                if x["kind"] == "OUTCOME":
+                    decision = (
+                        x.get("prediction_id")
+                        or str(x.get("decision")) + "/" + x["symbol"]
+                    )
+                    if decision in decisions or decision in outcomes:
+                        related[decision] = [x]
+            for d in decisions.values():
+                if d:
+                    d["decision_day"] = date_at(d["at"])
+        return dict(
+            seq=b["seq"],
+            audit=audit,
+            events=events,
+            journals=journals,
+            fills=fills,
+            decisions=decisions,
+            orders=orders,
+            related=related,
+            before=events[-1]["seq"] if len(events) == 300 else None,
         )

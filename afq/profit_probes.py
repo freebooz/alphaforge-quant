@@ -46,6 +46,7 @@ def crisis_probes(t, first, end, config, name, targets, check):
             drawdown=account.drawdown,
             frozen=account.frozen,
             unresolved=float(uncertain[-1] / 100),
+            volume_breaches=account.stats["volume_breaches"],
             start=t.days[lo - 63],
             end=t.days[hi + 62],
         )
@@ -132,6 +133,7 @@ def summary(m):
             "cost_usd",
             "frozen",
             "unresolved",
+            "volume_breaches",
             "sharpe",
             "partial",
             "final_usd",
@@ -143,6 +145,8 @@ def probe(report, attempts, capitals, step_check, checkpoint):
     plan = report["plan"]
     history.check_holdout(plan)
     c = Config(**report["config"])
+    from .center_rights import historical
+    historical(plan,c)
     if history.code_id() != plan["code"]:
         raise ValueError("回测代码版本变化，保留旧批次并重新提交")
     meta = load(jobs.ROOT / "history" / plan["dataset"] / "manifest.json")
@@ -226,8 +230,8 @@ def probe(report, attempts, capitals, step_check, checkpoint):
                     "combined",
                     dict(
                         slippage=c.slippage * 5,
-                        spread=c.spread * 3,
-                        participation=c.participation / 2,
+                        spread=c.spread * 10,
+                        participation=c.participation / 10,
                     ),
                 ),
             ):
@@ -237,7 +241,7 @@ def probe(report, attempts, capitals, step_check, checkpoint):
             # Independent start-date probes always start flat. The underlying walk-forward
             # evaluation above retains holdings, cash, pending orders and risk stops.
             horizons = {}
-            for key, months in RANGES.items():
+            for key, months in (RANGES.items() if name != "cash" else ()):
                 date = index[end - 1] - pd.DateOffset(months=months)
                 first = int(index.searchsorted(date, side="right"))
                 if first < start or end - first < 2:

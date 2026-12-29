@@ -2,23 +2,24 @@
 Only trusted collection and isolated replay adapters may advance the market clock.
 """
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from functools import lru_cache
-from math import ceil, sqrt
+from math import ceil
 from zoneinfo import ZoneInfo
 
 import pandas as pd
 
-from .backtest_engine import match
+from .backtest_engine import match, impact_bp
 from .data import sessions
 from .policy import FEE, COST_BP
 from .strategy_risk import LIMITS, brake, protect, lot
 from . import sim_ledger as ledger
 from . import sim_insights
+from .sim_monitor import timed
 
 NY = ZoneInfo("America/New_York")
 TTL = 15000
-ACTIVE = {"ACCEPTED", "PARTIALLY_FILLED"}
+ACTIVE = {"ACCEPTED", "PARTIALLY_FILLED", "PENDING_CANCEL"}
 STATES = {
     "CREATED": {"PENDING_RISK_CHECK"},
     "PENDING_RISK_CHECK": {"RISK_REJECTED", "PENDING_SUBMIT"},
@@ -26,11 +27,11 @@ STATES = {
     "SUBMITTED": {"ACCEPTED", "REJECTED", "UNKNOWN"},
     "UNKNOWN": {"RECONCILING"},
     "RECONCILING": {"ACCEPTED", "CANCELLED", "REJECTED"},
-    "PENDING_CANCEL": {"CANCELLED", "UNKNOWN"},
     **{
         s: {"PENDING_CANCEL", "PARTIALLY_FILLED", "FILLED", "EXPIRED", "REJECTED"}
-        for s in ACTIVE
+        for s in ACTIVE - {"PENDING_CANCEL"}
     },
+    "PENDING_CANCEL": {"CANCELLED", "UNKNOWN", "PARTIALLY_FILLED", "FILLED", "EXPIRED"},
 }
 
 
@@ -241,6 +242,7 @@ def verify(b):
     for o in b["orders"].values():
         if (
             o["state"] not in ACTIVE
+            or (o["state"] == "PENDING_CANCEL" and o.get("cancel_at", 0) <= b["clock"])
             or not 0 < o["left"] <= o["qty"]
             or o["reserve"]
             != (
@@ -387,7 +389,14 @@ class Engine:
             if due <= day:
                 self.log("SETTLED", amount=b["due"].pop(due), due=due)
         for o in list(b["orders"].values()):
-            if o["expires"] and now >= o["expires"]:
+            deadline = o.get("cancel_at")
+            if (
+                deadline
+                and now >= deadline
+                and (not o["expires"] or deadline < o["expires"])
+            ):
+                self.cancel(o, "撤单确认")
+            elif o["expires"] and now >= o["expires"]:
                 self.cancel(o, "有效期结束", expired=True)
 
     def review(self):
@@ -421,6 +430,7 @@ class Engine:
             )
             b["last_review"] = b["day"]
 
+    @timed("transition")
     def transition(self, o, state, reason=""):
         if state not in STATES.get(o["state"], set()):
             raise ValueError("非法订单状态转换")
@@ -448,9 +458,20 @@ class Engine:
                 frozen=b["frozen"],
             )
 
-    def cancel(self, o, reason, expired=False):
+    def cancel(self, o, reason, expired=False, *, latency_ms=0):
         b = self.b
-        if not expired:
+        if type(latency_ms) is not int or not 0 <= latency_ms <= 60000:
+            raise ValueError("撤单确认延迟必须为 0 至 60000 毫秒")
+        if b["orders"].get(o["id"]) is not o:
+            raise ValueError("订单已结束")
+        if latency_ms:
+            if expired or o["state"] == "PENDING_CANCEL":
+                raise ValueError("订单已过期或正在撤销")
+            o["cancel_at"] = b["clock"] + latency_ms
+            self.transition(o, "PENDING_CANCEL", reason)
+            self.log("CANCEL_REQUEST", o["symbol"], o["id"], cancel_at=o["cancel_at"])
+            return
+        if not expired and o["state"] != "PENDING_CANCEL":
             self.transition(o, "PENDING_CANCEL", reason)
         self.reserve(o, 0)
         if not o["buy"]:
@@ -462,12 +483,13 @@ class Engine:
         b = self.b
         if status != "NORMAL":
             for o in list(b["orders"].values()):
-                if o["buy"]:
+                if o["buy"] or status == "EMERGENCY_STOP":
                     self.cancel(o, why)
         if b["status"] != status or b["reason"] != why:
             b.update(status=status, reason=why)
             self.log("CONTROL", status=status, reason=why)
 
+    @timed("risk")
     def risk(self):
         b = self.b
         nav = totals(b)["nav"]
@@ -522,6 +544,7 @@ class Engine:
             b["fee"],
         )
 
+    @timed("order")
     def place(
         self,
         s,
@@ -530,6 +553,7 @@ class Engine:
         *,
         kind="market",
         tif="DAY",
+        expire_date=None,
         limit=0,
         stop=0,
         take=0,
@@ -552,6 +576,19 @@ class Engine:
         day, start, end = calendar(date_at(now))[0]
         if plan and now >= end:
             day, start, end = calendar(date_at(now))[1]
+        expires = end + 1 if tif != "GTC" else 0
+        if tif == "GTD":
+            if (
+                not expire_date
+                or date.fromisoformat(expire_date).isoformat() != expire_date
+            ):
+                raise ValueError("GTD 需要指定失效交易日")
+            expiry, _, last = calendar(expire_date)[0]
+            if expiry != expire_date or expiry < day or last < now:
+                raise ValueError("GTD 截止日期须为不早于生效日的交易日")
+            expires = last + 1
+        elif expire_date is not None:
+            raise ValueError("仅 GTD 可指定失效交易日")
         o = dict(
             id=oid,
             symbol=s,
@@ -578,7 +615,7 @@ class Engine:
             amount=0,
             submitted=now,
             planned_open=start if plan else 0,
-            expires=end + 1 if tif != "GTC" else 0,
+            expires=expires,
             state="CREATED",
         )
         self.log(
@@ -602,7 +639,7 @@ class Engine:
                 "bracket",
                 "slice",
             }
-            or tif not in {"DAY", "GTC", "IOC", "FOK"}
+            or tif not in {"DAY", "GTC", "GTD", "IOC", "FOK"}
         ):
             why = "数量、类型或有效期无效"
         elif (
@@ -666,6 +703,8 @@ class Engine:
                 why = "止损预算超限"
         elif not p or qty > p["qty"] - p["locked"]:
             why = "可卖股份不足"
+        if not self.permitted(buy):
+            why = "交易已锁定或仅允许减仓"
         if why:
             self.transition(o, "RISK_REJECTED", why)
             return dict(id=oid, state=o["state"], reason=why)
@@ -680,14 +719,31 @@ class Engine:
         b["orders"][oid] = o
         return dict(id=oid, state=o["state"], reason=reason)
 
-    def fill(self, o, n, price, ref, spread, impact, event):
+    @timed("fill")
+    def fill(self, o, n, price, ref, spread, impact, event, *, consumed=0):
         b = self.b
         s, oid, buy = o["symbol"], o["id"], o["buy"]
+        if not self.permitted(buy):
+            return False
         if b["orders"].get(oid) is not o or event["key"] == o.get("last_execution"):
             return False
+        side = 1 if buy else -1
+        cap = int(event["volume"] * LIMITS.participation)
         if (
-            o["state"] not in ACTIVE
+            event is not self.source
+            or o["state"] not in ACTIVE
             or not 0 < n <= o["left"]
+            or not 0 <= consumed <= cap - n
+            or (o["tif"] == "FOK" and n != o["left"])
+            or (o["limit"] and ((price - o["limit"]) * side > 0 or ref == o["limit"]))
+            or (price - ref) * side < impact
+            or impact < 0
+            or (
+                o["kind"] in {"stop", "stop_limit", "trailing", "oco"}
+                and not o["triggered"]
+            )
+            or (o.get("cancel_at") and o["cancel_at"] <= b["clock"])
+            or (o["expires"] and o["expires"] <= b["clock"])
             or event["symbol"] != s
             or not o["submitted"] < event["at"] <= event["received"] <= b["clock"]
             or event["at"] < o["planned_open"]
@@ -759,6 +815,7 @@ class Engine:
                     take=0,
                     adds=0,
                     entry=oid,
+                    origin_signal=o["signal"],
                     opened=event["at"],
                     mark=ref,
                     marked=event["at"],
@@ -815,6 +872,12 @@ class Engine:
             feed=event["feed"],
             event=event["key"],
             capacity_basis=event["volume"],
+            match_version=5,
+            capacity=cap,
+            consumed=consumed,
+            limit=o["limit"],
+            remaining=o["left"],
+            tif=o["tif"],
             fee=fee,
             spread=n * spread,
             impact=n * impact,
@@ -825,8 +888,11 @@ class Engine:
             held=p["qty"],
             basis=p["basis"],
             signal=o["signal"],
+            origin_signal=p.get("origin_signal", ""),
         )
         self.transition(o, "PARTIALLY_FILLED" if o["left"] else "FILLED")
+        if o["left"] and o.get("cancel_at"):
+            self.transition(o, "PENDING_CANCEL", "部分成交后余量仍在撤销")
         if not o["left"]:
             del b["orders"][oid]
         if not p["qty"]:
@@ -863,7 +929,14 @@ class Engine:
             )
         return True
 
+    def permitted(self, buy):
+        # Persisted accounts get a transaction-scoped permission in sim_store.cycle.
+        mode = getattr(self, "permission", "PAPER_ENABLED")
+        return mode == "PAPER_ENABLED" or (mode == "REDUCE_ONLY" and not buy)
+
     def guard(self, s, price, plan):
+        if not self.permitted(False):
+            return
         b = self.b
         p = b["positions"].get(s)
         if not p:
@@ -888,12 +961,17 @@ class Engine:
             return
         for o in list(b["orders"].values()):
             if o["symbol"] == s and not (o["protective"] and o["kind"] == "market"):
-                if reason != "账户回撤退出" and o["kind"] in {
-                    "oco",
-                    "stop",
-                    "stop_limit",
-                    "trailing",
-                }:
+                if (
+                    not o["buy"]
+                    and reason != "账户回撤退出"
+                    and o["kind"]
+                    in {
+                        "oco",
+                        "stop",
+                        "stop_limit",
+                        "trailing",
+                    }
+                ):
                     continue
                 self.cancel(o, reason + "优先")
         free = p["qty"] - p["locked"]
@@ -985,6 +1063,9 @@ class Engine:
                 low=min(p["low"], price),
             )
         self.risk()
+        # Cancel conflicting exposure before matching this print. A new protective
+        # order still waits for a later, executable event.
+        self.guard(s, price, replay)
         cap = int(volume * LIMITS.participation)
         used = 0
         orders = sorted(
@@ -1058,18 +1139,17 @@ class Engine:
             ref = e.get("ask" if buy else "bid") or price
             spread = abs(ref - price)
             needed = min(o["left"], o["slice_qty"] or o["left"])
-            impact_bp = ceil(
-                0.1
-                * e.get("volatility", 0.02)
-                * sqrt(min(needed, cap) / max(1, volume))
-                * 10000
+            bp = b["slip"] + ceil(
+                impact_bp(
+                    min(needed, max(0, cap - used)),
+                    volume,
+                    e.get("volatility", 0.02),
+                    0.1,
+                )
             )
-            bp = b["slip"] + impact_bp
-            # Without a queue, require improvement at a touched limit.
-            eligible = cap if ref != o["limit"] else 0
             qty, px = match(
                 needed if buy else -needed,
-                eligible,
+                cap,
                 used,
                 ref,
                 bp,
@@ -1078,7 +1158,7 @@ class Engine:
             )
             if qty:
                 impact = max(0, abs(px - ref) - ceil(ref * b["slip"] / 10000))
-                if self.fill(o, abs(qty), px, ref, spread, impact, e):
+                if self.fill(o, abs(qty), px, ref, spread, impact, e, consumed=used):
                     used += abs(qty)
                     self.risk()
             elif o["triggered"] and not o.get("warned"):
@@ -1089,7 +1169,16 @@ class Engine:
         self.guard(s, price, replay)
         if not replay and (s in b["positions"] or s == "SPY" or used):
             if b.get("last_mark", -1) != at // 60000 or used:
-                self.log("MARK", s, price=price, **totals(b))
+                benchmark = b["quotes"].get("SPY", {})
+                self.log(
+                    "MARK", s, price=price,
+                    benchmark=benchmark.get("price") if (
+                        not benchmark.get("halted")
+                        and benchmark.get("feed") not in (None, "daily", "delayed_sip")
+                        and 0 <= at - benchmark.get("at", 0) <= freshness(b)
+                    ) else None,
+                    **totals(b),
+                )
                 b["last_mark"] = at // 60000
         if not replay and e.get("ohlc"):
             self.log("BAR", s, ohlc=e["ohlc"], volume=volume, bar_start=e["bar_start"])

@@ -14,6 +14,9 @@ from .data import utc
 
 
 def eligible(db, book, ref):
+    from .validation_protocol import admission_error
+    if admission_error(db, ref["run"], ref["version"], account=book):
+        return False
     # No status, performance, account balance or permission is supplied by clients.
     row = sql(
         db,

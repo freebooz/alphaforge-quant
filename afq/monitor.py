@@ -135,6 +135,8 @@ def feedback(run, panel, names, x, y, report):
     probabilities, labels, observed = [], [], {}
     for row in rows:
         p = json.loads(row["body"])
+        if (report["protocol"].get("learning") or {}).get("network") and p.get("environment")!="shadow":
+            continue
         i, j = days[p["decision"]], symbols.index(p["symbol"])
         if not active[i, j]:
             continue
@@ -181,13 +183,17 @@ def path_monitor(run, report, days):
     with jobs.connect() as db:
         rows = jobs.sql(
             db,
-            """SELECT a.horizon,a.body FROM path_actuals a JOIN path_pending p
+            """SELECT a.horizon,a.body,p.body AS pending FROM path_actuals a JOIN path_pending p
           ON p.id=a.id AND p.horizon=a.horizon WHERE a.run_id=? AND p.due_index>=?
           AND p.due_index<? AND a.id NOT LIKE ? ORDER BY a.id""",
             (run, len(days) - 2 * HISTORY, len(days), "%-incremental"),
         ).fetchall()
     for row in rows:
+        if plan.get("network") and json.loads(row["pending"]).get("environment")!="shadow":
+            continue
         value = json.loads(row["body"])
+        if plan.get("network") and value["recorded_at"] < value["ready_at"]:
+            raise ValueError("预测到期记录早于可见时刻")
         groups[row["horizon"]][dates[value["exit"]] // HISTORY].append(value)
     diagnostics = {}
     for h, blocks in groups.items():
@@ -202,6 +208,7 @@ def path_monitor(run, report, days):
             stats.append(
                 dict(
                     count=len(block),
+                    causes={key:sum(x.get("cause")==key for x in block) for key in sorted({v["cause"] for v in block if v.get("cause")})},
                     dates=n_dates,
                     brier=brier,
                     mae=mae,

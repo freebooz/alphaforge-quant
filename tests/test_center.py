@@ -49,7 +49,14 @@ def test_viewer_no_paid_or_live(local, monkeypatch):
         ).status_code
         == 422
     )
-    assert not local.get("/api/v1/center").json()["live_trading"]
+    initial = local.get("/api/v1/center").json()
+    assert not initial["live_trading"]
+    assert initial["ingestion"] == {
+        "committed_rows": 0,
+        "streams": 0,
+        "last_commit": None,
+        "latest_part": None,
+    }
     assert not vendors.allowed()
     assert not center_push.targets()
     assert not center.claim()
@@ -57,6 +64,8 @@ def test_viewer_no_paid_or_live(local, monkeypatch):
 
 def test_leases_limit_and_recovery(local, monkeypatch):
     from types import SimpleNamespace
+    monkeypatch.setenv("AFQ_DATA_GRANTS",json.dumps({"nasdaq":{
+        "uses":["local","retention","free","automated"],"expires":"2099-01-01T00:00:00Z","evidence":"test fixture"}}))
 
     monkeypatch.setattr(
         center.shutil, "disk_usage", lambda *args: SimpleNamespace(free=2**32)
@@ -120,7 +129,11 @@ def test_immutable_asof_and_alerts(local, monkeypatch, tmp_path):
     )
     assert local.get(url + "&at=2020-01-03T10:00:00Z").status_code == 404
     assert local.get(url + "&at=2020-01-03T10:00:00").status_code == 422
-    assert len(local.get("/api/v1/center").json()["impacts"]) == 1
+    overview = local.get("/api/v1/center").json()
+    assert len(overview["impacts"]) == 1
+    assert overview["ingestion"]["committed_rows"] == 1
+    assert overview["ingestion"]["streams"] == 1
+    assert overview["ingestion"]["latest_part"]["rows_n"] == 1
     lake.partfile(root, m).write_bytes(b"corrupt")
     assert local.get(url + "&revision=1").status_code == 409
 

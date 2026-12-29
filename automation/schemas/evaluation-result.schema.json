@@ -1,0 +1,89 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "task_id": {
+      "title": "Task Id",
+      "type": "string"
+    },
+    "execution_id": {
+      "title": "Execution Id",
+      "type": "string"
+    },
+    "baseline_version": {
+      "title": "Baseline Version",
+      "type": "string"
+    },
+    "input_digest": {
+      "title": "Input Digest",
+      "type": "string"
+    },
+    "limitations": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Limitations",
+      "type": "array"
+    },
+    "status": {
+      "enum": [
+        "ACCEPT",
+        "REJECT",
+        "DEFECT",
+        "INSUFFICIENT"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "finding": {
+      "title": "Finding",
+      "type": "string"
+    },
+    "affected_file": {
+      "title": "Affected File",
+      "type": "string"
+    },
+    "reproduction": {
+      "title": "Reproduction",
+      "type": "string"
+    },
+    "expected": {
+      "title": "Expected",
+      "type": "string"
+    },
+    "actual": {
+      "title": "Actual",
+      "type": "string"
+    },
+    "acceptance": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Acceptance",
+      "type": "array"
+    },
+    "risks": {
+      "items": {
+        "type": "string"
+      },
+      "title": "Risks",
+      "type": "array"
+    }
+  },
+  "required": [
+    "task_id",
+    "execution_id",
+    "baseline_version",
+    "input_digest",
+    "limitations",
+    "status",
+    "finding",
+    "affected_file",
+    "reproduction",
+    "expected",
+    "actual",
+    "acceptance",
+    "risks"
+  ],
+  "title": "Evaluation",
+  "type": "object"
+}

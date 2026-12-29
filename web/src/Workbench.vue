@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeNo } from "./display"
 import { ref, onMounted, computed, watch } from "vue";
 import MarketData from "./MarketData.vue";
 import CollectionCenter from "./CollectionCenter.vue";
@@ -20,7 +21,7 @@ const props = defineProps<{
   page: Page;
   editable: boolean;
 }>();
-const emit = defineEmits<{ select: [id: string]; create: [] }>();
+const emit = defineEmits<{ select: [id: string, created?: string]; create: [] }>();
 const list = ref<Snapshot[]>([]),
   issues = ref<{ id: string; error: string }[]>([]);
 const source = ref(""),
@@ -57,8 +58,8 @@ async function freezeDataset(){
       snapshot_id:base.value.snapshot,start:from.value,end:to.value,symbols:symbols.value
     })});
     await load();
-    emit("select",item.snapshot);
-    note.value="已固定训练子集 "+item.snapshot+" · "+item.rows.toLocaleString()+" 条";
+    emit("select",item.snapshot,item.created);
+    note.value="已固定训练子集 "+timeNo(item.snapshot,item.created)+" · "+item.rows.toLocaleString()+" 条";
   } catch(e){error.value=String(e)}
   finally{busy.value=false}
 }
@@ -77,8 +78,8 @@ async function upload() {
       },
     );
     note.value =
-      "已校验 " + item.rows.toLocaleString() + " 条记录，快照 " + item.snapshot;
-    if (trainable(item)) emit("select", item.snapshot);
+      "已校验 " + item.rows.toLocaleString() + " 条记录，快照 " + timeNo(item.snapshot,item.created);
+    if (trainable(item)) emit("select", item.snapshot, item.created);
     else note.value += "。已入库，样本规模未满足训练条件。";
     await load();
   } catch (e) {
@@ -189,8 +190,7 @@ function trainable(item: Snapshot) {
       <button class="plain" @click="load" :disabled="busy">刷新</button>
     </div>
     <div v-if="selected" class="notice row">
-      已选快照 {{ selected
-      }}<button class="plain" @click="emit('select', '')">取消选择</button
+      已选快照 <span :title="selected">{{timeNo(selected,base?.created)}}</span><button class="plain" @click="emit('select', '')">取消选择</button
       ><button @click="emit('create')">配置实验</button>
     </div>
     <details v-if="editable && base && page==='snapshots'">
@@ -227,7 +227,7 @@ function trainable(item: Snapshot) {
             :key="s.snapshot"
             :class="{ chosen: selected === s.snapshot }"
           >
-            <td>{{ s.snapshot }}</td>
+            <td tabindex="0" :title="s.snapshot">{{ timeNo(s.snapshot,s.created) }}</td>
             <td>
               <span class="truncate" :title="s.source" tabindex="0">{{
                 s.source
@@ -245,7 +245,7 @@ function trainable(item: Snapshot) {
               <button
                 class="link"
                 :disabled="!trainable(s) || busy"
-                @click="emit('select', s.snapshot)"
+                @click="emit('select', s.snapshot, s.created)"
               >
                 {{
                   selected === s.snapshot

@@ -1,0 +1,50 @@
+.terminal .dc.module-center{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;min-width:0;line-height:1.55;font-variant-numeric:tabular-nums;padding-top:16px}
+.dc :is(header,.dc-tools,.dc-title,.dc-notice){display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dc :is(header,.dc-title,.dc-notice){justify-content:space-between}
+.dc header h1,.dc header h2,.dc p{margin:0}
+.dc header h1{font-size:24px;line-height:1.4}
+.dc header h2{font-size:17px}
+.dc small,.dc p{color:var(--muted);font-size:13px}
+.dc summary,.dc a{color:var(--link);cursor:pointer;text-decoration:none}
+.dc :is(a,summary):hover{text-decoration:underline}
+.dc .dc-pill,.dc-notice{border-radius:6px;border:1px solid var(--line);padding:4px 10px;background:var(--panel)}
+.dc .dc-notice{border-color:var(--amber);padding:8px 14px}
+.dc .positive,.dc [data-state="可用"]{color:var(--mint)}
+.dc [data-state="部分可用"]{color:var(--amber)}
+.dc [data-state="禁止使用"]{color:var(--red)}
+.dc [data-state="待核验"]{color:var(--sub)}
+.dc :is(.dc-gates,.dc-cards,.dc-split,.dc-scores,.dc-funnel){display:grid;gap:12px;min-width:0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.dc .dc-gates{grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.terminal .dc button.dc-gate{display:flex;flex-wrap:wrap;gap:2px 8px;padding:10px 4px;border:0;border-radius:0;background:var(--panel);font-size:13px}
+.dc .dc-gate strong{font-size:12px}
+.dc .dc-cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+.terminal .wrap .dc button.dc-metric{--accent:var(--ice);min-width:0;display:flex;align-items:stretch;justify-content:flex-start;gap:7px;flex-direction:column;border:1px solid var(--panel-line);border-radius:10px;padding:14px 16px;text-align:left;background:var(--surface);color:var(--text);white-space:normal}
+.terminal .dc button.dc-metric.warning{--accent:var(--amber)}
+.terminal .wrap .dc button.dc-metric:is(:hover,.current),.terminal .dc button.dc-gate:hover{background:var(--control);border-color:var(--ice)}
+.dc .dc-metric strong{color:var(--accent);font-size:clamp(20px,1.75vw,30px);line-height:1.25;overflow-wrap:anywhere}
+.dc .dc-metric .dc-title{font-size:14px;font-weight:600}
+.dc .dc-title>span{color:var(--link)}
+.dc .dc-delta{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;margin-top:auto;min-height:24px}
+.dc .dc-delta svg{width:44%;max-width:88px;height:24px;color:var(--accent)}
+.terminal .dc section.card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px;scroll-margin-top:86px}
+.dc .card:focus{outline:1px solid var(--link);outline-offset:2px}
+.dc .dc-split{grid-template-columns:minmax(0,1.12fr) minmax(0,1fr)}
+.dc .dc-funnel{grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:var(--panel);padding:10px 0;border-radius:6px}
+.dc .dc-funnel>div{display:flex;flex-direction:column;align-items:center;border-right:1px solid var(--line)}
+.dc .dc-funnel>div:last-child{border:0}
+.dc .dc-funnel strong{font-size:19px;color:var(--ice)}
+.dc .dc-funnel small{font-size:12px}
+.dc .dc-plot{position:relative;min-width:0}
+.dc .dc-plot>span{position:absolute;top:48%;width:100%;text-align:center;color:var(--muted);pointer-events:none}
+.dc progress{height:8px;width:100%;accent-color:var(--ice);border:none;background:var(--canvas)}
+.dc progress::-webkit-progress-bar{background:var(--canvas);border-radius:4px}
+.dc progress::-webkit-progress-value{background:var(--ice);border-radius:4px}
+.dc .dc-tools progress{width:min(180px,100%)}
+.dc details,.dc details>p{min-width:0;overflow-wrap:anywhere}
+.dc details[open] summary{margin-bottom:8px}
+.dc .scroll{max-height:320px}
+.terminal .dc nav.module-grid{display:flex;flex-wrap:wrap;gap:12px 26px;margin-block:4px 24px}
+@media(max-width:1280px){.dc .dc-gates{grid-template-columns:repeat(3,minmax(0,1fr))}.dc .dc-split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1020px){.dc .dc-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:660px){.dc .dc-gates{grid-template-columns:repeat(2,minmax(0,1fr))}.terminal .dc section.card{padding:12px}.dc .dc-cards{gap:8px}.terminal .wrap .dc button.dc-metric{padding:10px}.dc .dc-metric small{font-size:12px}.dc .dc-scores{gap:8px}.dc .dc-funnel small{font-size:11px}.dc .dc-tools{gap:6px}}
+@media(max-width:375px){.dc .dc-cards,.dc .dc-scores{grid-template-columns:minmax(0,1fr)}}

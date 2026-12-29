@@ -1,0 +1,38 @@
+{
+  "version": "3.0.0",
+  "source": "web/src/research.ts#groups",
+  "menu_baseline": {
+    "运行总览": ["overview"],
+    "数据管理中心": ["data-center", "market", "sources", "prices", "quality", "snapshots"],
+    "模型研发中心": ["model-center", "factors", "samples", "jobs", "models", "forecast"],
+    "策略研究与验证中心": ["validation-center", "strategy", "backtest", "profit", "shadow", "admission"],
+    "模拟交易中心": ["trading-center", "account", "plan", "signals", "journal", "risk"],
+    "系统运维中心": ["system-center", "resources", "audit", "settings"]
+  },
+  "target_secondary_count": 42,
+  "mapping_status": "缺少原始 42 项二级功能明细。仅映射基线已有路由，不能据此判定功能通过。",
+  "target_links": {
+    "综合工作台": ["overview"],
+    "数据中心": ["data-center", "market", "sources", "prices", "quality", "snapshots"],
+    "投研与因子中心": ["factors", "samples"],
+    "AI模型中心": ["model-center", "jobs", "models", "forecast"],
+    "策略与组合中心": ["strategy", "plan"],
+    "独立验证中心": ["validation-center", "backtest", "profit", "shadow", "admission"],
+    "风险管理中心": ["risk"],
+    "交易执行中心": ["trading-center", "signals"],
+    "账务与归因中心": ["account", "journal"],
+    "平台管理": ["system-center", "resources", "audit", "settings"]
+  },
+  "groups": [
+    ["市场自主感知", [["receipt", 4, "核验实际行情批次与选定摘要"], ["point_in_time", 4, "行情在预测登记前可见"]]],
+    ["AI分析及预测", [["forecast", 6, "冻结模型与前瞻预测逐笔关联"], ["actual", 6, "核对预测到期日、实现值与误差"]]],
+    ["投资机会识别", [["factors", 4, "逐项对照决策因子和预测版本"], ["opportunity", 4, "选股同时核对成本后预期收益"]]],
+    ["自主投资决策", [["sizing", 5, "复算持仓、在途委托与目标差额"], ["decision", 5, "自动决策、预测与实际委托相符"]]],
+    ["自主交易执行", [["execution", 5, "委托后出现独立可用行情并成交"], ["exit", 5, "平仓与交易复盘关联"]]],
+    ["账户及投资组合管理", [["cash", 5, "按成交和其他现金流独立复算现金"], ["positions", 5, "复算持仓、冻结与未结算资金"]]],
+    ["独立风险控制", [["order_gate", 5, "执行前检查风控及委托状态"], ["risk_reject", 4, "实际拦截不合规委托且未成交"], ["stress", 5, "极端行情及故障注入验证"]]],
+    ["自主学习及进化", [["trial", 3, "训练前冻结协议并关联完成任务及封存记录"], ["invalid_rejected", 3, "候选退化被独立验证拦截"], ["improvement", 4, "新旧版本前瞻增量达到预登记门槛"]]],
+    ["长期独立运行", [["agents", 3, "实际独立执行、权限及自动交接"], ["recovery", 3, "断点恢复、去重及预算控制"], ["continuity", 4, "连续七日关键任务无遗漏"]]],
+    ["模块衔接及决策追溯", [["event_chain", 4, "复算事件标识、时钟与交易日志摘要链"], ["lineage", 4, "真实预测至自动成交及到期核验贯通"]]]
+  ]
+}

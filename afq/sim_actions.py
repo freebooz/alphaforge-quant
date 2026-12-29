@@ -1,12 +1,12 @@
 """Effective-dated corporate actions from the existing collector and isolated replay."""
 
 from fractions import Fraction
-from decimal import Decimal, ROUND_HALF_UP
 from datetime import date
 import re
 
 from .data import digest
 from .jobs import sql
+from .sim_ledger import dividend_cents
 from .strategy_rules import encode
 
 
@@ -94,11 +94,7 @@ def dividend(engine, s, per_share, source_id, pay_date=None):
     b = engine.b
     if s not in b["positions"] or source_id in b.setdefault("dividends", {}):
         return
-    amount = int(
-        (Decimal(str(per_share)) * 100 * b["positions"][s]["qty"]).quantize(
-            Decimal("1"), rounding=ROUND_HALF_UP
-        )
-    )
+    amount = dividend_cents(b["positions"][s]["qty"], per_share)
     if amount <= 0:
         return
     if pay_date:
@@ -118,6 +114,8 @@ def pay(engine):
         if item["pay_date"] and not item["paid"] and item["pay_date"] <= b["day"]:
             item["paid"] = True
             b["credit"] -= item["amount"]
+            b["realized"] += item["amount"]
+            b["paid_dividends"] = b.get("paid_dividends", 0) + item["amount"]
             engine.cash("DIVIDEND_PAID", item["amount"], item["symbol"], source_id=key)
 
 

@@ -1,0 +1,83 @@
+import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
+import type { Api } from "./research"
+
+export type Cohort = {run_id:string;version:number;start:string;end:string;days:number;total:number;today:number;samples:number;mature_days:number}
+export type Efficiency = {
+  reviews:Record<string,{passed:number;blocked:number;last_pass?:string}>
+  windows:{days:number;done:number;failed:number;automatic:number}[]
+  warnings:string[];mean_seconds:number|null;states:Record<string,number>;monitored_run?:string;drift_limit:number;window_days:number
+}
+export type Epoch = {
+  at:string;step:number;fold:string;network:string;device:string;epoch:number;epochs:number;training:number;validation:number
+  best:number;best_loss:number;resumed:number;checkpoint:boolean;wait:number;lr:number;seconds:number;samples_per_second:number
+  remaining:number;memory_mb:number|null;gpu_mb:number|null
+}
+export type Live = {
+  task?:{id:string;note:string;expired:boolean;started:string;updated:string;retries:number;training:boolean;epochs:Epoch[]}
+  counts:Record<string,number>;enabled:boolean;allowed:boolean;configured:boolean;note:string;triggers:string[]
+  fresh:number;every?:number;day?:string;alerts:string[];age:number|null;as_of:string
+  device:{train_device?:string;training_concurrency:number;memory_mb:number|null;max_memory_mb:number;cpu_cores:number|null;cpu_limit:number;
+    gpu_available:boolean|null;gpu_name?:string;gpu_total_mb?:number;gpu_free_mb?:number;gpu_utilization?:number}
+}
+
+export function duration(seconds?:number|null){
+  if(seconds==null||!Number.isFinite(seconds))return "—"
+  const n=Math.max(0,Math.round(seconds))
+  return (n>=3600?Math.floor(n/3600)+"时":"")+(n>=60?Math.floor(n/60)%60+"分":"")+n%60+"秒"
+}
+
+// A single in-flight request per feed. Keep the last valid observation on outages.
+export function useModelFeed<T>(api:Api,path:string,interval:(v?:T)=>number,stream?:(v?:T)=>string|undefined){
+  const value=shallowRef<T>(),error=ref("")
+  let timer=0, failures=0, stopped=false, request:AbortController|undefined, retryStream=0
+  async function subscribe(url:string,signal:AbortSignal,onEvent:()=>void){
+    const response=await api<Response>(url,{signal,headers:{Accept:"text/event-stream"}})
+    if(!response.body||!response.headers.get("content-type")?.includes("text/event-stream"))throw Error("训练推送暂不可用")
+    const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
+    let buffer=""
+    try{
+      while(!signal.aborted){
+        const part=await reader.read()
+        if(part.done)break
+        buffer+=part.value
+        const messages=buffer.replaceAll("\r\n","\n").split("\n\n")
+        buffer=messages.pop()||""
+        for(const message of messages){
+          const data=message.split("\n").find(line=>line.startsWith("data:"))
+          if(!data)continue
+          value.value=JSON.parse(data.slice(5)) as T
+          error.value=""; failures=0
+          onEvent()
+        }
+      }
+    }finally{reader.cancel().catch(()=>{})}
+  }
+  async function refresh(){
+    if(request||stopped||document.hidden)return
+    window.clearTimeout(timer)
+    request=new AbortController()
+    let timeout=window.setTimeout(()=>request?.abort(),20000)
+    const url=Date.now()>=retryStream?stream?.(value.value):undefined
+    try{
+      if(url)await subscribe(url,request.signal,()=>{
+        window.clearTimeout(timeout)
+        timeout=window.setTimeout(()=>request?.abort(),12000)
+      })
+      else value.value=await api<T>(path,{signal:request.signal})
+      error.value=""; failures=0
+    }catch(e){
+      if(document.hidden||stopped)return
+      if(url)retryStream=Date.now()+60000
+      error.value=(value.value?"上次数据已过期 · ":"")+(url?"训练推送中断，已切换为轮询":e instanceof Error?e.message:"状态暂不可用")
+      if(!url)failures++
+    }finally{
+      request=undefined
+      window.clearTimeout(timeout)
+      if(!stopped)timer=window.setTimeout(refresh,Math.min(60000,interval(value.value)*2**Math.min(failures,4)))
+    }
+  }
+  function visibility(){if(document.hidden){window.clearTimeout(timer);request?.abort()}else refresh()}
+  onMounted(()=>{refresh();document.addEventListener("visibilitychange",visibility)})
+  onBeforeUnmount(()=>{stopped=true;window.clearTimeout(timer);request?.abort();document.removeEventListener("visibilitychange",visibility)})
+  return {value,error,refresh}
+}

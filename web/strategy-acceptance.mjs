@@ -52,7 +52,8 @@ try {
   };
   for(const width of [1440,390]){
     await page.setViewportSize({width,height:910});
-    await page.goto(new URL("/#/strategy",root).href);
+    const study=process.env.AFQ_RUNTIME_TEST==="isolated"&&process.env.AFQ_UI_STUDY;
+    await page.goto(new URL("/#/strategy"+(study?"?study="+study:""),root).href);
     await panel.getByText("相同约束下的策略表现").waitFor();
     await check("compare "+width);
     await tab("查看盈利验证与衰减诊断");
@@ -70,8 +71,41 @@ try {
     await tab("模拟竞争");
     await panel.getByText("模拟交易与盈利验证反馈").waitFor();
     await check("rotation "+width);
+    const listing=page.waitForResponse(r=>r.url().endsWith("/strategies/continuous")&&r.request().method()==="GET");
+    await tab("连续组合与进化");
+    const portfolios=await (await listing).json();
+    if(portfolios[0]?.sessions){
+      await panel.getByText("滚动复评",{exact:true}).waitFor();
+      const daily=await check("continuous "+width);
+      if(width<500)assert(daily.overflow>0);
+      const date=panel.locator("label").filter({hasText:"交易日"}).locator("select");
+      await date.selectOption({value:"1"});
+      await panel.getByText("滚动复评",{exact:true}).waitFor();
+      await check("continuous-first-day "+width);
+    }else if(!portfolios.length){
+      await panel.getByText(/暂无组合/).waitFor();
+    }
     await tab("进化记录");
     await check("generation "+width);
+    await tab("组合与复盘");
+    await panel.getByText("组合敞口与调仓").waitFor();
+    if (await panel.locator("summary").filter({hasText:"相关性热力图"}).count()) {
+      await panel.locator("summary").filter({hasText:"相关性热力图"}).click();
+      await panel.getByText("模拟引擎交叉核验 · 历史回放").waitFor();
+      const simRows = panel.locator("summary").filter({hasText:"模拟成交明细"});
+      if (await simRows.count()) {
+        await simRows.click();
+        await panel.getByText("成交后持仓",{exact:true}).waitFor();
+        const next=panel.getByRole("button",{name:"下一页",exact:true});
+        if(await next.count() && await next.first().isEnabled()){
+          await next.first().click();
+          await panel.getByRole("button",{name:"上一页",exact:true}).first().click();
+        }
+      }
+      await panel.getByText("机会复盘 · 反事实").waitFor();
+      const layout=await check("portfolio "+width);
+      if(width<500)assert(layout.overflow>0);
+    }
     await tab("信号与仓位");
     await panel.getByText("决策原因",{exact:true}).waitFor();
     await check("signals "+width);

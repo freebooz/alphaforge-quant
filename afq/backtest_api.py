@@ -149,7 +149,16 @@ def review(jid: str):
 
 @router.get("/{jid}")
 def report(jid: str):
-    return checked(service.get, evidence(jid)["seal"])
+    from .validation_center import historical_review
+    rec = evidence(jid)
+    data = checked(service.get, rec["seal"])
+    if data["backtest_id"] != jid or data["configuration_fingerprint"] != rec["fingerprint"]:
+        raise HTTPException(409, "回放证据与任务不匹配")
+    with jobs.connect() as db:
+        audit = historical_review(db, jid)
+    if audit and audit["seal"] == rec["seal"]:
+        data["ledger_review"] = audit
+    return data
 
 
 @router.get("/{jid}/replay/{strategy}")

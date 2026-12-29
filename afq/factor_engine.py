@@ -1,6 +1,7 @@
 """Typed, strictly trailing daily expressions. Immutable factor revisions."""
 
 import ast
+import io
 import re
 from dataclasses import dataclass
 
@@ -10,7 +11,7 @@ import pandas as pd
 from .data import atomic, digest, load, save
 
 ENGINE = "daily-3.0.1"
-HORIZONS = (1, 3, 5, 10, 20, 60)
+HORIZONS = (1, 3, 5, 10, 20, 60, 120, 250)
 # Unit exponents for price and split-adjusted shares.
 U = (0, 0)
 FIELDS = {
@@ -51,6 +52,9 @@ UNARY = {
     "csz",
     "robust",
     "winsor",
+    "minmax",
+    "iqr",
+    "madclip",
     "neg",
     "positive",
     "negative",
@@ -143,7 +147,19 @@ def parse(expr):
             u = tuple(
                 x + (-y if fn in ("div", "beta") else y) for x, y in zip(u, b.unit)
             )
-        if fn in ("rank", "csz", "robust", "pct", "z", "corr", "skew", "kurt", "sign"):
+        if fn in (
+            "rank",
+            "csz",
+            "robust",
+            "pct",
+            "z",
+            "corr",
+            "skew",
+            "kurt",
+            "sign",
+            "minmax",
+            "iqr",
+        ):
             u = U
         if fn in ("mul", "add") and a.fn == "number" and a.param[0] == int(fn == "mul"):
             return b
@@ -225,7 +241,21 @@ MACD相对值 技术分析 (ema(tr,12)-ema(tr,26))/tr
 方向量价 量价 sign(ret)*volume/mean(volume,20)
 市场趋势 市场环境 pct(market,60)
 市场波动 市场环境 std(pct(market,1),20)
-上涨比例 市场环境 breadth""".splitlines():
+上涨比例 市场环境 breadth
+跳空延续 价格动量 mean(gap,20)
+日内反转 反转 -mean(intraday,5)
+跳月动量 价格动量 lag(pct(tr,230),20)
+短长均线比 技术分析 mean(tr,5)/mean(tr,60)-1
+双均线量差 量价 mean(volume,5)/mean(volume,60)-1
+量价背离 量价 rank(pct(tr,20))-rank(pct(volume,20))
+成交额离散度 流动性 std(amount,20)/mean(amount,20)
+低流动性暴露 流动性 -rank(mean(amount,60))
+成交额趋势 流动性 mean(amount,20)/mean(amount,120)-1
+价差振幅 流动性 mean((high-low)/close,20)
+下行半方差 波动风险 mean(negative(ret)*negative(ret),60)
+收益尾部比 波动风险 quantile(ret,120,0.95)/abs(quantile(ret,120,0.05))
+市场宽度变化 市场环境 diff(mean(breadth,5),20)
+市场回撤 市场环境 market/maximum(market,120)-1""".splitlines():
         result.append(define(*row.split()))
     return result
 
@@ -294,12 +324,28 @@ def apply(n, x, y, active):
         return np.log(x.where(x > 0))
     if f == "exp":
         return np.exp(x.where(x < 700))
-    if f in ("rank", "csz", "winsor", "robust"):
+    if f in ("rank", "csz", "winsor", "robust", "minmax", "iqr", "madclip"):
         z = x.where(active)
         if f == "rank":
             return z.rank(axis=1, pct=True)
         if f == "winsor":
             return z.clip(z.quantile(0.025, axis=1), z.quantile(0.975, axis=1), axis=0)
+        if f == "minmax":
+            lo = z.min(axis=1)
+            span = z.max(axis=1) - lo
+            return z.sub(lo, axis=0).div(span.where(span > 0), axis=0)
+        if f == "iqr":
+            lo, hi = z.quantile(0.25, axis=1), z.quantile(0.75, axis=1)
+            margin = 1.5 * (hi - lo)
+            return (
+                (z.lt(lo - margin, axis=0) | z.gt(hi + margin, axis=0))
+                .astype(float)
+                .where(z.notna())
+            )
+        if f == "madclip":
+            center = z.median(axis=1)
+            spread = 3 * 1.4826 * z.sub(center, axis=0).abs().median(axis=1)
+            return z.clip(center - spread, center + spread, axis=0)
         m = z.median(axis=1) if f == "robust" else z.mean(axis=1)
         d = z.sub(m, axis=0)
         sd = d.abs().median(axis=1) * 1.4826 if f == "robust" else z.std(axis=1)
@@ -323,7 +369,12 @@ def apply(n, x, y, active):
         return divide(x - roll.mean(), roll.std())
     if f in PAIR:
         if f == "corr":
-            return roll.corr(y).clip(-1, 1)
+            result = roll.corr(y)
+            return result.where(
+                np.isfinite(result)
+                & (roll.max() > roll.min())
+                & (y.rolling(w).max() > y.rolling(w).min())
+            ).clip(-1, 1)
         cov = roll.cov(y)
         if f == "cov":
             return cov
@@ -359,7 +410,7 @@ class Store:
     """Reuse verified prefixes only. Corporate actions and recursive operators can affect the entire suffix."""
 
     def __init__(self, root, panel, active, meta):
-        self.base = root / "factor-cache" / ENGINE
+        self.base = root / "factor-cache" / ENGINE / "masked-v2"
         self.directory = self.base / meta["sha256"]
         self.fields = inputs(panel, active)
         self.active = active
@@ -369,7 +420,12 @@ class Store:
         self.previous = None
         self.meta = meta
         self.keys = pd.util.hash_pandas_object(
-            pd.concat([panel[k] for k in sorted(panel)], axis=1), index=True
+            pd.concat(
+                [panel[k] for k in sorted(panel)]
+                + [pd.DataFrame(active, index=self.index)],
+                axis=1,
+            ),
+            index=True,
         ).to_numpy()
         self.axis = list(panel["close"].columns)
         self.ref = self.base / (digest(str(self.axis).encode()) + ".json")
@@ -390,28 +446,43 @@ class Store:
             dict(rows=self.keys.tolist(), axis=self.axis, hash=self.meta["sha256"]),
         )
 
-    def read(self, folder, key):
+    def read(self, folder, key, canonical, prefix=None):
         f = folder / (key + ".parquet")
         seal = f.with_suffix(".json")
-        if (
-            not seal.exists()
-            or not f.exists()
-            or digest(f.read_bytes()) != load(seal)["sha"]
-        ):
+        try:
+            proof = load(seal)
+            length = len(self.index) if prefix is None else prefix
+            if (
+                proof["definition"] != canonical
+                or proof["axis"] != self.axis
+                or proof["rows"][:length] != self.keys[:length].tolist()
+                or digest(raw := f.read_bytes()) != proof["sha"]
+            ):
+                return None
+            frame = pd.read_parquet(io.BytesIO(raw))
+            if (
+                list(frame.columns) != self.axis[:-1]
+                or not frame.index[:length].equals(self.index[:length])
+                or (prefix is None and len(frame) != length)
+            ):
+                return None
+            return frame
+        except (OSError, ValueError, TypeError, KeyError):
             return None
-        return pd.read_parquet(f)
 
     def value(self, spec):
         n = parse(spec["expr"])
         key = spec["id"]
-        v = self.read(self.directory, key)
+        if spec["canonical"] != n.key or key != digest((ENGINE + n.key).encode())[:20]:
+            raise ValueError("因子定义与已登记版本不匹配")
+        v = self.read(self.directory, key, n.key)
         if v is not None:
             self.hits += 1
             return v
         prior = None
         if self.previous and not n.recursive:
             folder, first = self.previous
-            prior = self.read(folder, key)
+            prior = self.read(folder, key, n.key, first)
         start = 0 if prior is None else max(0, first - max(252, n.lookback))
         if start not in self.engines:
             self.engines[start] = Engine(
@@ -425,6 +496,12 @@ class Store:
         f = self.directory / (key + ".parquet")
         atomic(f, raw)
         save(
-            f.with_suffix(".json"), dict(sha=digest(raw), definition=spec["canonical"])
+            f.with_suffix(".json"),
+            dict(
+                sha=digest(raw),
+                definition=spec["canonical"],
+                axis=self.axis,
+                rows=self.keys.tolist(),
+            ),
         )
         return v

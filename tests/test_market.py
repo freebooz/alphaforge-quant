@@ -59,7 +59,12 @@ def test_incremental_groups_and_price_basis():
 
 
 def test_nightly_backfill_never_enters_order_queue(tmp_path, monkeypatch):
+    import json
     meta, cal, bars = seed(tmp_path, monkeypatch, True)
+    grant = dict(evidence="isolated nightly fixture",expires="2099-01-01T00:00:00Z",
+                 uses=["free","automated","local","retention","training","factor","validation"])
+    monkeypatch.setenv("AFQ_CENTER_ARCHIVE_DOWNLOAD","1")
+    monkeypatch.setenv("AFQ_DATA_GRANTS",json.dumps(dict(local=grant,yahoo=grant)))
     rid, _ = attach(tmp_path, monkeypatch, meta, "paper")
     cfg = automation.start(meta["snapshot"], "AFQ-LocalDaily", 1, 20)
     move_clock(monkeypatch, cal)

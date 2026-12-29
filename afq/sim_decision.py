@@ -4,7 +4,8 @@ from copy import deepcopy
 from decimal import Decimal
 from math import isfinite
 from .data import HORIZON
-from .sim_engine import totals, millis, TTL
+from .sim_engine import totals, millis, freshness
+from .policy import VERSION
 from .strategy_risk import LIMITS
 
 
@@ -33,6 +34,10 @@ def sizing(e, v):
     target = min(
         Decimal("0.09"), max(Decimal(0), Decimal(str(v.get("target_weight") or 0)))
     )
+    weight = Decimal(str((b.get("rotation") or {}).get("weight", 1)))
+    if not 0 <= weight <= 1:
+        raise ValueError("无效的策略风险权重")
+    target *= weight
     nav = totals(b)["nav"]
     intent = target_delta(b, s, int(nav * target / price))
     delta = intent["net"]
@@ -47,6 +52,35 @@ def sizing(e, v):
     return intent, delta, float(target), room
 
 
+def economics(b, v, delta):
+    """Gross forecast at decision close. Count adverse drift and round trip once."""
+    price = v["close_cents"]
+    quote = b["quotes"].get(v["symbol"], {})
+    ref = quote.get("price", price)
+    bid, ask = quote.get("bid", ref), quote.get("ask", ref)
+    units = abs(delta)
+    cost = (
+        (
+            2 * b["fee"]
+            + units
+            * (
+                2 * ((max(price, ask) * b["slip"] + 9999) // 10000)
+                + max(0, ask - bid)
+                + max(0, ref - price)
+            )
+        )
+        if units
+        else 0
+    )
+    expected = v.get("expected_return")
+    edge = (
+        expected * price * units - cost
+        if type(expected) in (float, int) and isfinite(expected)
+        else None
+    )
+    return cost, edge, 0 < bid <= ask and max(ref, ask) * 100 <= price * 102
+
+
 def assess(e, v, day, snapshot, selected, block):
     b = e.b
     s = v["symbol"]
@@ -54,35 +88,37 @@ def assess(e, v, day, snapshot, selected, block):
     intent, delta, target, room = sizing(e, v)
     t = totals(b)
     q = b["quotes"].get(s, {})
-    ref = q.get("price", price)
-    cost = (
-        2 * (b["fee"] + abs(delta) * ((price * b["slip"] + 9999) // 10000))
-        if delta
-        else 0
-    )
-    edge = float(v["expected_return"]) * price * abs(delta) - cost
+    cost, edge, valid_price = economics(b, v, delta)
     f = v.get("factor_values", {})
     checks = [
         (not block, block),
         (
-            v.get("model_version", b["version"]) == b["version"]
-            and v.get("run_id", b["model"]) == b["model"],
+            v.get("model_version") == b["version"] and v.get("run_id") == b["model"],
             "预测版本与账户不匹配",
         ),
-        (v.get("horizon", HORIZON) == HORIZON, "预测周期不匹配"),
+        (v.get("horizon") == HORIZON, "预测周期不匹配"),
         (not (day.get("model_health") or {}).get("blockers"), "模型健康检查未通过"),
         (
-            "factor_set_version" not in v
-            or (v["factor_set_version"] and f and all(isfinite(x) for x in f.values())),
+            v.get("factor_set_version") == VERSION
+            and f
+            and isinstance(f, dict)
+            and all(type(x) in (int, float) and isfinite(x) for x in f.values())
+            and bool(v.get("factor_complete", True)),
             "因子版本失效或特征缺失",
         ),
-        (v.get("probability") is None or 0 <= v["probability"] <= 1, "预测概率无效"),
+        (
+            v.get("probability") is not None and 0 <= v["probability"] <= 1,
+            "预测概率无效",
+        ),
         (
             day.get("monthly") and not day.get("forecast_risk") and v["eligible"],
             day.get("forecast_risk") or "非调仓日或不在有效成分",
         ),
         (
-            b["mode"] == "shadow" or (v["executable"] and v["quantity"] * delta > 0),
+            b["mode"] == "shadow" or (v["executable"] and v["quantity"] * delta > 0)
+            or (day.get("account_target") is True and day.get("model_state") == "paper"
+                and getattr(e,"permission","OFF") == "PAPER_ENABLED"
+                and b["mode"] in {"auto","assisted"} and (delta < 0 or v["quantity"] > 0)),
             day.get("reason") if not v["executable"] else "与策略方向不符",
         ),
         (
@@ -90,8 +126,21 @@ def assess(e, v, day, snapshot, selected, block):
             "证券暂停或存在公司行动",
         ),
         (delta <= 0 or s in selected, "未取得实时监控额度"),
-        (delta <= 0 or ref * 100 <= price * 102, "当前报价超过计划入场上限"),
-        (delta <= 0 or isfinite(edge) and edge > 0, "预期收益不足以覆盖往返成本"),
+        (
+            delta <= 0 or v.get("prediction_status", "可用") == "可用",
+            "模型弃权，禁止新增风险",
+        ),
+        (
+            q
+            and (q.get("feed") == "daily" or 0 <= b["clock"] - q["at"] <= freshness(b)),
+            "提交前行情失效",
+        ),
+        (delta <= 0 or valid_price, "当前报价超过计划入场上限或盘口异常"),
+        (
+            delta <= 0 or edge is not None and isfinite(edge) and edge > 0,
+            "预期收益不足以覆盖往返成本",
+        ),
+        (delta <= 0 or not intent["protected"], "已有保护性退出指令"),
         (delta <= 0 or not intent["pending_sell"], "存在冲突卖单"),
         (delta >= 0 or not intent["pending_buy"], "存在冲突买单"),
         (delta != 0, "已达到目标或无可用预算"),
@@ -133,7 +182,9 @@ def assess(e, v, day, snapshot, selected, block):
                 plan_loss=abs(delta) * ((price * b["stop"] + 9999) // 10000) + cost,
             ),
             expected_cost=cost,
-            expected_net=edge if delta > 0 and isfinite(edge) else None,
+            expected_net=edge
+            if delta > 0 and edge is not None and isfinite(edge)
+            else None,
         )
     )
     return dict(
@@ -171,11 +222,14 @@ def confirm(e, signal):
         quote.get("halted")
         or not quote
         or quote.get("feed") != "daily"
-        and b["clock"] - quote["at"] > TTL
+        and not 0 <= b["clock"] - quote["at"] <= freshness(b)
     ):
         raise ValueError("提交前行情失效")
-    if delta > 0 and quote["price"] * 100 > signal["close_cents"] * 102:
+    cost, edge, valid_price = economics(b, signal, delta)
+    if delta > 0 and not valid_price:
         raise ValueError("提交前价格偏离预测")
+    if delta > 0 and (edge is None or not isfinite(edge) or edge <= 0):
+        raise ValueError("提交前收益不足以覆盖最新成本")
     result = e.place(
         s,
         delta > 0,
@@ -184,8 +238,14 @@ def confirm(e, signal):
         reason=signal["reason"],
         plan=True,
     )
-    signal.update(accepted=True, order_id=result["id"], order_state=result["state"])
+    signal.update(
+        accepted=True,
+        order_id=result["id"],
+        order_state=result["state"],
+        confirmed_cost=cost,
+    )
     if delta > 0 and result["state"] == "ACCEPTED":
         o = b["orders"][result["id"]]
         o["entry_ceiling"] = (signal["close_cents"] * 102) // 100
+        o["factor_version"] = signal["factor_set_version"]
     return result

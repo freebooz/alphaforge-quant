@@ -1,3 +1,33 @@
+:root {
+  color-scheme: dark;
+  --canvas: #020e22;
+  --bar: #061831;
+  --panel: #071b38;
+  --surface: linear-gradient(122deg, #0a244c, #071b38 58%, #081e40);
+  --panel-line: #315888;
+  --control: #0b2549;
+  --table-head: #11305b;
+  --selected: #104a8160;
+  --primary: linear-gradient(#1b70df, #0a50be);
+  --primary-line: #429fff;
+  --nav-active: linear-gradient(96deg, #1655b4c4, #0b3f824d);
+  --link: #79d3ff;
+  --ice: #59e8ff;
+  --blue: #64b7ff;
+  --text: #f2f7ff;
+  --muted: #b6ceec;
+  --sub: #a2bbda;
+  --line: #20426b;
+  --edge: #386295;
+  --red: #ff9d96;
+  --mint: #55e6c8;
+  --amber: #ffd391;
+  --danger: #a12538;
+  --danger-tint: #4b283966;
+  --trade: #d5bcff;
+  --trade-bg: #261e45;
+  --trade-line: #7659a6;
+}
 * {
   box-sizing: border-box;
 }
@@ -7,13 +37,13 @@ body {
     "Microsoft YaHei",
     system-ui,
     sans-serif;
-  background: #f4f6f8;
-  color: #1b3342;
+  background: var(--canvas);
+  color: var(--text);
   font-variant-numeric: tabular-nums;
 }
 header {
-  background: white;
-  border-bottom: 1px solid #e1e7ed;
+  background: var(--bar);
+  border-bottom: 1px solid var(--line);
 }
 .wrap {
   max-width: 1220px;
@@ -38,9 +68,11 @@ header {
   gap: 6px;
 }
 .brand span,
-.plus,
 summary {
-  color: #06786a;
+  color: var(--link);
+}
+.plus {
+  color: var(--mint);
 }
 header .top {
   min-height: 70px;
@@ -58,13 +90,13 @@ h2 {
 }
 small {
   font-size: 12px;
-  color: #617385;
+  color: var(--sub);
 }
 .badge,
 .notice,
 .focus {
-  background: #e4f5ee;
-  color: #146553;
+  background: var(--selected);
+  color: var(--ice);
 }
 .badge,
 .verdict {
@@ -74,19 +106,19 @@ small {
 }
 .card {
   padding: 17px;
-  background: white;
+  background: var(--surface);
   border-radius: 13px;
-  border: 1px solid #e0e7ec;
+  border: 1px solid var(--panel-line);
   margin-bottom: 13px;
   min-width: 0;
 }
 .archive {
   font-size: 13px;
-  color: #516777;
+  color: var(--sub);
   padding: 14px 20px;
 }
 .archive b {
-  color: #07695f;
+  color: var(--link);
 }
 .kpis,
 .grid {
@@ -111,10 +143,10 @@ input,
 select {
   font: inherit;
   padding: 9px 14px;
-  border: 1px solid #d1dbe2;
+  border: 1px solid var(--edge);
   border-radius: 7px;
-  background: white;
-  color: inherit;
+  background: var(--control);
+  color: var(--text);
 }
 button,
 summary,
@@ -122,7 +154,7 @@ select {
   cursor: pointer;
 }
 button {
-  background: #087969;
+  background: var(--primary);
   color: #fff;
   border: 0;
   font-weight: 600;
@@ -135,8 +167,8 @@ button:disabled {
   cursor: wait;
 }
 .plain {
-  color: #04776c;
-  background: #edf7f5;
+  color: var(--text);
+  background: var(--control);
   padding: 6px 10px;
 }
 input[type="number"] {
@@ -163,16 +195,16 @@ input[type="number"] {
 .segment {
   gap: 4px;
   padding: 4px;
-  background: #e6ecef;
+  background: var(--table-head);
   border-radius: 10px;
 }
 .segment button {
-  color: #51647a;
+  color: var(--sub);
   background: transparent;
 }
 .segment .chosen {
-  color: #0f7166;
-  background: white;
+  color: var(--text);
+  background: var(--primary);
 }
 .scroll {
   overflow: auto;
@@ -186,7 +218,7 @@ td,
 th {
   text-align: right;
   padding: 11px 10px;
-  border-bottom: 1px solid #ebeff2;
+  border-bottom: 1px solid var(--line);
 }
 td:first-child,
 th:first-child {
@@ -194,16 +226,16 @@ th:first-child {
 }
 th {
   font-weight: 500;
-  color: #667e90;
+  color: var(--muted);
   font-size: 13px;
 }
 .minus {
-  color: #b53c3c;
+  color: var(--red);
 }
 .verdict,
 .alert {
-  color: #9f421c;
-  background: #fff0e6;
+  color: var(--red);
+  background: var(--danger-tint);
   display: inline-block;
 }
 .alert,
@@ -216,7 +248,7 @@ th {
 }
 hr {
   border: 0;
-  border-top: 1px solid #e7ebed;
+  border-top: 1px solid var(--line);
 }
 p {
   line-height: 1.8;

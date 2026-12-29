@@ -1,6 +1,8 @@
 //! Shares and cent-denominated balances only. Reject overflow and short positions.
+mod gpu;
 mod historical;
 mod profit;
+mod resources;
 #[no_mangle]
 pub extern "C" fn target(nav: i64, price: i64, weight: i64, limit: i64) -> i64 {
     if nav <= 0 || price <= 0 || !(1..=10_000).contains(&limit) || !(0..=limit).contains(&weight) {
@@ -69,9 +71,30 @@ pub extern "C" fn protection(prior: i64, cost: i64, peak: i64, stop: i64, trail:
     prior.max(floor(cost, stop)).max(floor(peak, trail))
 }
 
+/// Maximum additional long weight under a portfolio variance ceiling.
+/// Treat any invalid covariance or existing breach as a veto on new exposure.
+#[no_mangle]
+pub extern "C" fn variance_room(current: f64, cross: f64, asset: f64, cap: f64) -> f64 {
+    if ![current, cross, asset, cap].iter().all(|x| x.is_finite())
+        || current < 0.0 || current >= cap || asset <= 0.0 || cap > 1.0
+        || cross * cross > current * asset + 1e-12
+    {
+        return 0.0;
+    }
+    let room = ((cross * cross + asset * (cap - current)).sqrt() - cross) / asset;
+    room.clamp(0.0, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn incremental_variance() {
+        assert!((variance_room(0.01, 0.02, 0.04, 0.0225) - 0.25).abs() < 1e-10);
+        assert_eq!(variance_room(0.01, 1.0, 0.04, 0.0225), 0.0);
+        assert_eq!(variance_room(0.02, 0.0, 0.04, 0.01), 0.0);
+        assert_eq!(variance_room(0.0, f64::NAN, 0.04, 0.01), 0.0);
+    }
     #[test]
     fn stop_and_risk_are_monotonic() {
         assert_eq!(protection(0, 10000, 12000, 400, 500), 11400);

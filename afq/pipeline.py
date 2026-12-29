@@ -75,7 +75,7 @@ PROTOCOL = {
     "gross_budget": GROSS,
     "max_participation_adv20": ADV,
     "evaluation": "expanding 3 x 252 sessions, then 126 sessions replay",
-    "rule": "non-degenerate direction above majority, positive excess and 95% lower bound above zero, risk and ledger pass, >=126 prospective sessions, manual review",
+    "rule": "non-degenerate direction above majority, positive excess and 95% lower bound above zero, risk and ledger pass, >=252 prospective sessions, manual review",
 }
 LIMITATIONS = [
     "训练、校准、排名与评估使用决策当日成分。固定候选池仍有选样偏差，缺少退市结算时不得外推。",
@@ -110,6 +110,7 @@ def fit_once(
     resume,
     plan,
     progress,
+    on_epoch=None,
 ):
     started = time.perf_counter()
     dates = cal.index
@@ -152,13 +153,22 @@ def fit_once(
             "sessions": dates[train].strftime("%Y-%m-%d").tolist(),
         }
     model.window = plan["window"]
-    model.telemetry = lambda row: progress(
-        f"{tag} · {row['device']} · Epoch {row['epoch']}/{row['epochs']} · "
-        f"训练 {row['training']:.5f} · 验证 {row['validation']:.5f} · "
-        f"最佳 {row['best']} · {row['samples_per_second']:.0f} 样本/秒 · "
-        f"本折剩余约 {row['seconds'] * (row['epochs'] - row['epoch']):.0f} 秒"
-        + (f" · {row['gpu_mb']} MiB" if row["gpu_mb"] is not None else "")
-    )
+    def emit_epoch(row):
+        net = row.get("network", "tcn")
+        remaining = round(row["seconds"] * (row["epochs"] - row["epoch"]))
+        note = (
+            f"{tag} · {net} · {row['device']} · Epoch {row['epoch']}/{row['epochs']} · "
+            f"训练 {row['training']:.5f} · 验证 {row['validation']:.5f} · "
+            f"最佳 {row['best']} · {row['samples_per_second']:.0f} 样本/秒 · "
+            f"当前网络剩余约 {remaining} 秒"
+            + (f" · {row['gpu_mb']} MiB" if row["gpu_mb"] is not None else "")
+        )
+        if on_epoch:
+            on_epoch(note, dict(row, fold=tag, network=net, remaining=remaining))
+        else:
+            progress(note)
+
+    model.telemetry = emit_epoch
     if resume:
         from .checkpoints import EpochCheckpoint
 
@@ -176,6 +186,12 @@ def fit_once(
             ),
         )
     model.fit(x, y, train, val, calibration, epochs, seed, check, active=active)
+    if plan.get("network"):
+        from .model_temporal import train_expert,train_mix
+        from .model_statistics import fit as fit_statistics
+        fit_statistics(model,x,y,train,val,active,check)
+        train_expert(model,x,y,train,val,epochs,seed,check,active,plan,resume,previous is not None)
+        train_mix(model,x,y,calibration[active[calibration].any(1)],active,plan)
     model.targets = fit_targets(
         x, targets, active, names, int(ids[0]), plan=plan, check=check
     )
@@ -220,6 +236,8 @@ def fit_once(
         "model": tag,
         "boundaries": boundaries,
         "parameters": meta["parameters"],
+        "sequence": meta.get("sequence"),
+        "mixture": meta.get("mixture"),
         "resources": model.resources,
         "fit_seconds": fit_seconds,
         "predict_seconds": predict_seconds,
@@ -282,8 +300,10 @@ def research(
     annual_cost_usd=None,
     window=WINDOW,
     band_bp=12,
+    network=None,
     progress=print,
     check=lambda: None,
+    on_epoch=None,
 ):
     if os.environ.get("AFQ_MODE", "paper") not in ("research", "paper"):
         raise ValueError("仅允许研究和本地模拟")
@@ -297,6 +317,8 @@ def research(
     out.mkdir(parents=True, exist_ok=False)
     progress("正在校验快照")
     raw, meta = snapshot(root, local, offline)
+    from . import center_rights
+    center_rights.snapshot(meta,"training","validation","factor",root=root)
     if trial:
         from .trials import protected
 
@@ -309,7 +331,11 @@ def research(
             or trial["spec"].get("rules") != competition.RULES
         ):
             raise ValueError("模型竞赛未按研究协议登记")
-    plan = learning.recipe(window, band_bp)
+    plan = learning.recipe(window, band_bp,network)
+    if network is not None:
+        center_rights.snapshot(meta,"backtest",root=root)
+        if len(raw)//len(meta["symbols"])<2100:
+            raise ValueError("V5 长周期训练与隔离校准至少需要 2100 个交易日")
     if trial and trial["spec"].get("learning") != plan:
         raise ValueError("时序训练方案与登记不符，请按当前版本重新登记")
     if trial:
@@ -375,6 +401,8 @@ def research(
         )
     contract = dict(
         PROTOCOL,
+        feature_version=plan["version"],
+        label_version="open-path-risk-v5" if plan.get("network") else PROTOCOL["label_version"],
         learning=plan,
         window=window,
         trial=trial,
@@ -436,6 +464,7 @@ def research(
         lineage,
         resume=resume,
         plan=plan,
+        on_epoch=on_epoch,
     )
     tests, paper, interval = evaluate_strategies(
         out, panel, predictions, extra, first, historical, len(dates), progress, check
@@ -526,7 +555,7 @@ def research(
         "models": models,
         "diagnostics": overall,
         "competition": contest,
-        "limits": LIMITATIONS,
+        "limits": [*LIMITATIONS[:2],"20 日交易模型按市场状态融合同期验证的四类模型。其他周期使用独立回归与方向分类。外部事件只做影子对照，不参与准入。",*LIMITATIONS[3:]] if plan.get("network") else LIMITATIONS,
         "gate": result,
         "reconciled": joined,
         "forward_days": 0,
@@ -568,6 +597,7 @@ def train_models(
     *,
     resume=None,
     plan,
+    on_epoch=None,
 ):
     dates = cal.index
     predictions = competition.baselines(x, names, seed)
@@ -598,6 +628,7 @@ def train_models(
             resume=resume,
             plan=plan,
             progress=progress,
+            on_epoch=on_epoch,
         )
         for k, v in outputs.items():
             if k not in predictions:
@@ -627,6 +658,7 @@ def train_models(
         resume=resume,
         plan=plan,
         progress=progress,
+        on_epoch=on_epoch,
     )
     models.append(info)
     extra = {k: v.copy() for k, v in predictions.items()}

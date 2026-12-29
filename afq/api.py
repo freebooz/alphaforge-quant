@@ -4,7 +4,6 @@ import asyncio
 import json
 import os
 import re
-import shutil
 import sys
 import time
 from pathlib import Path
@@ -21,9 +20,13 @@ from fastapi import (
     Response,
 )
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
 from . import jobs, paper_api, automation, auto_api, market, center, center_api, center_push
+from . import (factor_api, strategy_api, backtest_api, profit_api, autonomous_api,
+               runtime_api, sim_api, center_bars)
 from .access import development, authenticate as authorize
+from . import portfolio_view, validation_kpis, resources
 from .data import load, save, atomic, digest, utc, snapshot as create_snapshot
 from starlette.concurrency import run_in_threadpool
 
@@ -33,6 +36,8 @@ async def lifespan(_app):
     jobs.check_mode()
     from . import sim_runtime, sim_store
     sim_store.guard()
+    from . import trading_control
+    trading_control.startup()
     from . import sim_broker
     comparison = sim_broker.setup()
     stop = asyncio.Event()
@@ -40,6 +45,7 @@ async def lifespan(_app):
     collector = asyncio.create_task(market.serve(stop))
     workers = [asyncio.create_task(center.serve(stop, fast)) for fast in (False, True)]
     workers.append(asyncio.create_task(center_push.serve(stop)))
+    workers.append(asyncio.create_task(center_api.center_kpis.serve(stop)))
     if os.getenv("AFQ_DELAYED_SIP") == "1":
         workers.append(asyncio.create_task(center_push.serve(stop, "delayed_sip")))
     workers.append(asyncio.create_task(sim_runtime.serve(stop)))
@@ -58,6 +64,12 @@ async def lifespan(_app):
 app = FastAPI(title="AlphaForge Quant", version="1.2.0", lifespan=lifespan)
 
 
+@app.exception_handler(jobs.DatabaseUnavailable)
+async def database_unavailable(_request: Request, _exc: jobs.DatabaseUnavailable):
+    return JSONResponse({"detail":"数据库暂不可用，请稍后重试"}, status_code=503,
+                        headers={"Retry-After":"10"})
+
+
 @app.get("/health/live")
 def live():
     return {"alive": True, "live_trading": False}
@@ -68,6 +80,7 @@ def ready():
     try:
         with jobs.connect() as db:
             jobs.sql(db, "SELECT 1 FROM jobs LIMIT 1")
+            jobs.sql(db, "SELECT 1 FROM runtime_system CROSS JOIN runtime_trade LIMIT 1")
         if not development() and len(os.getenv("AFQ_TOKEN", "")) < 24:
             raise ValueError("token missing")
     except Exception:
@@ -85,6 +98,7 @@ api = APIRouter(prefix="/api/v1", dependencies=[Depends(authorize)])
 
 class Run(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    network: str | None = Field(default=None,max_length=32)
     epochs: int = Field(5, ge=1, le=50)
     window: int = Field(60,ge=5,le=60)
     band_bp: int = Field(12,ge=12,le=500)
@@ -109,6 +123,8 @@ def submit(
             if body.archive:
                 raise ValueError("请选择单一数据来源")
             info = snapshot(body.snapshot_id)
+            if body.network and info["rows"]//len(info["symbols"])<2100:
+                raise ValueError("V5 长周期训练至少需要 2100 个交易日")
             if info["rows"] // len(info["symbols"]) < 1437:
                 raise ValueError("所选快照不足 1437 个交易日")
             if len(info["symbols"]) > 32:
@@ -116,6 +132,8 @@ def submit(
             local = str(jobs.ROOT / "snapshots" / body.snapshot_id / "bars.parquet")
         if body.archive:
             from .history import research_inputs
+            from .center_rights import archive
+            archive("factor","training")
 
             local = str(research_inputs(jobs.ROOT))
         jid = jobs.submit(
@@ -125,6 +143,7 @@ def submit(
             local,
             annual_cost_usd=body.annual_cost_usd,
             window=body.window,band_bp=body.band_bp,
+            network=body.network,
         )
     except ValueError as exc:
         raise HTTPException(409, str(exc)) from exc
@@ -252,13 +271,15 @@ def operating_costs(run: str | None = None):
 def workbench(request: Request):
     from .profit_watch import tasks
     from .execution import CORE
-    from .policy import FORWARD_MIN, VERSION
+    from .policy import VERSION
+    from .validation_protocol import LONG_TERM
 
-    try:
-        age = max(0, int(time.time() - load(jobs.ROOT / "worker.json")["time"]))
-    except (OSError, ValueError, TypeError, KeyError):
-        age = None
+    from automation.gate import age as worker_age, current_rule
     with jobs.connect() as db:
+        try:
+            age = worker_age(current_rule(db), time.time(), load(jobs.ROOT / "worker.json")["time"])
+        except (OSError, ValueError, TypeError, KeyError, OverflowError, SyntaxError):
+            age = None
         active = jobs.sql(
             db,
             "SELECT 1 FROM jobs WHERE state='running' AND lease>? LIMIT 1",
@@ -276,12 +297,12 @@ def workbench(request: Request):
         "version": app.version,
         "protocol": VERSION,
         "storage": "PostgreSQL" if os.environ.get("AFQ_DB_HOST") else "SQLite",
-        "free_bytes": shutil.disk_usage(jobs.ROOT).free,
+        "free_bytes": resources.native.free_bytes(jobs.ROOT),
         "worker_age": age,
         "active_lease": bool(active),
         "python": sys.version.split()[0],
         "rust": bool(CORE),
-        "required_days": FORWARD_MIN,
+        "required_days": LONG_TERM,
         "registry": [dict(row) for row in registry],
     }
 
@@ -301,26 +322,7 @@ def workbench_audit():
 
 @api.get("/operations")
 def operations():
-    """Report the container limits rather than the Docker VM's total memory."""
-    cgroup = Path("/sys/fs/cgroup")
-    cpu_limit = memory_mb = None
-    try:
-        quota, period = (cgroup / "cpu.max").read_text().split()
-        if quota != "max" and int(period) > 0:
-            cpu_limit = round(int(quota) / int(period), 2)
-    except (OSError, ValueError):
-        pass
-    try:
-        memory_mb = int((cgroup / "memory.max").read_text()) // 2**20
-    except (OSError, ValueError):
-        pass
-    from .resources import status
-
-    info = status(jobs.ROOT)
-    info.update(container_memory_mb=memory_mb, container_cpus=cpu_limit)
-    if cpu_limit is not None:
-        info["cpu_limit"] = min(info["cpu_limit"] or cpu_limit, cpu_limit)
-    return info
+    return resources.status(jobs.ROOT)
 
 
 @api.get("/data/dynamic")
@@ -359,6 +361,75 @@ def issues():
         reverse=True,
     )
     return [dict(id=p.stem, error=load(p).get("error", "需复核")) for p in files[:50]]
+
+
+@api.get("/model-center")
+def model_center_summary():
+    from .model_center import overview
+    return overview()
+
+
+@api.get("/model-center/training/live")
+def training_live():
+    from .model_runtime import live
+    return live()
+
+
+@api.get("/model-center/training/events")
+async def training_events(request: Request):
+    from fastapi.responses import StreamingResponse
+    from .model_runtime import live
+
+    async def generate():
+        # Close an idle stream and periodically reauthenticate active subscribers.
+        # No database connection is held during a network write or sleep.
+        for _ in range(60):
+            if await request.is_disconnected():
+                break
+            state = await run_in_threadpool(live)
+            yield "event: training\ndata: " + json.dumps(state, allow_nan=False) + "\n\n"
+            if not state["task"]:
+                break
+            await asyncio.sleep(3)
+
+    return StreamingResponse(generate(), media_type="text/event-stream",
+        headers={"Cache-Control":"no-store", "X-Accel-Buffering":"no"})
+
+
+@api.get("/model-center/training/{jid}/metrics")
+def training_metrics(jid: str):
+    from .model_runtime import epoch_history
+    with jobs.connect() as db:
+        row = jobs.sql(db, "SELECT state,owner,run_id FROM jobs WHERE id=?", (jid,)).fetchone()
+        if not row:
+            raise HTTPException(404, "训练任务不存在")
+        attempt = row["run_id"] or row["owner"]
+        if not attempt:
+            last = jobs.sql(db, """SELECT attempt FROM model_training_epochs
+                WHERE job_id=? ORDER BY recorded_at DESC LIMIT 1""", (jid,)).fetchone()
+            attempt = last["attempt"] if last else None
+        return dict(id=jid, state=row["state"], epochs=epoch_history(db,jid,attempt))
+
+
+@api.get("/model-center/quality")
+def model_quality(rid:str, horizon:int=20, scope:str="historical", window:int=60,
+                  regime:int=-1, compare:str|None=None):
+    from .model_quality import quality
+    report = checked(rid)
+    previous = (report if rid==compare else checked(compare)) if compare else None
+    try:
+        return quality(report,horizon,scope,window,regime,previous)
+    except (ValueError,OSError,KeyError,AssertionError,TypeError,ArithmeticError) as exc:
+        raise HTTPException(409,str(exc) if isinstance(exc,ValueError) else "模型质量证据无法复核") from exc
+
+
+@api.get("/models/{rid}/diagnostics")
+def model_diagnostics(rid:str,horizon:int=20,scope:str="historical",symbol:str|None=None):
+    from .model_center import diagnostics
+    try:
+        return diagnostics(checked(rid),horizon,scope,symbol)
+    except (ValueError,OSError,KeyError) as exc:
+        raise HTTPException(409,str(exc) if isinstance(exc,ValueError) else "诊断证据不可用") from exc
 
 
 @api.get("/models/{rid}")
@@ -566,6 +637,8 @@ def training_dataset(request:Dataset):
         if start>=end or protected(request.start,request.end):
             raise ValueError("区间无效或与独立终检重叠")
         frame,meta=reopen(jobs.ROOT,request.snapshot_id)
+        from .center_rights import snapshot as require_snapshot
+        require_snapshot(meta,"factor","training")
         symbols=sorted(set(request.symbols))
         if (len(symbols)!=len(request.symbols) or "SPY" in symbols or
             not set(symbols)<=set(meta["symbols"]) or request.start<meta["start"] or request.end>meta["end"]):
@@ -598,6 +671,7 @@ def snapshots():
             k: m.get(k)
             for k in (
                 "snapshot",
+                "created",
                 "source",
                 "start",
                 "end",
@@ -657,22 +731,17 @@ def evidence(rid: str):
     )
 
 
-from . import factor_api
-
-from . import strategy_api
-
-from . import backtest_api
-from . import profit_api
-
+api.include_router(runtime_api.router)
+api.include_router(autonomous_api.router)
 api.include_router(profit_api.router)
 api.include_router(backtest_api.router)
 api.include_router(strategy_api.router)
+api.include_router(portfolio_view.router)
+api.include_router(validation_kpis.router)
 api.include_router(factor_api.router)
-from . import sim_api
 api.include_router(sim_api.router)
 api.include_router(paper_api.router)
 api.include_router(auto_api.router)
-from . import center_bars
 api.include_router(center_api.router)
 api.include_router(center_bars.router)
 app.include_router(api)

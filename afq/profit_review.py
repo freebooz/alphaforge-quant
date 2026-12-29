@@ -22,6 +22,7 @@ def audit_ledger(days, row, config, check=lambda: None):
     problems = set()
     balances = Counter()
     fees = Counter()
+    charged = set()
     trips = []
     symbols = set()
     count = cost = fills = 0
@@ -55,6 +56,8 @@ def audit_ledger(days, row, config, check=lambda: None):
                     isolated[symbol] = dict(
                         day=d["day"], reason=event["reason"], value=event["value"] / 100
                     )
+                if status == "VOLUME_BREACH":
+                    problems.add("成交量超过日终实际成交参与率上限")
                 if status == "RISK_CHECK" and frozen is None:
                     frozen = d["day"]
                 if status == "DIVIDEND_RECEIVABLE":
@@ -71,8 +74,13 @@ def audit_ledger(days, row, config, check=lambda: None):
                 if event["qty"] > 0 and frozen:
                     problems.add("风控冻结后仍有新增成交")
                 amount = event["commission"] + event["execution_cost"]
+                due = config["fee"]
+                if event.get("version", 0) >= 5:
+                    if event["id"] in charged:
+                        due = 0
+                    charged.add(event["id"])
                 if (
-                    event["commission"] != config["fee"]
+                    event["commission"] != due
                     or not event["qty"]
                     or event["price"] <= 0
                     or (event["price"] - event["reference"]) * event["qty"]
@@ -120,6 +128,8 @@ def audit_ledger(days, row, config, check=lambda: None):
 
 
 def fold_issues(days, folds):
+    if not days or any(b <= a for a, b in zip(days, days[1:])):
+        return ["样本外交易日重复或错序"]
     if not folds:
         return []
     offset = 0
@@ -174,6 +184,13 @@ def review(name, report, probes, expenses, attempts, config, check):
         days, row, c, check
     )
     invalid.extend(fold_issues(days, report["folds"]))
+    from .independent_ledger import verify_history
+    ledger = verify_history(days, c, row, (d for part in row["ledger"] for d in history.get(part)))
+    if row.get("independent") != ledger or not (report.get("causality") or {}).get("passed"):
+        invalid.append("独立复算或截断未来数据核验缺失")
+    invalid.extend(x for x in ledger["invalid_reasons"] if x not in invalid)
+    if name in AI and not report["folds"]:
+        invalid.append("模型缺少样本外验证折")
     plan = report["plan"]
     if (
         c["settlement"] != "historical"
@@ -252,6 +269,7 @@ def review(name, report, probes, expenses, attempts, config, check):
             x["trades"]
             and not x["frozen"]
             and not x["unresolved"]
+            and not x.get("volume_breaches")
             and x["net_return"] > 0
             and x["max_drawdown"] < limit
         )
@@ -296,8 +314,9 @@ def review(name, report, probes, expenses, attempts, config, check):
         overfit=isolated,
         bear_loss=(lower["net"] or 0) <= -limit,
         stress_ready=len(scenarios) >= 5 and simulation is not None,
-        stress_breach=any(x["max_drawdown"] >= limit for x in scenarios)
-        or any(x["drawdown"] >= limit for x in strategy["crisis_probes"].values()),
+        stress_breach=any(x["max_drawdown"] >= limit or x.get("volume_breaches") for x in scenarios)
+        or any(x["drawdown"] >= limit or x.get("volume_breaches")
+               for x in strategy["crisis_probes"].values()),
         stress_fraction=sum(map(viable, scenarios)) / len(scenarios)
         if scenarios
         else None,
@@ -325,12 +344,18 @@ def review(name, report, probes, expenses, attempts, config, check):
         instantaneous={
             "market_5": -0.05 * peak,
             "market_10": -0.1 * peak,
+            "market_30": -0.3 * peak,
+            "market_50": -0.5 * peak,
             "single_20": -0.20 * worst,
+            "single_total_loss": -worst,
         },
         basis="按历史最高敞口、从净值峰值开始静态估算；成本边界固定成交，不是保证止损价或真实容量",
     )
     return dict(
         name=NAMES[name],
+        ledger_verification=ledger,
+        invalid_reasons=invalid,
+        evidence_type=plan.get("evidence_type"),
         strategy_id=name,
         strategy_version=plan["strategy_version"],
         metrics=m,

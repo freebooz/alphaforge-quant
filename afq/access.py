@@ -10,6 +10,7 @@ TOKENS = {
     "viewer": "AFQ_VIEWER_TOKEN",
     "validator": "AFQ_VALIDATOR_TOKEN",
     "risk": "AFQ_RISK_TOKEN",
+    "trader": "AFQ_TRADER_TOKEN",
 }
 
 
@@ -43,11 +44,24 @@ def authenticate(request: Request, authorization: str = Header(default="")):
     request.state.role = role
     if request.method != "GET":
         allowed = {"research", "dev"}
-        if request.url.path.rstrip("/").endswith("/review"):
+        path = request.url.path.rstrip("/")
+        if path.startswith("/api/v1/runtime/"):
+            allowed = {"research", "dev"}
+        elif path.startswith("/api/v1/trading/"):
+            allowed = {"trader", "dev"}
+            if path.endswith(("/disable", "/emergency")):
+                allowed.update({"risk","research"})
+        elif path == "/api/v1/simulation/accounts":
+            allowed.add("trader")
+        elif path.startswith("/api/v1/simulation/accounts/") and path.endswith(("/orders","/action")):
+            allowed = {"trader","dev"}
+        elif path.endswith("/review"):
             allowed = {"validator"}
         elif request.url.path.rstrip("/").endswith(("/rollback", "/resume")):
             allowed = {"risk"}
         elif request.url.path.endswith("/freeze"):
+            allowed.add("risk")
+        elif request.url.path.rstrip("/").endswith("/autonomous/control"):
             allowed.add("risk")
         if role not in allowed:
             raise HTTPException(403, "当前身份没有该操作权限")

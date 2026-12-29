@@ -1,4 +1,4 @@
-"""Independent ceilings for V3. A rule can only request less exposure."""
+"""Independent ceilings. A rule can only request less exposure."""
 
 from dataclasses import dataclass
 from math import ceil, isfinite
@@ -26,6 +26,12 @@ class Limits:
     gap: int = 200
     max_cost: int = 30
     participation: float = 0.001
+    names: int = 10
+    turnover: float = 0.40
+    beta: float = 0.85
+    factor: float = 0.35
+    volatility: float = 0.16
+    stress_volatility: float = 0.24
 
 
 LIMITS = Limits()
@@ -89,7 +95,7 @@ def brake(nav, peak, prior, week, month, streak, emergency=False):
 class Budget:
     """Reserve sequentially, never spend proceeds of proposed sales."""
 
-    def __init__(self, nav, cash, values, risks, sectors, corr, scale):
+    def __init__(self, nav, cash, values, risks, sectors, corr, scale, market=None):
         self.nav = nav
         self.cash = cash - ceil(nav * LIMITS.reserve)
         self.values = list(values)
@@ -98,6 +104,9 @@ class Budget:
         self.corr = corr
         self.scale = scale
         self.orders = 0
+        self.market = market
+        self.initial = sum(values)
+        self.reductions = 0
 
     def request(self, i, ask, loss, capacity, target, fee):
         if self.orders >= LIMITS.max_orders:
@@ -121,6 +130,16 @@ class Budget:
             "相关性集中": int(nav * LIMITS.correlated) - cluster,
             "最低现金保留": self.cash - fee,
         }
+        if self.market is not None:
+            if not self.values[i] and sum(x > 0 for x in self.values) >= LIMITS.names:
+                return 0, "持仓数量已满"
+            rooms["调仓换手限制"] = (
+                int(nav * LIMITS.turnover)
+                - sum(self.values)
+                + self.initial
+                - self.reductions
+            )
+            rooms.update(self.market.room(i, self.values, nav, self.scale))
         why = min(rooms, key=rooms.get)
         room = rooms[why]
         if room < ask:

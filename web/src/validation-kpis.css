@@ -1,0 +1,86 @@
+.terminal .validation-kpis {
+  --kpi-gap: 14px;
+  gap: var(--kpi-gap);
+  min-width: 0;
+  grid-template-columns: minmax(0,1fr);
+  container-type: inline-size;
+  scroll-margin-top: 80px;
+}
+.validation-kpis .card,.validation-kpis h1,.validation-kpis h2 { margin:0; min-width:0 }
+.validation-kpis h1 { font-size:clamp(20px,2vw,27px); letter-spacing:.02em }
+.validation-kpis .card h2 { font-size:17px }
+.validation-kpis .top { flex-wrap:wrap; gap:10px }
+.validation-kpis .top + .scroll,.validation-kpis .top + .row {margin-top:14px}
+.validation-kpis .kpi-nav { display:flex;flex-wrap:wrap;gap:6px 20px }
+.validation-kpis .kpi-nav a {color:var(--link);text-decoration:none;padding-block:3px;white-space:nowrap}
+.validation-kpis .kpi-nav a:hover { text-decoration:underline }
+.validation-kpis .kpi-nav span { color:var(--sub) }
+.validation-kpis .kpi-grid { display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px }
+.terminal .wrap .validation-kpis button:is(.metric,.track) {
+  display:grid;grid-template-columns:minmax(0,1fr);justify-content:stretch;justify-items:stretch;
+  align-items:center;white-space:normal;text-align:left;height:auto;padding:13px 15px;gap:4px
+}
+.terminal .wrap .validation-kpis button.metric {min-height:106px}
+.terminal .wrap .validation-kpis button.metric strong {line-height:1.35}
+.terminal .wrap .validation-kpis button.metric span {color:var(--muted)}
+.terminal .wrap .validation-kpis .metric svg {width:25%;height:30px}
+.terminal .wrap .validation-kpis .metric:has(strong.long-value) svg {display:none}
+.validation-kpis button.metric {
+  position:relative;display:grid;grid-template-rows:auto 1fr auto;align-items:center;gap:5px;
+  color:var(--text);background:var(--surface);border:1px solid var(--panel-line);border-radius:10px;
+  padding:14px 16px;min-width:0;text-align:left;white-space:normal;line-height:1.4;font-size:14px;
+  font-weight:500;box-shadow:0 3px 8px #0001;overflow-wrap:anywhere
+}
+.validation-kpis button.important { background:linear-gradient(128deg,#103264,var(--panel));border-top:2px solid var(--primary-line) }
+.validation-kpis button.metric:hover,.validation-kpis button.track:hover {border-color:var(--link);background:var(--control)}
+.validation-kpis button:is(.metric,.track):focus-visible {outline:2px solid var(--link);outline-offset:1px}
+.validation-kpis .metric i {font-style:normal;color:var(--sub);float:right}
+.validation-kpis .metric strong {font-size:clamp(20px,2.1cqw,30px);font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.validation-kpis .metric.important strong {color:var(--ice)}
+.validation-kpis .metric small,.validation-kpis .scope-note {font-size:12px;color:var(--muted);white-space:normal}
+.validation-kpis .metric svg {width:28%;height:35px;position:absolute;top:50%;transform:translateY(-50%);right:14px}
+.validation-kpis .metric polyline {stroke:var(--blue);fill:none;stroke-width:2}
+.validation-kpis .kpi-scope {grid-column:1/-1;padding:8px 0 0}
+.validation-kpis .kpi-filters {display:flex;flex-wrap:wrap;gap:10px}
+.validation-kpis .kpi-filters label {flex:1 1 130px;display:grid;min-width:0;gap:4px;font-size:12px;color:var(--sub)}
+.validation-kpis .kpi-filters label:nth-child(2),.validation-kpis .kpi-filters label:nth-child(3){flex-grow:1.6}
+.validation-kpis .kpi-filters :is(select,input) {max-width:100%;min-width:0;width:100%;text-overflow:ellipsis}
+.validation-kpis .scope-note {margin:10px 0 0;overflow-wrap:anywhere}
+.validation-kpis .bad,.validation-kpis button.metric.bad strong {color:var(--red)}
+.validation-kpis .warn,.validation-kpis .kpi-alert b,.validation-kpis .warn strong {color:var(--amber)}
+.validation-kpis .kpi-alert {border-left:3px solid var(--amber);overflow-wrap:anywhere}
+.validation-kpis .kpi-pair {display:grid;gap:var(--kpi-gap);grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.validation-kpis .kpi-pair.equal {grid-template-columns:repeat(2,minmax(0,1fr))}
+.validation-kpis .kpi-pair > * {min-width:0}
+.validation-kpis .chart-empty {display:grid;place-items:center;text-align:center;min-height:120px;color:var(--sub);margin-block:12px;border:1px dashed var(--panel-line);border-radius:8px}
+.validation-kpis .stage-bars {display:grid;gap:8px;margin:16px 0}
+.validation-kpis .stage-bars div {display:grid;grid-template-columns:100px 1fr 40px;align-items:center;gap:10px}
+.validation-kpis .stage-bars b {text-align:right}
+.validation-kpis meter,.validation-kpis progress {width:100%;accent-color:var(--primary-line);height:12px}
+.validation-kpis meter::-webkit-meter-bar {background:var(--control);border:none}
+.validation-kpis meter::-webkit-meter-optimum-value {background:var(--primary)}
+.validation-kpis .progress-list {display:grid;gap:8px;max-height:270px;overflow-y:auto}
+.validation-kpis .track {background:var(--control);border:1px solid var(--panel-line);display:grid;gap:7px;text-align:left;padding:12px;white-space:normal;overflow-wrap:anywhere}
+.validation-kpis .lifecycle {margin-bottom:12px;flex-wrap:wrap}
+.validation-kpis .lifecycle input {max-width:100%}
+.validation-kpis .lifecycle-table :is(td,th):last-child {position:sticky;right:0;background:var(--table-head);box-shadow:-3px 0 5px #04152880}
+.validation-kpis .reason {display:inline-block;max-width:250px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.validation-kpis .reason:focus {max-width:none}
+.validation-kpis .pager {margin-top:14px}
+@container (max-width: 930px){
+  .validation-kpis .kpi-pair,.validation-kpis .kpi-pair.equal {grid-template-columns:minmax(0,1fr)}
+  .validation-kpis .metric svg {display:none}
+  .validation-kpis .kpi-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container (max-width: 540px){
+  .terminal .wrap .validation-kpis button.metric {font-size:13px;padding:10px;min-height:98px}
+  .validation-kpis .metric i {display:none}
+  .validation-kpis .kpi-grid {gap:7px}
+  .validation-kpis .kpi-filters label {flex:1 1 42%}
+  .validation-kpis .kpi-nav {gap:6px 14px}
+  .validation-kpis .top .row {flex-wrap:wrap}
+}
+@container (max-width: 290px){
+  .validation-kpis .kpi-grid {grid-template-columns:minmax(0,1fr)}
+  .validation-kpis .lifecycle-table :is(td,th):last-child {position:static}
+}

@@ -9,6 +9,7 @@ import numpy as np
 import pandas as pd
 from .collector_io import receipt, Wait
 from .data import utc, sessions
+from .center_rights import rights
 
 KEYS = {
     "alpaca": ("APCA_API_KEY_ID", "APCA_API_SECRET_KEY"),
@@ -21,6 +22,8 @@ KEYS = {
 }
 # Local conservative request ceilings. Subscription rights must be independently confirmed.
 LIMITS = {
+    "bls": (2, 20),
+    "bea": (1, 12),
     "alpaca": (60, 50000),
     "massive": (4, 2000),
     "twelve": (6, 700),
@@ -45,7 +48,9 @@ def allowed():
     return {
         name
         for name, fields in KEYS.items()
-        if name in configured and all(os.getenv(f) for f in fields)
+        if name in configured
+        and all(os.getenv(f) for f in fields)
+        and rights(name)["collect"]
     }
 
 
@@ -180,7 +185,8 @@ def bars(rows, s, feed, frame):
     if (
         x.duplicated(["at" if "at" in x else "date"]).any()
         or not np.isfinite(x[cols]).all().all()
-        or (x[cols] <= 0).any().any()
+        or (x[cols[:4]] <= 0).any().any()
+        or (x.volume < 0).any()
         or (x.high < x[["open", "low", "close"]].max(axis=1)).any()
         or (x.low > x[["open", "close"]].min(axis=1)).any()
     ):
@@ -198,7 +204,7 @@ def ticks(items, scope):
     rows = []
     for item in items:
         kind = item["T"]
-        if kind not in ("t", "q", "b", "u", "d"):
+        if kind not in ("t", "q", "b", "u", "d", "s"):
             continue
         t = pd.Timestamp(item["t"])
         if t.tzinfo is None or t > pd.Timestamp(utc()):
@@ -211,7 +217,11 @@ def ticks(items, scope):
             kind=kind,
             session_date=local.date(),
         )
-        if kind == "q":
+        if kind == "s":
+            record.update(
+                status=str(item.get("sc", "")), reason=str(item.get("rc", ""))
+            )
+        elif kind == "q":
             record.update(
                 bid=item["bp"], ask=item["ap"], bid_size=item["bs"], ask_size=item["as"]
             )
@@ -243,6 +253,8 @@ def ticks(items, scope):
                     "venue",
                     "trade_id",
                     "session_date",
+                    "status",
+                    "reason",
                 )
                 and v is not None
             ):
@@ -293,6 +305,14 @@ def normalize(path, provider, p):
         if obj.get("next_page_token"):
             meta["cursor"] = obj["next_page_token"]
     if op == "bars":
+        meta.update(
+            basis="unadjusted USD/shares",
+            frame=p["frame"],
+            symbol=p["symbol"],
+            requested=[p["start"], p["end"]],
+            session="provider-defined",
+            currency="USD",
+        )
         if provider == "alpaca":
             items = (obj.get("bars") or {}).get(p["symbol"], [])
         elif provider == "massive":
@@ -304,18 +324,14 @@ def normalize(path, provider, p):
                 raise ValueError("代码不符")
             items = obj["values"]
         df = bars(items, p["symbol"], meta["feed"], p["frame"])
-        if df.empty:
-            return pd.DataFrame(columns=["symbol", "date", "close", "volume"]), dict(
-                meta, empty_ok=True, uncovered=True
-            )
         if p["frame"] == "1Day":
-            cal = sessions(df.date.min(), df.date.max()).index
-            idx = pd.DatetimeIndex(df.date)
+            cal = sessions(p["start"], p["end"]).index
+            idx = pd.DatetimeIndex(df.date if len(df) else [])
             if idx.duplicated().any() or not idx.isin(cal).all():
                 raise ValueError("交易日不符")
             gaps = []
             current = None
-            for day in cal:
+            for day in cal if not (meta.get("cursor") or p.get("cursor")) else []:
                 if day in idx:
                     current = None
                 else:
@@ -325,6 +341,11 @@ def normalize(path, provider, p):
                     current[1] = str(day.date())
             meta["gaps_to_check"] = gaps
             meta["expected"] = len(cal)
+            meta["incomplete_page"] = bool(meta.get("cursor") or p.get("cursor"))
+        if df.empty:
+            return pd.DataFrame(columns=["symbol", "date", "close", "volume"]), dict(
+                meta, empty_ok=True, uncovered=True
+            )
         if (
             df.date.min().isoformat() < p["start"]
             or df.date.max().isoformat() > p["end"]

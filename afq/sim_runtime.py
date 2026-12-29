@@ -14,6 +14,9 @@ from .sim_engine import TTL, calendar, date_at, millis, runtime_state
 from .sim_store import admission, cycle, lock, read, save, deliver
 from .strategy_rules import encode
 from .sim_decision import assess, confirm
+from .sim_monitor import timed
+from .sim_cost_audit import CostMismatch
+from .autonomous_evaluation import verify_saved
 
 LOG = logging.getLogger(__name__)
 
@@ -24,8 +27,9 @@ def accounts(db):
     ).fetchall()
 
 
-def coverage(db, cfg):
+def coverage(db, cfg, *, include_exposure=False):
     priority = [[], [], [], [], [], []]
+    exposure = {}
     for row in accounts(db):
         try:
             b = read(row)
@@ -33,12 +37,19 @@ def coverage(db, cfg):
             continue
         if b["status"] == "ARCHIVED":
             continue
+        if include_exposure:
+            exposure[row["id"]] = sorted(set(b["positions"]) | {v["symbol"] for v in b["orders"].values()})
         for o in b["orders"].values():
             priority[0 if o["protective"] else 2].append(o["symbol"])
         priority[1].extend(b["positions"])
         priority[3].extend(b["signals"])
         priority[4].extend(b["watch"])
-    priority[5] = center.focus(db, cfg)
+    from .runtime_control import read as read_system, permits
+    control = read_system(db)
+    if not permits(control, "simulation"):
+        priority[3:5] = [[], []]
+    if permits(control, "data"):
+        priority[5] = center.focus(db, cfg)
     all_names = list(dict.fromkeys(s for group in priority for s in group))
     limit = max(0, min(30, int(os.getenv("AFQ_PUSH_LIMIT", "30"))))
     enabled = (
@@ -49,6 +60,7 @@ def coverage(db, cfg):
     selected = all_names[:limit] if enabled else []
     return dict(
         selected=selected,
+        **(dict(positions=list(dict.fromkeys(priority[1])), exposure=exposure) if include_exposure else {}),
         uncovered=all_names[len(selected) :],
         limit=limit,
         enabled=enabled,
@@ -152,6 +164,20 @@ def consume(e, row):
                 b["corrections"][s] = row["at"]
             return
         if b.get("precision") != "L2":
+            # Retain complete minute bars for charts without adding liquidity to the tick lane.
+            if row.get("ohlc") and row["bar_start"] > b.setdefault("charted", {}).get(
+                s, 0
+            ):
+                e.log(
+                    "BAR",
+                    s,
+                    ohlc=row["ohlc"],
+                    volume=row["volume"],
+                    bar_start=row["bar_start"],
+                    bar_end=row["at"],
+                    feed=row["feed"],
+                )
+                b["charted"][s] = row["bar_start"]
             return
         e.tick(tick)
         return
@@ -212,7 +238,7 @@ def mature(db, e):
 
 def plan(db, e, selected, stop):
     b = e.b
-    if not b["model"]:
+    if not b["model"] or b["status"] == "PAUSED":
         return
     row = sql(
         db,
@@ -225,6 +251,7 @@ def plan(db, e, selected, stop):
     b.update(last_decision=row["snapshot"], signals={})
     if (
         day.get("archive")
+        or b["mode"] == "shadow" and not day.get("qualified")
         or not day.get("timely")
         or not day.get("prospective")
         or day.get("model_version") != b["version"]
@@ -252,7 +279,17 @@ def plan(db, e, selected, stop):
     ):
         e.log("WAIT", reason="预测输入缺失、时间异常或建议已失效")
         return
+    block = admission(db, b)
+    from . import profit_watch
+    limited = b["mode"] in {"auto","assisted"} and not profit_watch.full_weight(
+        db,b["model"],b["version"],b["id"]
+    )
     for v in sorted(signals, key=lambda x: x["quantity"] > 0):
+        if limited:
+            # Never enlarge a smaller signal or charge the rotation haircut twice.
+            cap = 0.09 * profit_watch.LIMITED_WEIGHT
+            if (b.get("rotation") or {}).get("weight", 1) > profit_watch.LIMITED_WEIGHT:
+                v = dict(v, target_weight=min(cap, v.get("target_weight") or 0))
         s = v["symbol"]
         b.setdefault("awaiting", {})[v["id"]] = s
         price = v["close_cents"]
@@ -266,7 +303,7 @@ def plan(db, e, selected, stop):
                 received=millis(v["recorded_at"]),
             )
         started = time.perf_counter_ns()
-        signal = assess(e, v, day, row["snapshot"], selected, admission(db, b))
+        signal = assess(e, v, day, row["snapshot"], selected, block)
         b["signals"][s] = signal
         pos = signal["context"]["position"]
         b.setdefault("outcome_context", {})[v["id"]] = dict(
@@ -285,9 +322,10 @@ def plan(db, e, selected, stop):
             held=pos["held"],
             pending=pos["pending_buy"] - pos["pending_sell"],
             cause=v["id"],
+            pipeline_us=day.get("pipeline_us"),
             duration_us=(time.perf_counter_ns() - started) // 1000,
         )
-        if signal["approved"] and b["mode"] in {"auto", "shadow"}:
+        if signal["approved"] and b["mode"] in {"auto", "shadow"} and e.permitted(signal["delta"] > 0):
             execute(e, signal)
 
 
@@ -301,13 +339,48 @@ def buffer(db, uid, parts, reason):
         )
 
 
-def messages(parts):
-    return sorted(
-        (t for r in parts for t in json.loads(r["payload"])),
-        key=lambda t: (t["received"], t["at"], not t.get("status_only", False)),
-    )
+def messages(db, parts):
+    ticks, invalid = [], []
+    for row in parts:
+        try:
+            batch = json.loads(row["payload"])
+            if not isinstance(batch, list):
+                raise ValueError("行情批次不是列表")
+            for t in batch:
+                if (
+                    not isinstance(t, dict)
+                    or not isinstance(t.get("symbol"), str)
+                    or not isinstance(t.get("key"), str)
+                    or not t["key"]
+                    or t.get("feed") not in ("iex", "sip", "delayed_sip")
+                    or any(
+                        type(t.get(k)) is not int for k in ("at", "received", "volume")
+                    )
+                    or not 0 < t["at"] <= t["received"]
+                    or t["volume"] < 0
+                    or not t.get("status_only")
+                    and (type(t.get("price")) is not int or t["price"] < 1)
+                ):
+                    raise ValueError("行情事件字段异常")
+            ticks.extend(batch)
+        except (ValueError, TypeError, KeyError) as exc:
+            invalid.append(row["part"])
+            sql(
+                db,
+                "INSERT INTO sim_invalid_batches VALUES(?,?,?,?,?) ON CONFLICT(part) DO NOTHING",
+                (
+                    row["part"],
+                    row["received"],
+                    row["payload"],
+                    type(exc).__name__,
+                    utc(),
+                ),
+            )
+    ticks.sort(key=lambda t: (t["received"], t["at"], not t.get("status_only", False)))
+    return ticks, invalid
 
 
+@timed("cycle")
 def run_once(audit=False):
     with jobs.connect() as db:
         if not sql(
@@ -315,14 +388,23 @@ def run_once(audit=False):
         ).fetchone():
             return
         stop = lock(db)
-        deliver(db)
+        # Failed publication must not roll back protective fills or consume the outbox.
+        sql(db, "SAVEPOINT publish_feedback")
+        try:
+            deliver(db)
+        except Exception:
+            sql(db, "ROLLBACK TO SAVEPOINT publish_feedback")
+            LOG.exception("Simulation feedback deferred")
+        sql(db, "RELEASE SAVEPOINT publish_feedback")
         rows = accounts(db)
         parts = sql(
             db, "SELECT * FROM sim_inbox ORDER BY received,part LIMIT 8"
         ).fetchall()
+        from .runtime_control import allowed
+        monitoring = allowed(db, "simulation")
         selected = coverage(db, center.config(db))["selected"]
         now = int(time.time() * 1000)
-        ticks = messages(parts)
+        ticks, invalid = messages(db, parts)
         faults = {r["account"] for r in sql(db, "SELECT account FROM sim_faults")}
         for row in rows:
             failed = row["id"] in faults
@@ -336,6 +418,14 @@ def run_once(audit=False):
                     sql(db, "RELEASE SAVEPOINT simulation_account")
                     continue
                 e = cycle(db, row, stop, now, audit=audit or not old.get("checked"))
+                if invalid:
+                    if e.b["status"] == "NORMAL":
+                        e.restrict("RESTRICTED", "行情批次损坏，暂停增仓")
+                    e.log(
+                        "DATA_GAP",
+                        parts=invalid,
+                        reason="原始批次已隔离，继续处理有效行情与保护退出",
+                    )
                 if audit or not old.get("checked"):
                     e.b["checked"] = now
                     mature(db, e)
@@ -347,7 +437,14 @@ def run_once(audit=False):
                         "SELECT * FROM sim_recovery WHERE account=? ORDER BY received,part LIMIT 8",
                         (row["id"],),
                     ).fetchall()
-                    for tick in messages(backlog):
+                    recovered, corrupt = messages(db, backlog)
+                    if corrupt:
+                        e.log(
+                            "DATA_GAP",
+                            parts=corrupt,
+                            reason="恢复队列存在损坏的行情批次",
+                        )
+                    for tick in recovered:
                         consume(e, tick)
                     for part in backlog:
                         sql(
@@ -370,7 +467,8 @@ def run_once(audit=False):
                 if not failed:
                     for tick in ticks:
                         consume(e, tick)
-                    plan(db, e, selected, stop)
+                    if monitoring:
+                        plan(db, e, selected, stop)
                 b = e.b
                 state = runtime_state(b, now)
                 if state != b.get("phase"):
@@ -388,7 +486,21 @@ def run_once(audit=False):
                     or b["day"] != old["day"]
                     or not old.get("checked")
                 ):
+                    filled = b["fills"] != old["fills"]
+                    recheck = (
+                        audit or failed or not old.get("checked") or filled
+                        or b["day"] != old["day"]
+                        or any(ev["kind"] in {"DAY", "SPLIT", "RENAME", "DIVIDEND_PAID", "DIVIDEND_RECEIVABLE"}
+                               for ev in e.events)
+                    )
                     save(db, e, row["revision"])
+                    if filled:
+                        from .sim_store import reconcile
+
+                        reconcile(db, b)
+                    if recheck:
+                        # A mismatch rolls back this account only, including staged outputs.
+                        verify_saved(db, b)
             except (
                 ValueError,
                 KeyError,
@@ -411,7 +523,8 @@ def run_once(audit=False):
                     (row["id"], type(exc).__name__, utc()),
                 )
                 jobs.audit(
-                    db, row["id"], "simulation-blocked", "事件或对账异常，单独隔离"
+                    db, row["id"], "simulation-blocked",
+                    str(exc) if isinstance(exc, CostMismatch) else "事件或对账异常，单独隔离",
                 )
             sql(db, "RELEASE SAVEPOINT simulation_account")
         for r in parts:

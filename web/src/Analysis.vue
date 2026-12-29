@@ -15,7 +15,7 @@ const stress=computed(()=>[m.value,r.value.stress['2'],r.value.stress['3']])
 <li>相对同池等权的净超额为正，最大回撤低于 {{pct(limit(r))}}。</li>
 <li>方向预测不能退化，须超过多数类基线。当前准确率 {{pct(r.diagnostics.hit_rate)}}，多数类基线 {{pct(r.diagnostics.majority_accuracy)}}。</li>
 <li>超额收益 95% 区间下界须大于零。{{comparable(r.backtest)?'本次区间为 '+pp(r.interval.low)+' 至 '+pp(r.interval.high)+' 个百分点。':'本次等权未成交，无法比较。'}}</li>
-<li>累计至少 126 个真实前瞻交易日。报告生成时为 {{r.forward_days}} 日，独立历史模拟不计入。最新进度可在模拟账户查看。</li>
+<li>正式模拟准入需至少 252 个连续合格的前瞻交易日。报告生成时为 {{r.forward_days}} 日，独立历史模拟不计入。最新进度可在模拟账户查看。</li>
 </ol>
 <p>符合条件后仍需独立验证与人工审批。系统仅用于研究和模拟。</p>
 </template>

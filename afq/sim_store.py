@@ -9,7 +9,9 @@ from . import forward, jobs, profit_watch
 from .data import digest, utc
 from .jobs import sql
 from .sim_engine import Engine, verify, freshness
+from .policy import VERSION
 from .sim_ledger import Audit
+from .sim_monitor import timed
 from .strategy_rules import encode
 
 PAPER = "https://paper-api.alpaca.markets"
@@ -34,6 +36,13 @@ def guard():
         raise ValueError("模拟执行配置不安全，拒绝启动")
 
 
+def first_recorded(db, uid):
+    row = sql(
+        db, "SELECT recorded FROM sim_events WHERE account=? ORDER BY seq LIMIT 1", (uid,)
+    ).fetchone()
+    return row["recorded"] if row else None
+
+
 def read(row):
     if not row or digest(row["body"].encode()) != row["checksum"]:
         raise ValueError("账户快照缺失或校验失败")
@@ -44,6 +53,7 @@ def read(row):
     return b
 
 
+@timed("reconcile")
 def reconcile(db, b):
     audit = Audit() if b.get("accounting_version") == 4 else None
     balance = seq = frozen = fees = fills = 0
@@ -117,6 +127,7 @@ def feedback(db, b, e):
         "REVIEW": ["交易策略中心", "因子库"],
         "OUTCOME": ["AI模型训练中心", "因子库"],
         "HALT": ["数据采集中心"],
+        "DATA_GAP": ["数据采集中心"],
         "RISK": ["风险控制中心"],
         "DIAGNOSTIC": [e.get("destination", "盈利能力验证中心")],
         "BACKTEST_COMPARISON": ["历史回测中心", "盈利能力验证中心"],
@@ -136,7 +147,7 @@ def feedback(db, b, e):
             (b["id"], e["seq"], destination, encode(payload)),
         )
         if b["mode"] != "replay" and (
-            e["kind"] == "HALT"
+            e["kind"] in {"HALT", "DATA_GAP"}
             or e["kind"] == "REVIEW"
             and e["realized"] < 0
             or e["kind"] == "DIAGNOSTIC"
@@ -177,6 +188,7 @@ def deliver(db):
         )
 
 
+@timed("save")
 def save(db, engine, revision=None):
     b = engine.b
     verify(b)
@@ -222,6 +234,17 @@ def save(db, engine, revision=None):
             from .sim_broker import stage
 
             stage(db, b, b["orders"][e["order_id"]])
+    for e in engine.events:
+        if (e["kind"] != "DAY" or b["mode"] not in {"auto", "assisted"}
+                or getattr(engine, "permission", "OFF") != "PAPER_ENABLED"):
+            continue
+        from .sim_engine import calendar, date_at
+        day = e["day"]
+        if (date_at(e["at"]) != day or e["at"] < calendar(day)[0][2]
+                or b["day"] != day or admission(db,b)):
+            continue
+        reconcile(db,b)
+        profit_watch.account_day(db,b,e,jobs.sealed_report(b["model"]))
     engine.events.clear()
 
 
@@ -234,9 +257,16 @@ def admission(db, b):
     if not row or row["version"] != b["version"] or row["state"] == "quarantined":
         return "模型已隔离或版本变更"
     if b["mode"] == "shadow":
-        return ""
+        from .validation_protocol import shadow_error
+        if row["state"] != "shadow":
+            return "模型尚未通过独立影子准入"
+        return shadow_error(db, b["model"], b["version"])
     if row["state"] != "paper" or b["strategy"] != "ensemble":
         return "模型及绑定策略未通过独立模拟准入"
+    from .validation_protocol import admission_error
+    reason = admission_error(db, b["model"], b["version"], account=b)
+    if reason:
+        return reason
     if profit_watch.current(db, b["model"]) in profit_watch.BLOCK:
         return "盈利验证已暂停新增风险"
     account = sql(
@@ -271,11 +301,14 @@ def lock(db):
 
 def cycle(db, row, stop, now, *, audit=False):
     b = read(row)
+    from . import trading_control
     e = Engine(b)
     if audit:
         check = reconcile(db, b)
         b["checked"] = now
         b["audit_seq"] = check["seq"]
+    e.permission = trading_control.effective(db, b, stop)
+    trading_control.cancel_invalid(e, e.permission, "交易授权已收回")
     e.advance(now)
     from .sim_actions import apply as apply_actions
 
@@ -296,9 +329,29 @@ def cycle(db, row, stop, now, *, audit=False):
         e.risk()
         check(db, e, stop, block)
         block = admission(db, b)
+    if e.permission != "OFF":
+        g = trading_control.grant(db)
+        if g["account"] == b["id"] and (
+            g["binding"] != trading_control.binding(b)
+            or g["mode"] == "PAPER_ENABLED" and (block or b["status"] != "NORMAL")
+        ):
+            # A rotation may only reduce an existing grant. Preserve protective sells.
+            sql(db, """UPDATE runtime_trade SET mode='REDUCE_ONLY',binding=?,version=version+1,
+                changed=? WHERE id=1""", (trading_control.binding(b),utc()))
+            jobs.audit(db,b["id"],"trade-reduce-only","模型或风险状态变更，重新预检后方可增仓")
+        e.permission = trading_control.effective(db,b,stop)
+        trading_control.cancel_invalid(e, e.permission, "策略或授权已变化")
     if block and b["status"] == "NORMAL":
         e.restrict("RESTRICTED", block)
     for o in list(b["orders"].values()):
+        if (
+            o["buy"]
+            and b["model"]
+            and o.get("signal")
+            and o.get("factor_version") != VERSION
+        ):
+            e.cancel(o, "因子版本缺失或已失效")
+            continue
         if (
             o["buy"]
             and now > o["planned_open"] + freshness(b)
@@ -309,6 +362,7 @@ def cycle(db, row, stop, now, *, audit=False):
     return e
 
 
+@timed("transaction")
 def transact(uid, key, request, apply):
     with jobs.connect() as db:
         stop = lock(db)

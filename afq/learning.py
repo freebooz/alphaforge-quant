@@ -17,15 +17,28 @@ EXPRESSIONS = {
 }
 VERSION = "daily-path-v3"
 PERIODS = tuple(sorted((*HORIZONS, 3)))
+V5 = "daily-path-v5"
+NETWORKS = (
+    "auto",
+    "gru",
+    "lstm",
+    "cnn",
+    "rnn",
+    "mlp",
+    "transformer",
+    "patch",
+    "attention_lstm",
+    "cnn_lstm",
+)
 
 
-def recipe(window=60, band_bp=12):
+def recipe(window=60, band_bp=12, network=None):
     if type(window) is not int or not 5 <= window <= 60:
         raise ValueError("因果卷积输入窗口须为 5 至 60 日")
     if type(band_bp) is not int or not 12 <= band_bp <= 500:
         raise ValueError("方向阈值须在 12 至 500 基点之间")
     presets = {p["expr"]: p for p in factor_engine.presets()}
-    return dict(
+    plan = dict(
         version=VERSION,
         window=window,
         band_bp=band_bp,
@@ -43,6 +56,21 @@ def recipe(window=60, band_bp=12):
         stop_loss=0.05,
         tie="stop-first",
     )
+    if network is not None:
+        if network not in NETWORKS:
+            raise ValueError("不支持的时序候选架构")
+        plan.update(
+            version=V5,
+            network=network,
+            periods=[*PERIODS, 120, 250],
+            histories=[None, 756, 1260, 2520],
+            risk_band=0.15,
+            experts=["linear", "lightgbm", "tcn", "sequence"],
+            purge=20,
+            blend_days=30,
+            min_regime_days=10,
+        )
+    return plan
 
 
 def require_enabled(db, plan):
@@ -65,7 +93,7 @@ def inputs(data, plan=None):
     panel, names, x, y = features(data)
     if plan is None:
         return panel, names, x, y
-    if plan != recipe(plan["window"], plan["band_bp"]):
+    if plan != recipe(plan["window"], plan["band_bp"], plan.get("network")):
         raise ValueError("因子版本、时序窗口或标签协议与训练时不一致")
     from .validation import eligibility
 
@@ -77,4 +105,10 @@ def inputs(data, plan=None):
         for k in EXPRESSIONS
     ]
     added = np.stack(values, axis=-1).astype("float32")
-    return panel, [*names, *EXPRESSIONS], np.concatenate([x, added], axis=2), y
+    names = [*names, *EXPRESSIONS]
+    x = np.concatenate([x, added], axis=2)
+    if plan["version"] == V5:
+        from .model_temporal import multiscale
+
+        names, x = multiscale(panel, names, x, active)
+    return panel, names, x, y

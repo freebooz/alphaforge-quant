@@ -6,9 +6,20 @@ import os
 import time
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
-from . import jobs, center, lake, center_quality, vendors, data, trials
+from . import (
+    jobs,
+    center,
+    lake,
+    center_quality,
+    vendors,
+    data,
+    trials,
+    center_governance as governance,
+    center_kpis,
+)
 
 router = APIRouter(prefix="/center")
+router.include_router(center_kpis.router)
 
 
 class Settings(BaseModel):
@@ -48,6 +59,12 @@ def status():
         tasks = rows(
             "SELECT state,count(*) AS n,sum(downloaded) AS bytes,max(checked) AS stamp FROM center_tasks WHERE key_id NOT LIKE 'seed/%' GROUP BY state"
         )
+        committed = rows("""SELECT COALESCE(SUM(p.rows_n),0) AS rows_n,
+            COUNT(*) AS streams, MAX(p.committed) AS stamp FROM center_parts p JOIN
+            (SELECT stream,MAX(revision) AS revision FROM center_parts GROUP BY stream) latest
+            ON latest.stream=p.stream AND latest.revision=p.revision""")[0]
+        latest_part = rows("""SELECT stream,rows_n,committed FROM center_parts
+            ORDER BY committed DESC LIMIT 1""")
         problems = rows("""SELECT key_id,state,attempts,message,due FROM center_tasks WHERE state IN
           ('retry','quarantine','locked','quota','resource','running') ORDER BY priority,due LIMIT 30""")
         parts = [
@@ -70,10 +87,14 @@ def status():
                 ("86400-" + str(int(now // 86400)),),
             )
         }
+        readiness = {s["provider"]: s["ready"] for s in governance.sources()}
+        readiness["local"] = (jobs.ROOT / "history/latest.json").is_file() or readiness[
+            "local"
+        ]
         sources = [
             dict(
                 provider=p,
-                enabled=p not in vendors.KEYS or p in vendors.allowed(),
+                enabled=readiness.get(p, False),
                 minute=limits[0],
                 day=limits[1],
                 used=budgets.get(p, 0),
@@ -84,6 +105,12 @@ def status():
             config=cfg,
             focus=center.focus(db, cfg),
             tasks=tasks,
+            ingestion=dict(
+                committed_rows=committed["rows_n"],
+                streams=committed["streams"],
+                last_commit=committed["stamp"],
+                latest_part=latest_part[0] if latest_part else None,
+            ),
             problems=problems,
             parts=parts,
             roots=roots,
@@ -94,6 +121,21 @@ def status():
             first=center.dates(cfg["maximum"])[0],
             now=data.utc(),
         )
+
+
+@router.get("/governance")
+def governed(purpose: str = "factor"):
+    if purpose not in governance.LIMITS:
+        raise HTTPException(422, "未知业务用途")
+    with jobs.connect() as db:
+        return governance.dashboard(db, purpose)
+
+
+@router.post("/audit")
+def audit():
+    with jobs.connect() as db:
+        governance.tick(db, force=True)
+    return {"checked": data.utc()}
 
 
 @router.get("/checks")
@@ -152,17 +194,18 @@ def coverage(
             view(con, listing, "data", "directory")
         else:
             con.execute(
-                "create view directory as select '' symbol,'' name,'' exchange,'' etf where false"
+                "create view directory as select '' as symbol,'' as name,'' as exchange,'' as etf where false"
             )
-        sql = """ from bars b full join directory d on b.ticker=d.symbol
+        sql = """ from bars b full join directory d on false
                 where contains(upper(coalesce(b.ticker,d.symbol)),?) or contains(upper(d.name),?)"""
         args = (q.upper(), q.upper())
         total = con.execute("select count(*)" + sql, args).fetchone()[0]
         items = records(
             con,
-            "select coalesce(b.ticker,d.symbol) code,d.name,d.exchange,d.etf,b.*"
+            """select coalesce(b.ticker,d.symbol) code,d.name,d.exchange,d.etf,b.*,
+            case when b.ticker is null then '名录 · 待关联' else '历史 · 待关联' end identity_status"""
             + sql
-            + " order by (code=?) desc,code limit 30 offset ?",
+            + " order by (code=?) desc,code,identity_status limit 30 offset ?",
             (*args, q.upper(), page * 30),
         )
         return dict(total=total, items=items)
@@ -176,7 +219,12 @@ def detail(
 ):
     with jobs.connect() as db:
         archive, halts = [lake.latest(db, s, cutoff(at)) for s in ("archive", "halts")]
-    out = dict(gaps=[], membership=[], events=[])
+        identities = governance.query(
+            db,
+            "SELECT namespace,security_id,venue,status,part_id,known FROM center_identities WHERE symbol=? AND known<=? ORDER BY known DESC LIMIT 100",
+            (symbol, cutoff(at) or data.utc()),
+        )
+    out = dict(gaps=[], membership=[], events=[], identities=identities)
     with lake.engine() as con:
         if archive:
             view(con, archive, "gaps", "gaps")
@@ -197,8 +245,8 @@ def detail(
             view(con, halts)
             out["events"] = records(
                 con,
-                'select * from dataset where symbol=? order by "at" desc',
-                (symbol,),
+                'select * from dataset where symbol=? and "at"<=? order by "at" desc',
+                (symbol, cutoff(at) or data.utc()),
             )
     return out
 
@@ -211,14 +259,14 @@ def observations(
     page: int = Query(0, ge=0, le=10000000),
     revision: int | None = None,
 ):
-    instant = cutoff(at)
+    instant = cutoff(at) or data.utc()
     with jobs.connect() as db:
         m = lake.latest(db, stream, instant)
         if revision is not None and m and revision <= m["revision"]:
             row = jobs.sql(
                 db,
-                "SELECT manifest FROM center_parts WHERE stream=? AND revision=?",
-                (stream, revision),
+                "SELECT manifest FROM center_parts WHERE stream=? AND revision=? AND committed<=? AND received<=?",
+                (stream, revision, instant, instant),
             ).fetchone()
             m = json.loads(row["manifest"]) if row else None
         elif revision is not None:
@@ -238,9 +286,41 @@ def observations(
                 raise HTTPException(422, "该分区无证券标识")
             where.append(identity + "=?")
             args.append(symbol)
-        if "at" in cols:
-            where.append('"at"<=?')
-            args.append(instant or data.utc())
+        for field in (
+            "at",
+            "event_time",
+            "received_at",
+            "published_at",
+            "available_at",
+            "revised_at",
+        ):
+            if field in cols:
+                where.append(
+                    f'("{field}" is null or cast("{field}" as timestamptz)<=cast(? as timestamptz))'
+                )
+                args.append(instant)
+        if "date" in cols:
+            where.append("try_cast(date as date)<=cast(? as date)")
+            args.append(instant[:10])
+        if {"realtime_start", "realtime_end"} <= set(cols):
+            # A vintage date carries no release hour. Use it only after that day.
+            from zoneinfo import ZoneInfo
+
+            vintage_day = (
+                datetime.fromisoformat(instant)
+                .astimezone(ZoneInfo("America/New_York"))
+                .date()
+            )
+            where.append(
+                "try_cast(realtime_start as date)<cast(? as date) and try_cast(realtime_end as date)>=cast(? as date)"
+            )
+            args.extend([vintage_day, vintage_day])
+        if m.get("frame") or m.get("op") == "volume":
+            from .center_bars import visible
+
+            condition, limits = visible(m.get("frame", "1Day"), instant)
+            where.append(condition)
+            args.extend(limits)
         sort = [
             f'"{k}" desc'
             for k in ("at", "date", "symbol", "cik", "adsh", "tag", "ddate")
@@ -249,14 +329,85 @@ def observations(
         clause = (" where " + " and ".join(where) if where else "") + (
             " order by " + ",".join(sort) if sort else ""
         )
-        return dict(
-            manifest=safe(m),
-            items=records(
-                con,
-                "select * from dataset" + clause + " limit 100 offset ?",
-                (*args, page * 100),
-            ),
+        items = records(
+            con,
+            "select * from dataset" + clause + " limit 100 offset ?",
+            (*args, page * 100),
         )
+        import pandas as pd
+
+        for item in items:
+            item.setdefault(
+                "event_time", item.get("at") or item.get("date") or item.get("ddate")
+            )
+            item.setdefault(
+                "published_at",
+                item.get("at") if m["provider"] in ("sec", "fed") else None,
+            )
+            item.setdefault("revised_at", None)
+            item.setdefault("received_at", m["received"])
+            observed = [
+                m["received"],
+                m["committed"],
+                *(
+                    item.get(k)
+                    for k in (
+                        "at",
+                        "published_at",
+                        "revised_at",
+                        "received_at",
+                        "available_at",
+                    )
+                ),
+            ]
+            item.update(
+                source_id=m["provider"],
+                data_version=m["id"],
+                quality_status="audit_only",
+                available_at=max(
+                    pd.to_datetime(x, utc=True) for x in observed if x
+                ).isoformat(),
+            )
+        return dict(manifest=safe(m), items=items)
+
+
+@router.get("/volume")
+def market_volume(day: date, at: datetime | None = None):
+    instant = cutoff(at) or data.utc()
+    with jobs.connect() as db:
+        m = lake.latest(db, f"volume/{day.year}", instant)
+    from .center_bars import visible
+
+    condition, limits = visible("1Day", instant)
+    if (
+        not m
+        or m.get("feed") != "us-equities-exchanges-trf-eod"
+        or m["provider"] != "cboe"
+    ):
+        raise HTTPException(404, "该日没有可见的场所汇总版本")
+    with lake.engine() as con:
+        view(con, m)
+        items = records(
+            con,
+            "select venue,shares,notional_usd,trades from dataset where date=? and "
+            + condition
+            + " order by venue",
+            (day, *limits),
+        )
+    if not items or len({r["venue"] for r in items}) != len(items):
+        raise HTTPException(409, "该日未收盘、无记录或存在重复场所")
+    return dict(
+        day=day,
+        items=items,
+        feed=m["feed"],
+        version=m["id"],
+        received=m["received"],
+        complete=None,
+        scope="仅该日文件中所列场所及 TRF · 日终",
+        totals={
+            k: sum(r[k] for r in items) for k in ("shares", "trades", "notional_usd")
+        },
+    )
 
 
 class Dataset(BaseModel):
@@ -280,6 +431,10 @@ def dataset(body: Dataset):
     ):
         raise HTTPException(409, "超出归档范围或涉及冻结期")
     try:
+        from .center_rights import archive
+
+        archive("training", "factor")
+        governance.require_partition(m, ("training", "factor"))
         path = research_inputs(jobs.ROOT, body.symbols, str(body.start))
         if path.parent.name != m["archive"]:
             raise ValueError("归档发生变化，请重新核验")
@@ -298,6 +453,20 @@ def dataset(body: Dataset):
                 forward_eligible=False,
             ),
         )
+        with jobs.connect() as db:
+            jobs.sql(
+                db,
+                "INSERT INTO center_dependencies VALUES(?,?,?,?,?,?,?) ON CONFLICT DO NOTHING",
+                (
+                    m["id"],
+                    "dataset",
+                    meta["snapshot"],
+                    meta["start"],
+                    meta["end"],
+                    json.dumps(meta["symbols"]),
+                    data.utc(),
+                ),
+            )
         return meta
     except (ValueError, OSError, AssertionError) as exc:
         raise HTTPException(

@@ -14,6 +14,7 @@ from scipy.special import expit
 from scipy.stats import rankdata
 
 from .data import HORIZON, WINDOW, save, load, digest
+from . import resources
 from .outcomes import design, logistic, ridge, scaler, predict_targets
 
 
@@ -145,6 +146,9 @@ class Forecast:
         self.telemetry = lambda _: None
         self.resources = {}
         self.blend = None
+        self.expert = None
+        self.sequence = None
+        self.mixture = None
 
     def fit_controls(self, x, y, train, val, active, seed, check):
         """Same decisions, labels and validation boundary as the causal network."""
@@ -206,12 +210,26 @@ class Forecast:
     def transform(self, x):
         return np.clip((x - self.avg) / self.sd, -8.0, 8.0).astype("float32")
 
+    def indices(self, x, ids):
+        ids = np.asarray(ids)
+        if (
+            ids.ndim != 1
+            or not ids.size
+            or ids.dtype.kind not in "iu"
+            or ids.min() < self.window - 1
+            or ids.max() >= len(x)
+        ):
+            raise ValueError("预测日期越界或历史窗口不足")
+        return ids.astype(np.intp)
+
     @torch.inference_mode()
-    def neural(self, x, ids):
-        self.net.eval()
+    def neural(self, x, ids, network=None):
+        ids = self.indices(x, ids)
+        network = self.net if network is None else network
+        network.eval()
         # Slice before transformation: even intermediate prediction inputs are causal.
         feats = windows(self.transform(x[: max(ids) + 1]), self.window)
-        device = next(self.net.parameters()).device
+        device = next(network.parameters()).device
         parts = []
         for chunk in np.array_split(
             ids, max(1, int(np.ceil(len(ids) * x.shape[1] / 256)))
@@ -220,7 +238,7 @@ class Forecast:
                 feats[chunk - self.window + 1], dtype=torch.float32, device=device
             )
             parts.append(
-                self.net(batch.flatten(0, 1))
+                network(batch.flatten(0, 1))
                 .reshape(len(chunk), x.shape[1], 4)
                 .cpu()
                 .numpy()
@@ -228,6 +246,10 @@ class Forecast:
         return np.concatenate(parts, axis=0)
 
     def train_tcn(self, x, y, train, val, epochs, seed, check, active):
+        train, val = (self.indices(x, ids) for ids in (train, val))
+        train, val = (ids[active[ids].any(1)] for ids in (train, val))
+        if not len(train) or not len(val) or train.max() + HORIZON >= val.min():
+            raise ValueError("训练与验证的有效交易日不足或标签重叠")
         policy = os.getenv("AFQ_TRAIN_DEVICE", "auto")
         if policy not in ("auto", "cpu", "cuda"):
             raise ValueError("无效训练设备")
@@ -236,23 +258,20 @@ class Forecast:
             device="cpu", amp=False, batch_limit=256, requested=policy
         )
         if gpu:
-            free, _ = torch.cuda.mem_get_info()
-            gpu = free >= 512 * 1024**2
-            self.resources.update(
-                gpu_free_mb=free // 1048576, gpu=torch.cuda.get_device_name()
-            )
+            card = resources.training_gpu()
+            free_mb = card["gpu_free_mb"]
+            gpu = free_mb is not None and free_mb >= 512
+            self.resources.update(gpu_free_mb=free_mb, gpu=card["gpu_name"])
         if gpu:
             initial = copy.deepcopy(self.net.state_dict())
             try:
                 torch.cuda.reset_peak_memory_stats()
                 self.resources.update(
-                    device="cuda", amp=True, batch_limit=min(256, free // (8 * 1024**2))
+                    device="cuda", amp=True, batch_limit=min(256, free_mb // 8)
                 )
                 self.net.cuda()
                 self._optimize(x, y, train, val, epochs, seed, check, active)
-                self.resources["peak_gpu_mb"] = (
-                    torch.cuda.max_memory_allocated() // 1048576
-                )
+                self.resources["peak_gpu_mb"] = resources.native.allocated_mb(peak=True)
                 self.net.cpu()
                 return
             except torch.cuda.OutOfMemoryError:
@@ -373,12 +392,15 @@ class Forecast:
                     training=float(np.mean(costs)),
                     validation=score,
                     best=self.best_epoch,
+                    best_loss=float(best),
+                    resumed=self.resumed_epochs,
+                    checkpoint=bool(self.checkpoint),
                     wait=wait,
                     lr=self.history[-1]["lr"],
                     seconds=elapsed,
                     samples_per_second=float(active[train].sum() / elapsed),
                     device=device.type,
-                    gpu_mb=torch.cuda.memory_allocated() // 1048576 if amp else None,
+                    gpu_mb=resources.native.allocated_mb() if amp else None,
                 )
             )
         if state is None:
@@ -392,6 +414,7 @@ class Forecast:
             active = np.ones(y.shape, dtype=bool)
         if active.shape != y.shape:
             raise ValueError("训练成分维度不匹配")
+        train, val, cal = (self.indices(x, ids) for ids in (train, val, cal))
         train, val, cal = (part[active[part].any(axis=1)] for part in (train, val, cal))
         if any(not len(part) for part in (train, val, cal)):
             raise ValueError("训练或校准没有当日有效成分")
@@ -416,7 +439,9 @@ class Forecast:
             design(x[cal][use], self.comparison) @ self.comparison["logistic"]
         )
         trees = self.controls["probability"].predict(x[cal][use], num_threads=2)
-        tcn = expit(self.neural(x, cal)[..., 0][use] * self.cal[0] + self.cal[1])
+        # The blend calibrator must not train on a component fitted to its own labels.
+        tcn = expit(self.neural(x, cal)[..., 0][use])
+        self.raw_blend = True
         p = ((tcn + linear + trees) / 3).clip(1e-7, 1 - 1e-7)
         self.blend, self.calibration_audit["blend"] = guarded_calibration(
             np.log(p / (1 - p)), y[cal][use]
@@ -489,6 +514,10 @@ class Forecast:
             card = self.comparison
             z = design(x[ids], card)
             outputs["linear"] = z @ card["ridge"]
+            if "statistics" in card:
+                from .model_statistics import predict
+
+                outputs.update(predict(x, ids, names, z, card))
             outputs["linear_probability"] = expit(z @ card["logistic"])
             rolling = card["rolling"]
             short = design(x[ids], rolling)
@@ -501,7 +530,11 @@ class Forecast:
             outputs["tcn_probability"] = outputs["probability"]
             outputs["tcn_return"] = outputs["expected_return"]
             outputs["probability"] = (
-                outputs["tcn_probability"]
+                outputs[
+                    "raw_probability"
+                    if getattr(self, "raw_blend", False)
+                    else "tcn_probability"
+                ]
                 + outputs["linear_probability"]
                 + outputs["lightgbm_probability"]
             ) / 3
@@ -522,6 +555,17 @@ class Forecast:
                 outputs["tcn_return"] + outputs["linear"] + outputs["lightgbm_return"]
             ) / 3
             outputs.update(predict_targets(x[ids], self.targets))
+            if self.expert is not None:
+                from .model_temporal import blend
+
+                seq = self.neural(x, ids, self.expert)
+                outputs.update(
+                    sequence_probability=expit(seq[..., 0]),
+                    sequence_return=seq[..., 1] * 0.1,
+                    sequence=seq[..., 2],
+                )
+                if self.mixture:
+                    blend(self, x[ids], outputs, ranks, use)
         if not all(np.isfinite(v).all() for v in outputs.values()):
             raise ValueError("模型产生无效预测")
         return outputs
@@ -530,6 +574,10 @@ class Forecast:
         path.mkdir(parents=True, exist_ok=True)
         torch.save(self.net.state_dict(), path / "weights.pt")
         self.tree.save_model(str(path / "ranker.txt"))
+        files = ["weights.pt", "ranker.txt"]
+        if self.expert is not None:
+            torch.save(self.expert.state_dict(), path / "sequence.pt")
+            files.append("sequence.pt")
         meta = dict(
             extra,
             comparison=self.comparison,
@@ -541,14 +589,16 @@ class Forecast:
             sd=self.sd.tolist(),
             calibration=self.cal,
             blend=self.blend,
+            raw_blend=getattr(self, "raw_blend", False),
+            mixture=self.mixture,
+            sequence=self.sequence,
             window=self.window,
             resources=self.resources,
-            parameters=sum(p.numel() for p in self.net.parameters()),
+            parameters=sum(p.numel() for p in self.net.parameters())
+            + (self.sequence or {}).get("parameters", 0),
             best_epoch=self.best_epoch,
             loss=self.history,
-            hashes={
-                f: digest((path / f).read_bytes()) for f in ("weights.pt", "ranker.txt")
-            },
+            hashes={f: digest((path / f).read_bytes()) for f in files},
         )
         save(path / "model.json", meta)
         return meta
@@ -558,7 +608,10 @@ class Forecast:
         meta = load(path / "model.json")
         if names != meta["names"] or (axis is not None and meta.get("axis") != axis):
             raise ValueError("输入不兼容")
-        for f in ("weights.pt", "ranker.txt"):
+        files = ["weights.pt", "ranker.txt"]
+        if meta.get("sequence"):
+            files.append("sequence.pt")
+        for f in files:
             if digest((path / f).read_bytes()) != meta["hashes"][f]:
                 raise ValueError("模型文件校验失败")
         obj = cls(
@@ -572,6 +625,18 @@ class Forecast:
         obj.cal = meta["calibration"]
         obj.window = meta.get("window", WINDOW)
         obj.blend = meta.get("blend")
+        obj.raw_blend = meta.get("raw_blend", False)
+        obj.sequence = meta.get("sequence")
+        obj.mixture = meta.get("mixture")
+        if obj.sequence:
+            from .model_temporal import Sequence
+
+            obj.expert = Sequence(
+                len(names), obj.sequence["kind"], obj.sequence["width"], obj.window
+            )
+            obj.expert.load_state_dict(
+                torch.load(path / "sequence.pt", map_location="cpu", weights_only=True)
+            )
         obj.targets = meta.get("horizons", {})
         obj.comparison = meta.get("comparison")
         if obj.comparison is not None:

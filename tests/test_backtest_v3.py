@@ -112,7 +112,11 @@ def test_shared_capacity_limits_stop_and_fok():
     assert not fills(acc) and acc.reserved == 0
     t.p.opening[1, 0] = 100
     t.p.opening[2, 0] = 85
-    assert fills(run(t, Config(stop=500)))[1]["price"] < 8500
+    t.p.opening[3, 0] = 80
+    t.p.low[2:4, 0] = [85, 80]
+    exit_fill = fills(run(t, Config(stop=500)))[1]
+    assert exit_fill["price"] < 8000
+    assert exit_fill["decision"] < t.opens[2] < exit_fill["time"] == t.opens[3]
     with pytest.raises(ValueError):
         Config(execution="stop", tif="IOC")
     with pytest.raises(ValueError):
@@ -139,10 +143,13 @@ def test_protection_supersedes_resting_gtc_limit(gap):
     t.p.low[2, 0] = 89
     if gap:
         t.p.opening[2, 0] = 90
+        t.p.opening[3, 0] = t.p.low[3, 0] = 82
     cfg = Config(execution="limit", tif="GTC", stop=500)
     acc = run(t, cfg, targets={0: {0: 0.1}, 1: {}})
     assert [e["qty"] for e in fills(acc)] == [100, -100]
-    assert fills(acc)[1]["time"] == t.opens[2 if gap else 3]
+    assert fills(acc)[1]["time"] == t.opens[3]
+    if gap:
+        assert fills(acc)[1]["price"] < 8200
     assert "止损" in fills(acc)[1]["signal"]
     assert not acc.pending and not acc.book.qty[0]
 
@@ -240,7 +247,18 @@ def test_metrics_and_replay_guards():
     assert not review({})["paper_allowed"]
 
 
-def test_queue_resume_and_seal(tmp_path, monkeypatch):
+@pytest.fixture
+def licensed_archive(monkeypatch):
+    import json
+    from afq import center_governance
+    # The queue tests replace pin() with an in-memory plan, without an on-disk partition.
+    monkeypatch.setattr(center_governance,"require_archive",lambda sid,purposes: None)
+    grant=dict(evidence="isolated fixture",expires="2099-01-01T00:00:00Z",
+               uses=["local","retention","factor","backtest","validation","training"])
+    monkeypatch.setenv("AFQ_DATA_GRANTS",json.dumps(dict(local=grant,yahoo=grant)))
+
+
+def test_queue_resume_and_seal(tmp_path, monkeypatch,licensed_archive):
     monkeypatch.delenv("AFQ_DB_HOST", raising=False)
     monkeypatch.setattr(jobs, "ROOT", tmp_path)
     jobs.migrate()
@@ -266,7 +284,7 @@ def test_queue_resume_and_seal(tmp_path, monkeypatch):
         queue.get(seal)
 
 
-def test_review_requires_same_sealed_history_and_marks_stale(tmp_path, monkeypatch):
+def test_review_requires_same_sealed_history_and_marks_stale(tmp_path, monkeypatch,licensed_archive):
     from fastapi import HTTPException
     from afq import backtest_api as api, profit_policy, profit_jobs
     from afq.data import save, utc
@@ -331,4 +349,17 @@ def test_review_requires_same_sealed_history_and_marks_stale(tmp_path, monkeypat
     with jobs.connect() as db:
         jobs.sql(
             db,
-            """INSERT INTO profit_q
+            """INSERT INTO profit_queue
+                 (id,backtest_id,fingerprint,rule_version,config,created,changed,state,note,attempts,source)
+                 VALUES(?,?,?,?,?,?,?,'done','',1,'manual')""",
+            ("v2", jid, "f2", profit_policy.VERSION, encode(invalid["config"]), now, now),
+        )
+        jobs.sql(
+            db,
+            "INSERT INTO profit_evidence VALUES(?,?,?,?,?)",
+            ("v2", queue.put(invalid), now, now, "{}"),
+        )
+        assert profit_jobs.read(db, "v") == review
+    with pytest.raises(HTTPException) as error:
+        api.review(jid)
+    assert error.value.status_code == 409

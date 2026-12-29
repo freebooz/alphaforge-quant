@@ -7,11 +7,12 @@ import ctypes
 import os
 from collections import Counter
 from dataclasses import dataclass
-from math import ceil, floor, sqrt
+from math import ceil, floor, isfinite, sqrt
 from fractions import Fraction
 import numpy as np
 
 from .backtest_data import AI, NAMES
+from . import sim_ledger
 from .execution import CORE, Ledger
 from .policy import GROSS, SINGLE
 from .strategy_risk import protect
@@ -49,7 +50,21 @@ def lag(day, rule):
 
 
 def match(q, cap, used, ref, bp, limit=0, fok=False):
-    if not q or ref <= 0 or not 0 <= bp <= 1000 or cap <= used or used < 0 or limit < 0:
+    # Without queue data a touch alone cannot establish a fill. Check before
+    # crossing the FFI as well, including when replaying with an older DLL.
+    if (
+        any(
+            type(v) is not int or abs(v) >= 2**63
+            for v in (q, cap, used, ref, bp, limit)
+        )
+        or not q
+        or ref <= 0
+        or not 0 <= bp <= 1000
+        or cap <= used
+        or used < 0
+        or limit < 0
+        or limit == ref
+    ):
         return 0, 0
     if hasattr(NATIVE, "historical_match"):
         amount = NATIVE.historical_match(q, cap, used, ref, bp, limit, int(fok))
@@ -57,9 +72,22 @@ def match(q, cap, used, ref, bp, limit=0, fok=False):
     sign = 1 if q > 0 else -1
     price = ref + sign * ((ref * bp + 9999) // 10000)
     amount = sign * min(abs(q), cap - used)
-    if price <= 0 or (limit and (price - limit) * sign > 0) or (fok and amount != q):
+    if (
+        not 0 < price < 2**63
+        or (limit and (price - limit) * sign > 0)
+        or (fok and amount != q)
+    ):
         return 0, 0
     return amount, price
+
+
+def impact_bp(shares, volume, volatility, coefficient):
+    """Causal square-root impact, in bp before one adverse price rounding."""
+    if not all(
+        isfinite(x) and x >= 0 for x in (shares, volume, volatility, coefficient)
+    ):
+        raise ValueError("冲击模型参数无效")
+    return coefficient * volatility * sqrt(shares / max(1.0, volume)) * 10000
 
 
 def trigger(o, h, low, stop, take, best=False):
@@ -158,6 +186,7 @@ class Order:
     tif: str
     triggered: bool = False
     protective: bool = False
+    executed: bool = False
 
 
 class Account:
@@ -166,10 +195,14 @@ class Account:
         self.initial = c.capital * 100 * (5 if scenario == "capital" else 1)
         self.book = Ledger(self.initial, len(t.p.symbols))
         self.pending = {}
+        self.protection = {}
+        self.session = None
+        self.phase = None
         self.settlements = Counter()
         self.stale = set()
         self.mark = {}
         self.basis = Counter()
+        self.principal = Counter()
         self.peaks = Counter()
         self.floors = Counter()
         self.realized = Counter()
@@ -211,8 +244,19 @@ class Account:
         ):
             self.reasons[values.get("reason", status)] += 1
         if self.audit:
+            seq = self.stats["events"]
+            identifier = f"{self.name}:{seq}"
             event = dict(
                 time=self.clock,
+                seq=seq,
+                event_id=identifier,
+                correlation_id=order.oid if order else identifier,
+                version=5,
+                source="historical_daily",
+                # Vendor archives do not provide a historical receipt time.
+                # Expose the simulation clock separately from that missing fact.
+                published_at=None,
+                available_at=self.clock,
                 status=status,
                 symbol=self.t.p.symbols[j] if j is not None else "",
                 **values,
@@ -221,7 +265,9 @@ class Account:
                 event.update(
                     id=order.oid,
                     decision=self.t.closes[order.submitted],
+                    submitted=self.t.closes[order.submitted],
                     kind=order.kind,
+                    tif=order.tif,
                     remaining=order.qty,
                     signal=order.reason,
                 )
@@ -258,7 +304,7 @@ class Account:
             if kind == "stop_limit"
             else 0
         )
-        reserve = max(q, 0) * max(ref, limit, stop) + (self.fee if q > 0 else 0)
+        reserve = sim_ledger.reserve_cost(max(q, 0), max(ref, limit, stop), self.fee)
         self.serial += 1
         order = Order(
             f"{self.name}-{self.serial}",
@@ -326,6 +372,7 @@ class Account:
                     self.cancel(j, "公司行动或交易单位不明")
                 continue
             if split != 1:
+                self.protection.pop(j, None)
                 if j in self.pending:
                     self.cancel(j, "拆股撤单")
                 if j in self.mark:
@@ -337,6 +384,7 @@ class Account:
                         # is an uncertain receivable at the last reliable reference.
                         credit = round(residual * self.mark[j] / ratio)
                         cost = round(self.basis[j] * residual / units)
+                        self.principal[j] -= round(self.principal[j] * residual / units)
                         self.basis[j] -= cost
                         self.realized_total -= cost
                         self.credit += credit
@@ -357,13 +405,20 @@ class Account:
                         self.peaks.pop(j, None)
                         self.floors.pop(j, None)
                         self.basis.pop(j)
+                        self.principal.pop(j, None)
                         self.trip.pop(j, None)
             if div and j in self.mark:
-                credit = round(self.book.qty[j] * float(div) * 100)
+                credit = sim_ledger.dividend_cents(self.book.qty[j], div)
                 self.credit += credit
                 self.by_symbol[j] += credit
                 self.trip[j] += credit
-                self.event(j, "DIVIDEND_RECEIVABLE", amount=credit)
+                self.event(
+                    j,
+                    "DIVIDEND_RECEIVABLE",
+                    amount=credit,
+                    dividend_per_share=float(div),
+                    pay_date=None,
+                )
             if j in self.mark and t.opening[i, j]:
                 self.mark[j] = round(float(t.p.opening[i, j]) * 100)
 
@@ -377,7 +432,7 @@ class Account:
                 value=self.mark[j] * self.book.qty[j],
             )
 
-    def attempt(self, i, j, used):
+    def attempt(self, i, j):
         order = self.pending[j]
         if order.arrival > i:
             return
@@ -389,7 +444,7 @@ class Account:
             self.cancel(j, "证券隔离或离池")
             return
         why = "停牌或无开盘价"
-        if t.opening[i, j]:
+        if t.opening[i, j] and not t.p.halted[i, j]:
             ref = round(float(t.p.opening[i, j]) * 100)
             if (
                 order.stop
@@ -398,31 +453,37 @@ class Account:
             ):
                 order.triggered = True
                 self.event(j, "TRIGGERED", order, reason="开盘穿越触发价")
-            if not order.stop or order.triggered:
+                # An opening print that triggers a stop has already happened.
+                # Daily bars offer no later executable observation this session.
+                order.arrival = i + 1
+                why = "触发后等待下一可成交事件"
+            elif not order.stop or order.triggered:
                 # No D1 volume, high, low or close is visible at the open.
                 k = i - 1
                 adv = float(t.adv[k, j])
                 vol = float(t.x[k, j, 3])
-                if not np.isfinite(adv) or not np.isfinite(vol):
+                if not np.isfinite(adv) or not np.isfinite(vol) or min(adv, vol) < 0:
                     adv = vol = 0.0
                 cap = floor(
                     adv * c.participation * (0.5 if self.scenario == "thin" else 1.0)
                 )
                 spread = c.spread * (3 if self.scenario == "spread" else 1)
-                impact = (
-                    c.impact
-                    * vol
-                    * sqrt(min(abs(order.qty), cap) / max(1.0, adv))
-                    * 10000
-                )
+                impact = impact_bp(min(abs(order.qty), cap), adv, vol, c.impact)
                 bp = ceil(self.mult * (spread + c.slippage + impact))
                 q, price = match(
-                    order.qty, cap, used[j], ref, bp, order.limit, order.tif == "FOK"
+                    order.qty,
+                    cap,
+                    self.used[j],
+                    ref,
+                    bp,
+                    order.limit,
+                    order.tif == "FOK",
                 )
                 why = "限价保护或容量不足" if bp <= 1000 else "冲击超出执行边界"
                 if q:
-                    if self.fill(i, j, order, ref, q, price, spread, impact):
-                        used[j] += abs(q)
+                    if self.fill(
+                        i, j, order, ref, q, price, spread, impact, cap, adv, bp
+                    ):
                         if not order.qty:
                             self.pending.pop(j)
                             return
@@ -432,44 +493,65 @@ class Account:
                         return
             else:
                 why = "开盘未触发"
+                # Check an untriggered stop against the completed range at close.
+                return
         if order.tif != "GTC":
             self.cancel(j, why, "EXPIRED" if order.tif == "DAY" else "CANCELLED")
 
-    def fill(self, i, j, o, ref, q, price, spread, impact):
+    def fill(self, i, j, o, ref, q, price, spread, impact, cap, adv, bp):
         book = self.book
+        consumed = self.used[j]
+        if (
+            self.phase != "open"
+            or self.session != i
+            or self.pending.get(j) is not o
+            or not o.submitted < o.arrival <= i
+            or self.t.p.halted[i, j]
+            or not self.t.opening[i, j]
+            or (o.stop and not o.triggered)
+            or not q
+            or (q, price)
+            != match(o.qty, cap, consumed, ref, bp, o.limit, o.tif == "FOK")
+        ):
+            raise ValueError("非法成交时点、价格或数量")
+        fee = 0 if o.executed else self.fee
         old = book.qty[j]
         remaining = o.qty - q
         reserve = (
-            (remaining * max(ref, o.limit, o.stop) + self.fee)
+            sim_ledger.reserve_cost(remaining, max(ref, o.limit, o.stop), 0)
             if remaining > 0 and o.tif == "GTC"
             else 0
         )
         if q > 0:
             exposure = sum(book.qty[k] * p for k, p in self.mark.items())
-            nav = book.cash + self.credit + exposure - self.fee - q * (price - ref)
+            nav = book.cash + self.credit + exposure - fee - q * (price - ref)
             ceiling = GROSS if self.name == "spy" else SINGLE
             if (
-                self.available + o.reserve < q * price + self.fee + reserve
+                self.available + o.reserve < q * price + fee + reserve
                 or (old + q) * ref > nav * ceiling
                 or exposure + q * ref > nav * GROSS
                 or self.frozen
             ):
                 return False
-        elif -q > old or -q * price <= self.fee:
+        elif -q > old or -q * price <= fee:
             return False
         fid = f"{o.oid}-{i}"
-        if not book.fill(fid, j, q, price, self.fee):
+        expected = sim_ledger.settle(book.cash, old, q, price, fee)
+        if not book.fill(fid, j, q, price, fee):
             raise ValueError("重复成交")
+        if book.cash != expected or book.qty[j] != old + q:
+            raise ValueError("成交后资金或股份核对失败")
+        self.used[j] += abs(q)
         self.reserved += reserve - o.reserve
         o.reserve = reserve
         o.qty = remaining
-        if not getattr(o, "executed", False):
+        if not o.executed:
             self.stats["filled_orders"] += 1
             o.executed = True
         self.stats["fills"] += 1
         self.stats["turnover"] += abs(q) * price
         self.stats["partial"] += int(bool(remaining))
-        self.cost["commission"] += self.fee
+        self.cost["commission"] += fee
         total = abs(q * (price - ref))
         parts = spread + self.c.slippage + impact
         width = floor(total * spread / parts) if parts else 0
@@ -480,16 +562,21 @@ class Account:
         pnl = 0
         if q > 0:
             self.mark[j] = ref
-            self.basis[j] += q * price + self.fee
+            self.principal[j] += q * price
+            self.basis[j] += q * price + fee
             self.peaks[j] = max(self.peaks[j], price)
             self.stats["lots"] += 1
         else:
-            gross = -q * price - self.fee
+            gross = -q * price - fee
             days = lag(self.t.days[i], self.c.settlement)
             if days:
                 self.settlements[i + days] += gross
                 self.unsettled += gross
-            released = self.basis[j] * (-q) // old
+            principal, charges = sim_ledger.average_cost(
+                self.principal[j], self.basis[j], old, -q
+            )
+            released = principal + charges
+            self.principal[j] -= principal
             self.basis[j] -= released
             pnl = gross - released
             self.realized_total += pnl
@@ -501,6 +588,7 @@ class Account:
                 self.peaks.pop(j, None)
                 self.floors.pop(j, None)
                 self.basis.pop(j)
+                self.principal.pop(j)
         self.event(
             j,
             "PARTIALLY_FILLED" if remaining else "FILLED",
@@ -508,7 +596,16 @@ class Account:
             qty=q,
             price=price,
             reference=ref,
-            commission=self.fee,
+            execution_id=fid,
+            limit=o.limit,
+            stop=o.stop,
+            capacity=cap,
+            adv=adv,
+            volatility=float(self.t.x[i - 1, j, 3]),
+            consumed=consumed,
+            adverse_bp=bp,
+            reserve=reserve,
+            commission=fee,
             execution_cost=total,
             cash=book.cash,
             available=self.available,
@@ -538,31 +635,104 @@ class Account:
 
     def opening(self, i):
         t = self.t
+        if (
+            not 0 <= i < len(t.days)
+            or not t.opens[i] < t.closes[i]
+            or t.opens[i][:10] != t.days[i]
+            or t.closes[i][:10] != t.days[i]
+            or (
+                self.session is not None
+                and (
+                    self.phase != "close"
+                    or i != self.session + 1
+                    or t.opens[i] <= self.clock
+                    or t.days[i] <= t.days[self.session]
+                )
+            )
+        ):
+            raise ValueError("历史时钟重复、倒退或跳过账户交易日")
+        self.session, self.phase = i, "open"
         self.clock = t.opens[i]
+        self.used = Counter()
         self.actions(i)
         self.brackets = {}
         if self.c.stop or self.c.take or self.c.trail:
             for j in sorted(self.mark.keys() - self.stale):
-                if not t.opening[i, j]:
+                if not t.opening[i, j] or t.p.halted[i, j]:
                     continue
                 if j in self.pending and self.pending[j].protective:
                     continue
-                stop, take = self.barriers(j)
+                standing = self.protection.get(j)
+                if not standing:
+                    continue
+                order, stop, take = standing
                 ref = self.mark[j]
                 if ref <= stop or ref >= take:
-                    reason = "跳空止损" if ref <= stop else "跳空止盈"
-                    self.event(j, "TRIGGERED", reason=reason, stop=stop, take=take)
-                    # Standing protection was installed at the previous close.
-                    self.place(i - 1, j, -self.book.qty[j], reason, protective=True)
+                    if j in self.pending:
+                        self.cancel(j, "保护退出优先")
+                    order.reason = "跳空止损" if ref <= stop else "跳空止盈"
+                    order.arrival = i + 1 + int(self.scenario == "delay")
+                    order.triggered = True
+                    self.pending[j] = order
+                    self.serial += 1
+                    self.stats["accepted"] += 1
+                    self.event(
+                        j,
+                        "TRIGGERED",
+                        order,
+                        reason=order.reason,
+                        stop=stop,
+                        take=take,
+                        reference=ref,
+                    )
                 else:
                     self.brackets[j] = (stop, take, self.book.qty[j])
-        used = Counter()
+        self.protection.clear()
         for j in sorted(self.pending, key=lambda k: (self.pending[k].qty > 0, k)):
-            self.attempt(i, j, used)
+            self.attempt(i, j)
+
+    def close_checks(self, i):
+        t = self.t
+        for j, filled in self.used.items():
+            # Actual daily volume becomes visible only now. Do not rewrite
+            # opening decisions. Disqualify even an estimated fill that exceeds
+            # the full session's participation budget or lacks usable evidence.
+            volume = t.p.volume[i, j]
+            capacity = (
+                floor(float(volume) * self.c.participation)
+                if t.valid[i, j] and np.isfinite(volume) and volume > 0
+                else 0
+            )
+            if filled > capacity:
+                self.stats["volume_breaches"] += 1
+                self.event(
+                    j,
+                    "VOLUME_BREACH",
+                    filled=filled,
+                    capacity=capacity,
+                    reason="收盘实量无法支持开盘成交，不得作为有效验证证据",
+                )
+        for j, order in list(self.pending.items()):
+            if order.arrival > i or not order.stop or order.triggered:
+                continue
+            if t.valid[i, j] and not t.p.halted[i, j]:
+                buy = order.qty > 0
+                extremum = t.p.high[i, j] if buy else t.p.low[i, j]
+                cents = round(float(extremum) * 100)
+                if cents >= order.stop if buy else cents <= order.stop:
+                    order.triggered = True
+                    order.arrival = i + 1
+                    self.event(j, "TRIGGERED", order, reason="收盘确认日内穿越触发价")
+            if order.tif != "GTC":
+                self.cancel(j, "当日无后续可成交事件", "EXPIRED")
 
     def close(self, i, targets):
         t, c = self.t, self.c
+        if self.session != i or self.phase != "open":
+            raise ValueError("收盘事件重复或缺少开盘事件")
+        self.phase = "close"
         self.clock = t.closes[i]
+        self.close_checks(i)
         exits = {}
         exposure = unreal = uncertain = 0
         for j in self.mark:
@@ -592,14 +762,6 @@ class Account:
                                 "盘中止损触发" if z < 0 else "盘中止盈触发",
                             )
                     self.peaks[j] = max(self.peaks[j], self.mark[j])
-                    if c.stop or c.take or c.trail:
-                        self.floors[j], take = self.barriers(j)
-                        self.event(
-                            j,
-                            "PROTECTION",
-                            stop=self.floors[j],
-                            take=take if c.take else None,
-                        )
                     if self.name != "spy" and not t.p.member[i, j]:
                         exits[j] = (qty, "离池退出")
                 elif not t.p.halted[i, j]:
@@ -679,6 +841,36 @@ class Account:
                     NAMES[self.name],
                     detail.get(j),
                     key if self.name in AI else "",
+                )
+        if c.stop or c.take or c.trail:
+            for j in sorted(self.mark.keys() - self.stale):
+                if j in self.pending and self.pending[j].protective:
+                    continue
+                stop, take = self.barriers(j)
+                self.floors[j] = stop
+                # Record the conditional instruction before observing tomorrow's
+                # open. The current bar cannot fill a newly triggered order.
+                o = Order(
+                    f"{self.name}-protect-{i}-{j}",
+                    i,
+                    i + 1,
+                    -self.book.qty[j],
+                    "隔夜保护",
+                    0,
+                    0,
+                    0,
+                    "market",
+                    "GTC",
+                    protective=True,
+                )
+                self.protection[j] = (o, stop, take)
+                self.event(
+                    j,
+                    "PROTECTION",
+                    o,
+                    qty=o.qty,
+                    stop=stop,
+                    take=take if c.take else None,
                 )
         if self.audit:
             bars = {}

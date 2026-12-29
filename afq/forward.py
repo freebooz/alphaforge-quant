@@ -3,6 +3,7 @@
 from __future__ import annotations
 import json
 import re
+from time import perf_counter_ns
 
 import numpy as np
 import pandas as pd
@@ -11,9 +12,9 @@ from . import jobs, monitor, trials
 from .data import HORIZON, reopen, sessions, utc, validate, symbol_axis
 from .execution import Ledger, Order, execute
 from .data import digest
-from .policy import CAPITAL, FREEZE, VERSION, TARGET, GROSS
+from .policy import ADV, CAPITAL, FREEZE, VERSION, TARGET, GROSS
 from .feeds import timely
-from .signals import decide
+from .signals import decide, preview_only
 
 
 def encode(value):
@@ -48,7 +49,7 @@ def emergency(version, action, reason, actor):
     """Global release never clears the individual account freeze."""
     if action not in ("freeze", "resume") or not reason.strip():
         raise ValueError("需要有效操作和原因")
-    if actor not in ("risk", "research", "dev") or (
+    if actor not in ("risk", "research", "dev", "trader") or (
         action == "resume" and actor != "risk"
     ):
         raise ValueError("全局恢复需要独立风控权限")
@@ -61,9 +62,12 @@ def emergency(version, action, reason, actor):
             (frozen, reason, version, frozen),
         ).rowcount:
             raise ValueError("全局控制版本或状态冲突")
+        from .trading_control import disarm
+        disarm(db, actor, reason, cancel=False, force=True)
         if frozen:
             from .sim_store import emergency as stop_accounts
 
+            jobs.sql(db, "UPDATE sim_broker SET status='BLOCKED',changed=? WHERE status='QUEUED'",(utc(),))
             stop_accounts(db, reason)
             rows = jobs.sql(
                 db, "SELECT run_id,version,body FROM paper_accounts ORDER BY run_id"
@@ -280,7 +284,14 @@ def update_book(book, panel, i, day, pending, axis, *, prior_nav=None):
                 )
             )
         else:
-            events = execute(book, order, opens, limits, axis, day, pending["decision"])
+            from .strategy_risk import LIMITS
+            options = {"limit": LIMITS.single} if "model_version" in pending else {}
+            events = execute(book, order, opens, limits, axis, day, pending["decision"], **options)
+            if options and any(
+                e.get("quantity") and abs(e["quantity"]) > panel["volume"][e["symbol"]].iloc[i] * ADV
+                for e in events
+            ):
+                book.freeze("实际成交量不足以支持开盘参与率")
     for event in events:
         if "quantity" in event:
             positions[axis.index(event["symbol"])] += event["quantity"]
@@ -465,9 +476,14 @@ def process(run, sid, report, version, state, entry, owner):
     from .learning import inputs,require_enabled
     plan=report["protocol"].get("learning")
     if plan:
+        if plan.get("network"):
+            from .center_rights import snapshot
+            snapshot(meta,"factor","validation","paper","risk",*(("automated",) if owner else ()))
         with jobs.connect() as db:
             require_enabled(db,plan)
+    started = perf_counter_ns()
     panel, names, x, y = inputs(new,plan)
+    features_us = (perf_counter_ns() - started) // 1000
     dates = panel["close"].index
     last = dates[-1]
     cal = sessions(last, last + pd.Timedelta(days=14))
@@ -484,9 +500,16 @@ def process(run, sid, report, version, state, entry, owner):
     blockers = report.get("competition", {}).get("blockers", [])
     from . import profit_watch
 
-    watch = None
     with jobs.connect() as db:
+        from . import runtime_daily
+        grant = runtime_daily.permit(db,run,entry["version"],stop)
         blocked = profit_watch.current(db,run) in profit_watch.BLOCK
+        if entry["state"] == "paper":
+            from .validation_protocol import admission_error
+            from .signals import ACCOUNT_TARGET
+            blocked = blocked or bool(admission_error(db, run, entry["version"]))
+            if grant and not profit_watch.full_weight(db,run,entry["version"],runtime_daily.PREFIX+run):
+                state["target"] = min(state["target"], ACCOUNT_TARGET * profit_watch.LIMITED_WEIGHT)
     approved = report["diagnostics"]["direction_ok"] and not blockers and not blocked
     if not approved and entry["state"] == "paper":
         book.freeze("模型准入或退化检查未通过")
@@ -499,7 +522,9 @@ def process(run, sid, report, version, state, entry, owner):
     for i in range(dates.get_loc(pd.Timestamp(state["day"])) + 1, len(dates)):
         day = str(dates[i].date())
         unverified = bool(state["pending"]) and (
-            bool(book.frozen_reason)
+            # Legacy plans have no account-scoped authorization.
+            not grant or state["pending"].get("account_grant") != grant
+            or bool(book.frozen_reason)
             or state["pending"].get("stop_version", 0) != stop["version"]
             or "archive" in meta.get("feed", {})
             or i != len(dates) - 1
@@ -564,7 +589,9 @@ def process(run, sid, report, version, state, entry, owner):
     if health["blockers"] and entry["state"] == "paper":
         book.freeze("模型保护 · " + health["blockers"][0])
     if stamp < cal.open.iloc[1] or archive:
+        started = perf_counter_ns()
         forecasts = predict(run, report, axis, x, names, day, sid, stamp.isoformat())
+        inference_us = (perf_counter_ns() - started) // 1000
         generated = pd.Timestamp(utc())
         if not archive and generated >= cal.open.iloc[1]:
             raise ValueError("超过下次开盘时间")
@@ -572,25 +599,24 @@ def process(run, sid, report, version, state, entry, owner):
             p["recorded_at"] = generated.isoformat()
             p["as_of"] = pd.Timestamp(new["available_at"].max()).isoformat()
             p["expires_at"] = cal.open.iloc[1].isoformat()
+            if plan and plan.get("network"):
+                if health.get("deteriorated") or health.get("blockers"):
+                    p["h20_state"]=8
+                elif panel["volume"][p["symbol"]].tail(20).mean()*ADV < 1:
+                    p["h20_state"]=9
             if archive:
                 p["environment"] = "archive-replay"
-        if not archive:
-            state["forward_days"] += 1
-            records[-1]["prospective"] = True
         records[-1]["archive"] = archive
-        on_time = len(records) == 1 and timely(
+        on_time = not archive and len(records) == 1 and timely(
             meta, state["snapshot"], stamp, cal.close.iloc[0], cal.open.iloc[1]
         )
-        if entry["state"] == "paper" and on_time and not archive:
-            with jobs.connect() as db:
-                watch = profit_watch.observe(
-                    db, run, entry["version"], records[-1],
-                    bool(book.frozen_reason) or state["max_drawdown"] >= profit_watch.policy.LIMIT,
-                    report=report,
-                )
-            if watch["state"] in profit_watch.BLOCK:
-                approved = False
-                book.freeze("盈利持续监测 · " + watch["state"])
+        if on_time:
+            state["forward_days"] += 1
+            records[-1]["prospective"] = True
+        elif not archive:
+            for p in forecasts:
+                p["environment"] = "late-replay"
+        # Only the account that was explicitly permitted may record a paper day.
         qualified = (
             on_time
             and not archive
@@ -601,6 +627,7 @@ def process(run, sid, report, version, state, entry, owner):
         )
         if qualified:
             state["qualified_days"] = prior_days + 1
+        started = perf_counter_ns()
         records[-1].update(
             qualified=qualified,
             recorded_at=generated.isoformat(),
@@ -618,8 +645,17 @@ def process(run, sid, report, version, state, entry, owner):
                 on_time,
             ),
         )
+        records[-1]["pipeline_us"] = dict(
+            features=features_us, inference=inference_us,
+            strategy=(perf_counter_ns() - started) // 1000,
+        )
         if state["pending"]:
-            state["pending"]["stop_version"] = stop["version"]
+            if grant:
+                state["pending"].update(account_grant=grant,stop_version=stop["version"])
+            else:
+                state["pending"] = None
+                preview_only(records[-1])
+                records[-1]["account_target"] = True
         if not archive and on_time:
             # A separate paper account may size a new plan only before expiry.
             # Carry the actual decision-time inputs, never a corrected later bar.
@@ -631,6 +667,7 @@ def process(run, sid, report, version, state, entry, owner):
                     if np.isfinite(value)
                 }
                 signal["factor_set_version"] = report["protocol"]["version"]
+                signal["factor_complete"] = len(signal["factor_values"]) == len(names)
     state.update(snapshot=sid, ledger=book.dump())
     records[-1].update(
         checkpoint=fingerprint(state),
@@ -645,6 +682,8 @@ def process(run, sid, report, version, state, entry, owner):
 
             assert_owner(db, owner)
         lock_stop(db, stop)
+        if grant and grant != runtime_daily.permit(db,run,entry["version"],stop):
+            raise ValueError("交易授权已变化，拒绝提交日线成交")
         if not jobs.sql(
             db,
             "UPDATE model_registry SET version=version WHERE run_id=? AND version=? AND state=?",
@@ -654,8 +693,6 @@ def process(run, sid, report, version, state, entry, owner):
         if forecasts and not archive and pd.Timestamp(utc()) >= cal.open.iloc[1]:
             raise ValueError("超过预测提交时限")
         replace(db, run, version, state)
-        if watch:
-            profit_watch.publish(db,run,watch)
         for r in records:
             jobs.sql(
                 db,
@@ -663,6 +700,24 @@ def process(run, sid, report, version, state, entry, owner):
                 (run, r["day"], sid, encode(r)),
             )
         insert_predictions(db, run, forecasts)
+        if grant and records[-1].get("prospective") and records[-1].get("timely"):
+            receipt = records[-1]
+            uid = runtime_daily.PREFIX + run
+            profit_watch.account_day(db, dict(
+                mode="daily", strategy="ensemble", model=run, version=entry["version"],
+                id=uid, chain=receipt["checkpoint"], fills=len(book.seen),
+            ), dict(
+                day=day, seq=version+1, account_id=uid, kind="DAY",
+                net_return=nav/CAPITAL-1, nav=nav, current_dd=state["max_drawdown"],
+                positions=[s for s,q in zip(axis,book.qty,strict=True) if q], prices=axis,
+                transaction_cost_cents=receipt["transaction_cost_cents"],
+                frozen=bool(book.frozen_reason),
+            ), report)
+        if records[-1]["qualified"]:
+            from .validation_shadow import append
+            append(db, run, report, entry, panel, forecasts, records[-1], state["qualified_days"])
+            if pd.Timestamp(utc()) >= cal.open.iloc[1]:
+                raise ValueError("影子委托未在下一次开盘前封存")
         mature(db, run, dates, axis, y, sid, utc())
         if plan:
             from .path_feedback import register,settle
@@ -707,9 +762,11 @@ def control(run, version, action, reason, actor):
         raise ValueError("无效状态或无权操作")
     state["ledger"] = book.dump()
     with jobs.connect() as db:
-        if action == "resume":
-            lock_stop(db, stop)
+        from . import trading_control, runtime_daily
+        lock_stop(db, stop if action=="resume" else stop_status(db))
         replace(db, run, version, state)
+        if trading_control.grant(db)["account"]==runtime_daily.PREFIX+run:
+            trading_control.disarm(db,actor,reason,cancel=False)
         jobs.audit(
             db, run, action, encode(dict(actor=actor, reason=reason, version=version))
         )

@@ -216,7 +216,7 @@ const trace = ref<Fill>();
       · 多数类基线
       {{ pct(report.diagnostics.majority_accuracy ?? null) }} · 预测上涨占比
       {{ pct(report.diagnostics.predicted_up_share ?? null) }} · 平衡准确率
-      {{ pct(report.diagnostics.balanced_accuracy ?? null) }} · AUC
+      {{ pct(report.diagnostics.balanced_accuracy ?? null) }} · AUC（曲线下面积）
       {{ report.diagnostics.auc?.toFixed(3) ?? "—" }} · MCC
       {{ report.diagnostics.mcc?.toFixed(3) ?? "—" }}
     </p>

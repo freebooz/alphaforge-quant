@@ -240,6 +240,8 @@ def test_real_ingest_path_in_isolation(database, monkeypatch):
     e.place("AAPL", True, 10)
     with jobs.connect() as db:
         save(db, e)
+        from .runtime_fixture import paper_grant
+        paper_grant(db, "a", monkeypatch)
         items = [
             dict(
                 T="q",
@@ -323,6 +325,8 @@ def test_broker_timeout_is_query_only_and_never_posts_twice(database, monkeypatc
     e.place("AAPL", True, 2, kind="limit", limit=9999)
     with jobs.connect() as db:
         save(db, e)
+        from .runtime_fixture import paper_grant
+        paper_grant(db, "a", monkeypatch)
     with pytest.raises(TimeoutError):
         sim_broker.run_once()
     sim_broker.run_once()
@@ -353,8 +357,11 @@ def test_isolate_corrupt_account(database, monkeypatch):
         )
 
 
-def test_auto_admission_downgrade_and_signal_expiry(database):
+def test_auto_admission_downgrade_and_signal_expiry(database,monkeypatch):
+    monkeypatch.setenv("AFQ_VALIDATION_MIN_EXCESS_BP","25")
     from afq import sim_store
+    from afq.policy import VERSION
+    from afq.data import HORIZON
     from afq.strategy_rules import encode
 
     run = "a" * 32
@@ -371,6 +378,10 @@ def test_auto_admission_downgrade_and_signal_expiry(database):
         )
         assert sim_store.admission(db, e.b)
         sql(db, "update model_registry set state='paper'")
+        from .validation_fixture import sealed_approval
+        assert sim_store.admission(db, e.b)
+        e.b["watch"] = ["AAPL", "SPY"]
+        sealed_approval(db, run, 1, e.b["watch"])
         sql(
             db,
             "insert into paper_accounts values(?,?,?)",
@@ -386,6 +397,12 @@ def test_auto_admission_downgrade_and_signal_expiry(database):
             signals=[
                 dict(
                     id="p",
+                    run_id=run,
+                    model_version=1,
+                    horizon=HORIZON,
+                    factor_set_version=VERSION,
+                    factor_values={"momentum":0.08},
+                    probability=0.65,
                     symbol="AAPL",
                     quantity=100,
                     executable=True,

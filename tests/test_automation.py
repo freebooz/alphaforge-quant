@@ -136,8 +136,10 @@ def test_automatic_training_inbox_replay_and_pause(tmp_path, monkeypatch):
 
 
 def attach(tmp_path, monkeypatch, meta, state):
+    monkeypatch.setenv("AFQ_VALIDATION_MIN_EXCESS_BP","25")
     rid = "a" * 32
     report = {
+        "run_id": rid,
         "snapshot": meta,
         "protocol": {"axis": meta["axis"], "version": VERSION},
         "diagnostics": {"direction_ok": True},
@@ -146,6 +148,9 @@ def attach(tmp_path, monkeypatch, meta, state):
         jobs.sql(
             db, "INSERT INTO model_registry VALUES(?,?,?,?)", (rid, state, 3, "test")
         )
+        if state == "paper":
+            from .validation_fixture import sealed_approval
+            sealed_approval(db, rid, 3, meta["axis"])
     ledger = forward.Ledger(CAPITAL, len(meta["axis"]))
     with jobs.connect() as db:
         cfg = dict(
@@ -163,6 +168,9 @@ def attach(tmp_path, monkeypatch, meta, state):
             "INSERT INTO paper_accounts VALUES(?,?,?)",
             (rid, 0, forward.encode(cfg)),
         )
+        if state == "paper":
+            from .runtime_fixture import paper_grant
+            paper_grant(db, "daily-"+rid)
     monkeypatch.setattr(jobs, "sealed_report", lambda _: report)
 
     def predict(run, report, axis, x, names, day, sid, stamp):
@@ -322,6 +330,9 @@ def test_contiguous_shadow_requires_mature_results_and_excess(tmp_path, monkeypa
                     **{k: float(v[i, j]) for k, v in preds.items()},
                 )
                 forward.insert_predictions(db, rid, [p])
+            if i == len(dates) - 1:
+                # Simulate interrupted settlement without rewriting frozen outcomes.
+                break
             forward.mature(
                 db,
                 rid,
@@ -331,6 +342,10 @@ def test_contiguous_shadow_requires_mature_results_and_excess(tmp_path, monkeypa
                 sid,
                 recorded,
             )
+    with pytest.raises(ValueError, match="到期预测"):
+        supervision.review(rid, report)
+    with jobs.connect() as db:
+        forward.mature(db, rid, panel["close"].index, meta["axis"], y, sid, recorded)
     result = supervision.review(rid, report)
     assert result["qualified"] == 126 and result["diagnostics"]["count"] == 106 * len(
         symbols
@@ -346,10 +361,6 @@ def test_contiguous_shadow_requires_mature_results_and_excess(tmp_path, monkeypa
             jobs.sql(db, "SELECT count(*) AS n FROM forward_verdicts").fetchone()["n"]
             == 1
         )
-    with jobs.connect() as db:
-        jobs.sql(db, "DELETE FROM paper_actuals WHERE run_id=?", (rid,))
-    with pytest.raises(ValueError, match="到期预测"):
-        supervision.review(rid, report)
 
 
 def test_bad_feed_blocked_and_no_lookahead(tmp_path, monkeypatch):

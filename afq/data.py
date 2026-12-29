@@ -92,6 +92,8 @@ def fetch_file(args):
     if not f.exists():
         if offline:
             raise FileNotFoundError(f"缺少离线文件 {rel}")
+        from .center_rights import require
+        require(("lean",),"free","automated","training","factor","validation")
         with requests.Session() as client:
             client.mount(
                 "https://",
@@ -164,7 +166,7 @@ def lean_symbol(base, sym):
     return df.rename_axis("date").reset_index()
 
 
-TIME_FIELDS = ("event_at", "published_at", "available_at", "ingested_at")
+TIME_FIELDS = ("event_at", "published_at", "available_at", "ingested_at", "received_at", "revised_at")
 
 
 def symbol_axis(symbols):
@@ -351,6 +353,11 @@ def snapshot(root, local=None, offline=False, *, feed=None, dataset=None):
                 time_fields=[f for f in TIME_FIELDS if f in raw],
                 axis=symbol_axis(data.symbol.unique()),
                 point_in_time="member" in data,
+                membership_pit="member" in data,
+                received_verified=False,
+                forward_eligible=False,
+                time_basis="source-timestamps" if any(t in raw for t in ("received_at","ingested_at"))
+                else "historical-assumption",
                 schema=2,
                 quality="完整会话 · 仅研究",
             ),

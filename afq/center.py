@@ -10,7 +10,7 @@ import time
 from datetime import date, timedelta
 from uuid import uuid4
 import pandas as pd
-from . import jobs, lake, public_data as pub, vendors
+from . import jobs, lake, public_data as pub, vendors, center_rights
 from .collector_io import Wait
 from .data import utc, digest, sessions
 
@@ -72,18 +72,39 @@ def dates(maximum=False):
 def plan(db, cfg):
     first, today = dates(cfg["maximum"])
     for k in pub.URL:
-        provider = {
-            "directory": "nasdaq",
-            "halts": "nasdaq",
-            "SPX": "cboe",
-            "VIX": "cboe",
-        }.get(k, "fred" if k in pub.FRED else k)
+        provider = pub.provider(k)
+        if k == "bea/gdp" and not os.getenv("BEA_API_KEY"):
+            continue
+        if provider == "fred" and not center_rights.rights(provider)["collect"]:
+            continue
         period = {"directory": 21600, "halts": 300, "fed": 1800, "treasury": 21600}.get(
             k, 43200
         )
         queue(
             db, k, provider, {}, 2 if k in ("directory", "halts", "fed") else 4, period
         )
+    if center_rights.rights("treasury")["collect"]:
+        for year in range(today.year - 1, max(1990, int(first[:4])) - 1, -1):
+            queue(
+                db,
+                f"treasury/{year}",
+                "treasury",
+                {},
+                8,
+                90 * DAY,
+                (today.year - year) * 60,
+            )
+    if center_rights.rights("cboe")["collect"]:
+        for year in range(today.year, max(2009, int(first[:4])) - 1, -1):
+            queue(
+                db,
+                "volume/" + str(year),
+                "cboe",
+                {},
+                3 if year == today.year else 8,
+                DAY if year == today.year else 30 * DAY,
+                (today.year - year) * 60,
+            )
     queue(db, "archive", "local", dict(start=first), 3, DAY)
     jobs.sql(
         db,
@@ -118,7 +139,10 @@ def plan(db, cfg):
             queue(
                 db, "alfred/" + name, "alfred", dict(op="vintage", symbol=name), 5, DAY
             )
-    names = focus(db, cfg)
+    from .sim_runtime import coverage
+
+    tracking = coverage(db, dict(cfg, enabled=True))
+    names = tracking["selected"] + tracking["uncovered"]
     if "alpaca" in access:
         for feed in feeds():
             for i in range(0, len(names), 50):
@@ -231,7 +255,10 @@ def historical(
 
 def expand(db, cfg, p):
     first, today = dates(cfg["maximum"])
-    instruments = set(focus(db, cfg))
+    from .sim_runtime import coverage
+
+    tracking = coverage(db, cfg)
+    instruments = set(tracking["selected"] + tracking["uncovered"])
     exits = set()
     priority_gaps = {}
     focus_names = set(instruments)
@@ -252,7 +279,7 @@ def expand(db, cfg, p):
         )
         if stream == "archive":
             gaps = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, "gaps", True))
-            for symbol, group in gaps[gaps.ticker.isin(focus_names)].groupby("ticker"):
+            for symbol, group in gaps.groupby("ticker"):
                 priority_gaps[symbol] = group
         if stream == "alpha/delisted":
             delisted = pd.read_parquet(path, columns=["symbol", "delistingDate"])
@@ -269,11 +296,12 @@ def expand(db, cfg, p):
                 instruments.add(vendors.symbol(name))
             except ValueError:
                 continue
-    focused = set(focus(db, cfg))
+    focused = focus_names
     end = (
         sessions(today - timedelta(days=14), today - timedelta(days=1)).index[-1].date()
     )
-    names = sorted(instruments, key=lambda x: (x not in focused, x))
+    order = {s: i for i, s in enumerate(tracking["selected"] + tracking["uncovered"])}
+    names = sorted(instruments, key=lambda x: (order.get(x, len(order)), x))
     # Bounded transactions. Restart a scan if the directory or priority set changed.
     fingerprint = digest(
         json.dumps([names, str(end), first, sorted(vendors.allowed())]).encode()
@@ -293,7 +321,7 @@ def expand(db, cfg, p):
                 b = str(gap.end_day.date())
                 while a <= b:
                     through = min(b, str(date.fromisoformat(a) + timedelta(days=1460)))
-                    historical(db, name, a, through, 5, mode="repair")
+                    historical(db, name, a, through, 5 if name in focused else 9, mode="repair")
                     a = str(date.fromisoformat(through) + timedelta(days=1))
         if name in focused:
             historical(db, name, str(end), str(end), 2, "1Min")
@@ -366,8 +394,13 @@ def budget(db, provider, now):
 
 
 def claim(fast=False):
+    from .runtime_control import allowed, finish_drain
     now = time.time()
     with jobs.connect() as db:
+        if not fast:
+            finish_drain(db)
+            if not allowed(db, "data", lock=True):
+                return
         if not jobs.sql(
             db, "UPDATE center_config SET enabled=enabled WHERE id=1 AND enabled=1"
         ).rowcount:
@@ -384,11 +417,15 @@ def claim(fast=False):
             task = dict(item)
             provider = task["provider"]
             key = task["key_id"]
-            if provider in vendors.KEYS and provider not in vendors.allowed():
+            if (
+                (provider != "local" and not center_rights.rights(provider)["collect"])
+                or (provider in vendors.KEYS and provider not in vendors.allowed())
+                or (provider == "bea" and not os.getenv("BEA_API_KEY"))
+            ):
                 jobs.sql(
                     db,
-                    "UPDATE center_tasks SET state='locked',owner='',due=? WHERE key_id=?",
-                    (now + 3600, key),
+                    "UPDATE center_tasks SET state='locked',owner='',lease=0,due=?,message=?,checked=? WHERE key_id=?",
+                    (now + 3600, "采集授权或接口配置不足", utc(), key),
                 )
                 continue
             if key.startswith("news/") and not key.endswith(str(dates()[1])):
@@ -400,7 +437,10 @@ def claim(fast=False):
                 continue
             if fast:
                 cfg = config(db)
-                live = focus(db, cfg)
+                from .sim_runtime import coverage
+
+                tracking = coverage(db, cfg)
+                live = tracking["selected"] + tracking["uncovered"]
                 p = json.loads(task["payload"])
                 if (p.get("symbol") and p["symbol"] not in live) or (
                     p.get("symbols")
@@ -475,6 +515,8 @@ def follow(db, t, p, m):
 
 
 def execute(task):
+    from .center_metrics import record, millis
+    started = millis()
     key = task["key_id"]
     p = json.loads(task["payload"])
     provider = task["provider"]
@@ -493,7 +535,7 @@ def execute(task):
                 )
         if key != "universe":
             if key == "archive" and not (jobs.ROOT / "history/latest.json").is_file():
-                if os.getenv("AFQ_CENTER_ARCHIVE_DOWNLOAD", "1") != "1":
+                if not center_rights.archive_download():
                     raise FileNotFoundError("缺少授权历史归档")
                 from .history import history
 
@@ -503,6 +545,15 @@ def execute(task):
         msg = f"{m['rows']} 条" if m else f"{position}/{count} 个代码"
         attempts = 0
         delay = 1 if key == "universe" and resume else task["interval_s"]
+        if (
+            m
+            and p.get("mode") == "repair"
+            and (m.get("gaps_to_check") or m.get("uncovered"))
+        ):
+            attempts = task["attempts"] + 1
+            state = "retry" if attempts < 3 else "quarantine"
+            delay = DAY if attempts >= 3 else 60 * 2**attempts
+            msg = "补采后仍缺失，待复核"
     except Exception as exc:
         attempts = task["attempts"] + 1
         delay = min(21600, 30 * 2 ** min(attempts, 10))
@@ -542,12 +593,29 @@ def execute(task):
                 "UPDATE center_tasks SET due=?,state='quota' WHERE provider=? AND owner='' AND due<? AND state<>'done'",
                 (time.time() + delay, provider, time.time() + delay),
             )
+        record(db, provider, key, "task", state, elapsed=max(0, millis() - started),
+               downloaded=used, detail={"attempt": attempts, "message": msg,
+               "mode": p.get("mode"), "repair": bool(p.get("mode") == "repair" or (m and m.get("rebuilt_from")))})
         if m:
             lake.publish(db, m)
-            if p.get("op") == "actions" and m.get("rows") and "data" in m.get("files", {}):
+            if (
+                p.get("op") == "actions"
+                and not m.get("invalid_adjustment")
+                and not m.get("identity_conflict")
+                and m.get("rows")
+                and "data" in m.get("files", {})
+                and all(
+                    center_rights.rights(provider)["uses"][u] for u in ("risk", "paper")
+                )
+            ):
                 from .sim_actions import index
-                data = pd.read_parquet(lake.partfile(root,m,verify=True))
-                index(db, data.astype(object).where(data.notna(),None).to_dict("records"), m["received"])
+
+                data = pd.read_parquet(lake.partfile(root, m, verify=True))
+                index(
+                    db,
+                    data.astype(object).where(data.notna(), None).to_dict("records"),
+                    m["received"],
+                )
             follow(db, task, p, m)
         if attempts and p.get("op") == "bars" and p["frame"] == "1Day":
             historical(
@@ -583,7 +651,13 @@ async def serve(stop, fast=False):
 
 
 def replan():
+    from .runtime_control import allowed
     with jobs.connect() as db:
+        if not allowed(db, "data", lock=True):
+            return
         cfg = config(db)
         if cfg["enabled"]:
             plan(db, cfg)
+            from .center_governance import tick
+
+            tick(db)

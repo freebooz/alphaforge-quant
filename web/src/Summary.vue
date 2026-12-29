@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useNumber } from "./display"
+const numberOf = useNumber()
 import { ref, watch, computed } from "vue";
 import {
   type Account,
@@ -92,8 +94,9 @@ watch(
   <section class="card live-summary">
     <div class="top">
       <h2>自动计划账户 · USD</h2>
+      <a class="link" href="#/resources">双 Agent 自主迭代</a>
       <a href="#/plan" class="link"
-        >{{ plan?.run?.slice(0, 8) }}　{{
+        >{{ numberOf(plan?.run) }}　{{
           !plan
             ? "查看计划"
             : !plan.configured

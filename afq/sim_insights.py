@@ -5,6 +5,7 @@ import numpy as np
 from .backtest_analysis import period_metrics
 from .jobs import sql
 from .strategy_risk import LIMITS
+from . import jobs, sim_monitor
 
 
 def percentiles(v):
@@ -39,6 +40,8 @@ def outcomes(events):
 
 
 def portfolio(days, b, t):
+    from .strategy_data import COHORT
+
     weights = {
         s: p["qty"] * p["mark"] / max(t["nav"], 1) for s, p in b["positions"].items()
     }
@@ -52,7 +55,13 @@ def portfolio(days, b, t):
         for o in b["orders"].values()
         if o["buy"]
     )
+    sectors = {}
+    for symbol, weight in weights.items():
+        code = COHORT.get(symbol, "未核验") if b["day"] >= "2015-01-01" else "未核验"
+        sectors[code] = sectors.get(code, 0) + weight
     result = dict(
+        weights=weights,
+        sectors=sectors,
         concentration=sum(x * x for x in weights.values()),
         largest=max(weights.values(), default=0),
         pending=pending,
@@ -123,7 +132,13 @@ def summary(db, b, t, days):
     fills = events("FILL")
     decisions = events("DECISION", 100)
     benchmark = [d["benchmark"] for d in days if d.get("benchmark")]
-    order_count = counts.get("CREATED", 0)
+    # A coverage veto is recorded before an order number is allocated.
+    vetoes = sql(
+        db,
+        "SELECT count(*) AS n FROM sim_events WHERE account=? AND kind='RISK_REJECTED' AND order_id=''",
+        (account,),
+    ).fetchone()["n"]
+    order_count = counts.get("CREATED", 0) + vetoes
     rates = {
         k: counts.get(k, 0) / order_count if order_count else None
         for k in ("FILLED", "RISK_REJECTED", "EXPIRED", "CANCELLED")
@@ -163,6 +178,8 @@ def summary(db, b, t, days):
     monitor = b.get("monitor", {})
     return dict(
         counts=counts,
+        process=sim_monitor.snapshot(jobs.ROOT),
+        requests=order_count,
         rates=rates,
         samples=len(closed),
         wins=len(wins),
@@ -201,6 +218,7 @@ def summary(db, b, t, days):
             key: sql(db, stmt, args).fetchone()["n"]
             for key, stmt, args in [
                 ("incoming", "SELECT count(*) n FROM sim_inbox", ()),
+                ("invalid", "SELECT count(*) n FROM sim_invalid_batches", ()),
                 (
                     "recovery",
                     "SELECT count(*) n FROM sim_recovery WHERE account=?",

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
 type Candle = { day: string; bar: number[] | null; trades: number[] };
-const props = defineProps<{ candles: Candle[]; symbol: string }>();
+const props = defineProps<{ candles: Candle[]; symbol: string; interactive?:boolean; interval?:string }>();
+const emit = defineEmits<{ select: [day:string] }>();
 const plot = computed(() => {
   const data = props.candles,
     valid = data.flatMap((d) => (d.bar ? [d.bar] : []));
@@ -24,6 +25,7 @@ const plot = computed(() => {
             volume: (40 * b[4]) / volume,
             color: b[1] >= b[0] ? "#5cdbc5" : "#fe868e",
             trade: trades[0],
+            day,
             label:
               day +
               "　开 " +
@@ -47,7 +49,7 @@ const plot = computed(() => {
     <svg
       viewBox="0 0 792 220"
       role="img"
-      :aria-label="symbol + ' 截至回放日的日线和成交量'"
+      :aria-label="symbol + ' 截至回放日的' + (interval || '日线') + '和成交量'"
     >
       <path d="M0 160H792 M0 216H792" stroke="#406294" />
       <g v-for="bar in plot" :key="bar.label" :fill="bar.color">
@@ -75,6 +77,12 @@ const plot = computed(() => {
           :y="bar.high - 4"
           text-anchor="middle"
           fill="#f7cf6d"
+          :role="interactive?'button':undefined"
+          :tabindex="interactive?0:undefined"
+          :aria-label="interactive?bar.day+' 成交详情':undefined"
+          :style="{cursor:interactive?'pointer':'default'}"
+          @click="emit('select',bar.day)"
+          @keydown.enter="emit('select',bar.day)"
         >
           {{ bar.trade > 0 ? "买" : "卖" }}
         </text>
@@ -82,7 +90,7 @@ const plot = computed(() => {
     </svg>
     <figcaption>
       {{ symbol }}　{{ candles[0].day }} 至
-      {{ candles.at(-1)?.day }}　日线与成交量，未记录的交易日留空。
+      {{ candles.at(-1)?.day }}　{{ interval || '日线' }}与成交量，未记录的交易日留空。
     </figcaption>
   </figure>
 </template>

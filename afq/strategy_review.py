@@ -24,6 +24,24 @@ def trace(folder, report, key, phase):
         or any(d["rule"] != row["id"] for d in days)
     ):
         raise ValueError("决策版本或账户日期不一致")
+    if "audit" in row[phase]:
+        from .strategy_audit import verify
+
+        result = verify(
+            days,
+            report["capital"],
+            report["fee"],
+            report["bps"],
+            report["models"],
+            report["meta"]["snapshot"],
+        )
+        if result != row[phase]["audit"]:
+            raise ValueError("复算结果与研究记录不符")
+    simulation = row[phase].get("simulation") or {}
+    if "executions" in simulation:
+        from .strategy_audit import verify_simulation
+
+        verify_simulation(days, simulation, report["capital"])
     return days
 
 
@@ -34,10 +52,18 @@ def round_trips(days):
     trips = []
     for day in days:
         held = {s["symbol"]: s["held"] for s in day["rows"]}
+        # Reverse today's fills to recover the post-split opening inventory.
+        # A buy and a protective exit can share the same trading session.
+        for event in day["fills"]:
+            if event.get("quantity"):
+                held[event["symbol"]] -= event["quantity"]
         for event in day["fills"]:
             if not event.get("quantity"):
                 continue
             symbol = event["symbol"]
+            held[symbol] += event["quantity"]
+            if held[symbol] < 0:
+                raise ValueError("成交后持仓为负")
             if event["quantity"] < 0 and symbol not in pending:
                 raise ValueError("未匹配到入场成交")
             part = pending[symbol]
@@ -60,6 +86,8 @@ def review(folder, report, key):
     row = report["results"][key]
     validation = row["validation"]
     records = trace(folder, report, key, "validation")
+    if "audit" in row["shadow"]:
+        trace(folder, report, key, "shadow")
     attempts = report["attempts"]
     trips = round_trips(records)
     t = profit_metrics.trade_stats(trips, attempts)

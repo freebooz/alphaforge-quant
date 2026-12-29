@@ -41,6 +41,10 @@ def main():
     p.add_argument("--local", type=Path)
     p.add_argument("--offline", action="store_true")
     p.add_argument("--epochs", type=int, default=5)
+    from .learning import NETWORKS
+    p.add_argument("--network", choices=NETWORKS, help="八周期模型的时序候选，auto 按验证损失选择")
+    p.add_argument("--window", type=int, default=60, help="时序输入交易日数")
+    p.add_argument("--band-bp", type=int, default=12, help="震荡区间下限，基点")
     p.add_argument("--key")
     p.add_argument("--run")
     args = p.parse_args()
@@ -51,6 +55,9 @@ def main():
         if args.local or args.op not in ("research", "enqueue", "collect"):
             p.error("--archive 仅适用于不指定 --local 的采集或训练")
         from .history import research_inputs
+        if args.op != "collect":
+            from .center_rights import archive
+            archive("factor", "training", "validation", "backtest")
 
         args.local = research_inputs(jobs.ROOT, args.universe, args.start)
     if args.op == "history":
@@ -69,7 +76,12 @@ def main():
         )
         return
     if args.op == "check-worker":
-        if time.time() - load(jobs.ROOT / "worker.json")["time"] > 90:
+        import math
+        stamp = load(jobs.ROOT / "worker.json")["time"]
+        now = time.time()
+        if type(stamp) not in (int, float) or not math.isfinite(stamp) or not 0 <= stamp <= now:
+            raise RuntimeError("任务心跳时钟异常")
+        if now - stamp > 90:
             with jobs.connect() as db:
                 if not jobs.sql(
                     db,
@@ -127,6 +139,9 @@ def main():
         args.epochs,
         args.offline,
         str(args.local.resolve()) if args.local else None,
+        network=args.network,
+        window=args.window,
+        band_bp=args.band_bp,
     )
     print(jid, flush=True)
     if args.op == "enqueue":

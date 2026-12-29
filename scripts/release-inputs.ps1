@@ -10,7 +10,7 @@ function Get-AfqReleaseFingerprint {
             if ([IO.File]::Exists($path)) {Get-Item -Force -LiteralPath $path}
         }
         Get-ChildItem -LiteralPath (Join-Path $root 'web') -File -Force
-        foreach ($name in 'web/src','web/public','afq','crates','tests','migrations') {
+        foreach ($name in 'web/src','web/public','afq','automation','crates','tests','migrations') {
             $path = Join-Path $root $name
             if ([IO.Directory]::Exists($path)) {
                 Get-ChildItem -LiteralPath $path -File -Recurse -Force |

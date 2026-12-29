@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useNumber } from "./display"
+const numberOf = useNumber()
 import {computed,ref,watch} from 'vue'
 import EquityChart from './EquityChart.vue'
 import Icon from './Icon.vue'
@@ -69,7 +71,7 @@ const alerts=computed(()=>{
  </div>
  <div class="dash-columns">
   <section class="card areas">
-    <div class="top"><h2>研究与模拟分区</h2><small>{{version(r)}} / {{r.run_id.slice(0,8)}}</small></div>
+    <div class="top"><h2>研究与模拟分区</h2><small>{{version(r)}} / {{numberOf(r.run_id)}}</small></div>
     <div class="scroll" tabindex="0"><table><thead><tr><th>环境</th><th>窗口</th><th>净收益</th><th>基准状态</th><th>执行状态</th><th>详情</th></tr></thead>
     <tbody>
     <tr v-for="phase in (['backtest','paper'] as const)" :key="phase">

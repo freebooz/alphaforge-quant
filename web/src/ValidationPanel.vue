@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { term } from "./display"
 import { ref, onMounted, computed } from "vue";
 import {
   type Api,
@@ -122,8 +123,8 @@ onMounted(load);
           </thead>
           <tbody>
             <tr v-for="m in evidence.models" :key="m.model">
-              <td>{{ m.model }}</td>
-              <td>{{ m.parent || "独立拟合" }}</td>
+              <td>{{ term(m.model) }}</td>
+              <td>{{ m.parent ? term(m.parent) : "独立拟合" }}</td>
               <td
                 v-for="key in ['train', 'valid', 'calibrate', 'test']"
                 :key="key"

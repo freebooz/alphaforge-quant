@@ -25,20 +25,23 @@ def encode(x):
 
 
 def submit(db, job_id, params):
+    from .validation_protocol import specification
     from .competition import RULES, PROTOCOL
     from .conditional import SPEC
     from .opex import annual
     from .learning import recipe,require_enabled
     options=json.loads(params)
-    plan=recipe(options.get("window",60),options.get("band_bp",12))
-    if not jobs.sql(db,"SELECT 1 FROM trial_registry WHERE job_id=?",(job_id,)).fetchone():
-        require_enabled(db,plan)
+    plan=recipe(options.get("window",60),options.get("band_bp",12),options.get("network"))
+    if jobs.sql(db,"SELECT 1 FROM trial_registry WHERE job_id=?",(job_id,)).fetchone():
+        return
+    require_enabled(db,plan)
 
     stamp = utc()
     evidence = annual(db, stamp)
     spec = encode(
         dict(
             version=VERSION,
+            independent_validation=specification(),
             competition=PROTOCOL,
             learning=plan,
             followup=SPEC,
@@ -86,12 +89,13 @@ def submit(db, job_id, params):
 
 
 def begin(db, job, run, params):
+    from .validation_protocol import specification
     submit(db, job, params)
     registered = jobs.sql(
         db, "SELECT * FROM trial_registry WHERE job_id=?", (job,)
     ).fetchone()
     spec = json.loads(registered["specification"])
-    if spec["version"] != VERSION or spec["job_parameters_sha256"] != digest(
+    if spec.get("independent_validation") != specification() or spec["version"] != VERSION or spec["job_parameters_sha256"] != digest(
         params.encode()
     ):
         raise ValueError("试验参数与冻结登记不符")
@@ -156,6 +160,12 @@ def summary(limit=50):
     )
 
 
+def blinded(db, run):
+    return bool(jobs.sql(db, """SELECT 1 FROM forward_plans p
+        LEFT JOIN forward_verdicts v ON p.run_id=v.run_id
+        WHERE p.run_id=? AND v.run_id IS NULL""", (run,)).fetchone())
+
+
 def protected(start, end):
     """Never train on an open holdout, including on retries or with another job key."""
     with jobs.connect() as db:
@@ -171,6 +181,10 @@ def protected(start, end):
 
 
 def require_entry(db, run, report):
+    from . import center_rights
+    center_rights.snapshot(report["snapshot"],"training","validation","paper")
+    if report["snapshot"].get("time_basis")=="historical-assumption" and report["snapshot"].get("files"):
+        raise ValueError("回填快照的推定时间不具备正式准入资格")
     if report["snapshot"].get("dataset"):
         raise ValueError("自选历史子集仅供探索，不能用于正式准入")
     trial = report["protocol"].get("trial")
@@ -208,7 +222,10 @@ def require_entry(db, run, report):
         raise ValueError("对称成本验证未通过")
 
 
-def reserve(db, run, day, now=None):
+def reserve(db, run, day, now=None, *, binding=None):
+    from .validation_protocol import LONG_TERM
+    from .signals import ACCOUNT_TARGET
+    required = LONG_TERM if binding else FORWARD_MIN
     # Never annex a day already in progress when the validator approved the candidate.
     stamp = now or utc()
     first = max(
@@ -219,22 +236,28 @@ def reserve(db, run, day, now=None):
         .normalize(),
     ) + pd.Timedelta(days=1)
     days = (
-        sessions(first, first + pd.Timedelta(days=300))
-        .index[:FORWARD_MIN]
+        sessions(first, first + pd.Timedelta(days=required * 2 + 30))
+        .index[:required]
         .strftime("%Y-%m-%d")
         .tolist()
     )
-    if len(days) != FORWARD_MIN:
+    if len(days) != required:
         raise ValueError("未来观察日历不完整")
     policy = encode(
         dict(
-            sessions=FORWARD_MIN,
+            sessions=required,
+            binding=binding,
             nonoverlap=MIN_PERIODS,
             protocol=VERSION,
             cost_multipliers=[1, 2, 3],
-            target=TARGET,
+            target=ACCOUNT_TARGET if binding else TARGET,
         )
     )
+    if jobs.sql(db, "SELECT 1 FROM forward_plans WHERE run_id=?", (run,)).fetchone():
+        raise ValueError("该模型已登记终检窗口")
+    if jobs.sql(db, "SELECT 1 FROM forward_slots WHERE family=? AND day BETWEEN ? AND ?",
+                (FAMILY,days[0],days[-1])).fetchone():
+        raise ValueError("同研究族终检区间重叠，禁止重复使用")
     if not jobs.sql(
         db,
         "INSERT INTO forward_plans VALUES(?,?,?,?,?,?) ON CONFLICT(run_id) DO NOTHING",
@@ -262,10 +285,13 @@ def reserved_dates(db, run, *, for_record=False):
     if not row or (for_record and row["closed"]):
         return ()
     stamp = pd.Timestamp(row["registered_at"])
+    from .validation_protocol import LONG_TERM
+    rules = json.loads(row["policy"])
+    required = LONG_TERM if rules.get("binding") else FORWARD_MIN
     if (
         stamp.tzinfo is None
         or str(stamp.tz_convert("America/New_York").date()) >= row["first_day"]
-        or json.loads(row["policy"])["sessions"] != FORWARD_MIN
+        or rules["sessions"] != required
     ):
         return ()
     slots = tuple(
@@ -280,7 +306,7 @@ def reserved_dates(db, run, *, for_record=False):
         sessions(row["first_day"], row["last_day"]).index.strftime("%Y-%m-%d")
     )
     if (
-        len(slots) != FORWARD_MIN
+        len(slots) != required
         or slots != expected
         or (slots[0], slots[-1]) != (row["first_day"], row["last_day"])
     ):
@@ -304,6 +330,11 @@ def plan(run):
 
 def finish(db, run, verdict):
     content = encode(verdict)
+    old = jobs.sql(db, "SELECT evidence FROM forward_verdicts WHERE run_id=?", (run,)).fetchone()
+    if old:
+        if old["evidence"] != content:
+            raise ValueError("已封存的独立验证结果不允许更换")
+        return False
     inserted = jobs.sql(
         db,
         "INSERT INTO forward_verdicts VALUES(?,?,?) ON CONFLICT(run_id) DO NOTHING",

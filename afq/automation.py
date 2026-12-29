@@ -61,7 +61,7 @@ def status():
     )
 
 
-def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
+def start(snapshot_id, source, epochs, every, annual_cost_usd=None, network=None):
     if os.getenv("AFQ_MODE", "paper") != "paper":
         raise ValueError("自动运行只支持本地模拟环境")
     bars, meta = reopen(jobs.ROOT, snapshot_id)
@@ -78,6 +78,7 @@ def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
         raise ValueError("需要已收盘、至少 1437 个交易日且最多 32 只证券的 v2 快照")
     config = dict(
         seed=snapshot_id,
+        network=network,
         annual_cost_usd=annual_cost_usd,
         source=source,
         epochs=epochs,
@@ -94,6 +95,13 @@ def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
         trigger=[],
         axis=axis,
     )
+    if network is not None:
+        from .learning import recipe
+        from .center_rights import snapshot
+        snapshot(meta,"training","factor","validation","backtest","paper","risk","automated")
+        recipe(network=network)
+        if len(data)//len(axis)<2100:
+            raise ValueError("V5 自动训练至少需要 2100 个交易日")
     with jobs.connect() as db:
         if jobs.sql(
             db,
@@ -110,7 +118,7 @@ def start(snapshot_id, source, epochs, every, annual_cost_usd=None):
             )
             if any(
                 config[k] != existing.get(k)
-                for k in ("seed", "source", "epochs", "every", "annual_cost_usd")
+                for k in ("seed", "source", "epochs", "every", "annual_cost_usd","network")
             ):
                 raise ValueError("已绑定其他自动计划，禁止覆盖账户")
     return status()
@@ -176,8 +184,17 @@ def schedule(cfg, owner, reasons):
     if trials["attempts"] >= trials["budget"]:
         return "研究族试验预算已用尽，暂停自动重训"
     key = f"auto-{VERSION}-{cfg['snapshot']}-{cfg['epochs']}-{cfg['attempt']}"
+    if cfg.get("network"):
+        key += "-" + cfg["network"]
     local = jobs.ROOT / "snapshots" / cfg["snapshot"] / "bars.parquet"
     parent = cfg["challenger"] or cfg["run"]
+    previous = parent
+    proposal = None
+    window = 60
+    if cfg.get("network"):
+        from . import model_evolution
+        proposal = model_evolution.propose(cfg,reasons)
+        window = proposal["window"]
     if parent:
         from .registry import get
         from .learning import recipe
@@ -185,7 +202,7 @@ def schedule(cfg, owner, reasons):
         if (
             get(parent)["state"] == "quarantined"
             or jobs.sealed_report(parent)["protocol"]["version"] != VERSION
-            or jobs.sealed_report(parent)["protocol"].get("learning") != recipe()
+            or jobs.sealed_report(parent)["protocol"].get("learning") != recipe(window=window,network=cfg.get("network"))
         ):
             parent = None
     with jobs.connect() as db:
@@ -197,8 +214,13 @@ def schedule(cfg, owner, reasons):
             str(local),
             db=db,
             parent_run=parent,
+            window=window,
+            network=cfg.get("network"),
             annual_cost_usd=cfg.get("annual_cost_usd"),
         )
+        if proposal:
+            model_evolution.register(db,cfg["job"],previous,proposal)
+            cfg.update(experiment_window=window,hypothesis=proposal)
         jobs.audit(
             db,
             cfg["job"],
@@ -328,6 +350,9 @@ def tick():
         return
     owner = uuid4().hex
     with jobs.connect() as db:
+        from .runtime_control import allowed
+        if not allowed(db, "training", lock=True):
+            return
         if not jobs.sql(
             db,
             """UPDATE automation SET owner=?,lease=?

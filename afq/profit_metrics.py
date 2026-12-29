@@ -315,6 +315,7 @@ def series_stats(
     b = robustness.daily(np.r_[initial, base])
     windows = {}
     for name, n in [
+        ("20d", 20),
         ("30d", 30),
         ("60d", 60),
         ("120d", 120),

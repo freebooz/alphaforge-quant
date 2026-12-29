@@ -14,7 +14,7 @@ from uuid import uuid4
 from pydantic import Field, model_validator
 
 from . import backtest_jobs as history, jobs, opex, resources, profit_policy as rules
-from .backtest_data import Config, NAMES
+from .backtest_data import Config, NAMES, RANGES
 from .data import digest, load, utc
 from .jobs import sql
 from .profit_probes import EVENTS, SIZES, probe
@@ -47,7 +47,7 @@ class Request(Strict):
     paths: int = Field(1000, ge=100, le=100000)
     window: Literal["fixed", "expanding"] = "fixed"
     train: int = Field(504, ge=126, le=2520)
-    test: int = Field(252, ge=63, le=504)
+    test: int = Field(252, ge=21, le=504)
     step: int = Field(21, ge=5, le=63)
     drawdown: float = Field(rules.LIMIT, ge=0.01, le=rules.LIMIT)
     seconds: int = Field(1800, ge=30, le=7200)
@@ -88,10 +88,13 @@ class Request(Strict):
             len(STRESSES)
             + 1
             + len(set(self.capitals) - {self.capital})
-            + 10
+            + len(RANGES)
             + 4
             + len(EVENTS)
         )
+        # Cash has no orders, so start-date replays would only duplicate its flat curve.
+        if "cash" in names:
+            n -= len(RANGES)
         if n > min(
             self.max_experiments, int(os.getenv("AFQ_PROFIT_MAX_EXPERIMENTS", "360"))
         ):
@@ -171,6 +174,9 @@ def register(plan, source="manual", repeat=False):
                 (key,),
             ).fetchone()["id"]
         jobs.audit(db, uid, "profit-queued", key)
+        sql(db,"""INSERT INTO center_dependencies
+            SELECT part_id,'profit',?,first_day,last_day,symbols,? FROM center_dependencies
+            WHERE consumer='backtest' AND target=? ON CONFLICT DO NOTHING""",(uid,now,bid))
         return uid
 
 
@@ -189,6 +195,9 @@ def read(db, uid):
 def claim():
     now = time.time()
     with jobs.connect() as db:
+        from .runtime_control import allowed
+        if not allowed(db, "profit", lock=True):
+            return
         row = sql(
             db,
             """SELECT q.*,h.state AS upstream,e.seal FROM profit_queue q
@@ -470,6 +479,9 @@ def schedule():
 
 
 def idle():
+    from .runtime_control import active
+    if not active("profit"):
+        return False
     try:
         if process():
             return True
@@ -480,6 +492,8 @@ def idle():
             from .profit_intake import consume
 
             consume()
+            from .validation_center import weekly
+            weekly()
             schedule()
     except Exception:
         traceback.print_exc()

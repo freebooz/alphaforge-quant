@@ -61,6 +61,9 @@ try {
     await page.getByLabel("选择实验").waitFor();
     const id = await page.getByLabel("选择实验").inputValue();
     const state = registry.find((entry) => entry.run_id === id)?.state;
+    await check("启动实验", false);
+    await page.locator('a[href="#/runtime?tab=training"]').first().click();
+    await page.locator('.training-form').first().waitFor();
     await check("启动实验", role === "research");
     await visit("sources", "数据源与采集");
     await check("导入并校验", role === "research");
@@ -83,12 +86,15 @@ try {
       .getByText(/未触发紧急停止|全局已冻结/)
       .first()
       .waitFor();
+    await check("全局紧急停止", false);
+    await page.locator('a[href="#/runtime?tab=risk"]').first().click();
+    await page.locator('.rc-stage').getByText(/未触发紧急停止|全局已冻结/).first().waitFor();
     const stopped = (await page.getByText(/全局已冻结/).count()) !== 0;
     await check(
       "全局紧急停止",
       !stopped && ["research", "risk"].includes(role),
     );
-    await check("恢复全局调度", stopped && role === "risk");
+    await check("解除全局冻结", stopped && role === "risk");
     if (role !== "risk") await check("恢复所选账户", false);
     if (!stopped && ["research", "risk"].includes(role)) {
       assert(await button("全局紧急停止").isDisabled());

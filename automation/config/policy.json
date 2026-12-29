@@ -1,0 +1,15 @@
+{
+  "version": "3.0.0",
+  "mode": "PAPER_TRADING_ONLY",
+  "poll_seconds": 30, "health_seconds": 300, "lease_seconds": 180,
+  "heartbeat_seconds": 30, "cooldown_seconds": 3600, "max_attempts": 3,
+  "agent_a": {"max_runs": 3, "timeout_seconds": 7200},
+  "agent_b": {"max_runs": 6, "timeout_seconds": 5400},
+  "investment_ai": {"max_runs": 0, "timeout_seconds": 0},
+  "budget": {"paid_api_enabled": false, "allow_automatic_paid_fallback": false,
+             "daily_limit_usd": 0, "monthly_limit_usd": 0, "margin": 0.10,
+             "strict_request_limit": false, "max_tokens_per_run": 80000},
+  "minimum_free_mb": 512, "minimum_memory_mb": 768,
+  "max_input_bytes": 64000, "max_output_bytes": 24000,
+  "investment_thresholds": null
+}

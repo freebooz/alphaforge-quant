@@ -17,7 +17,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
-from . import dynamic, dynamic_data, dynamic_ledger, jobs, trials
+from . import dynamic, dynamic_data, dynamic_ledger, jobs, trials, native_resources
 from .data import HORIZON, digest, load, save, utc
 from .history import checksum
 
@@ -577,7 +577,7 @@ def research(root, folder, verify=False):
     else:
         record.update(
             seconds=round(time.monotonic() - start, 3),
-            peak_allocated_mib=torch.cuda.max_memory_allocated() // 1048576,
+            peak_allocated_mib=native_resources.allocated_mb(peak=True),
             finished=utc(),
         )
         save(folder / "report.json", record)

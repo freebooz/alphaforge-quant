@@ -54,6 +54,10 @@ if ($ConfigOnly) { Write-Output 'Compose config OK'; return }
 . "$PSScriptRoot\release-inputs.ps1"
 [void][IO.Directory]::CreateDirectory("$PWD\.dev")
 $isolated=$env:COMPOSE_PROJECT_NAME -eq 'alphaforge-quant-v12-verify'
+if (!$isolated -and (Test-Path -LiteralPath '.dev\agent-service\enabled') -and !(Test-Path -LiteralPath '.dev\agent-service\stop')) {
+    $env:COMPOSE_PROFILES='autonomous'
+    $env:AFQ_REVISION=(git rev-parse HEAD)
+}
 $lockName=if ($isolated) {'release-v12-verify.lock'} else {'release.lock'}
 $deploymentLock = [IO.File]::Open("$PWD\.dev\$lockName",'OpenOrCreate','ReadWrite','None')
 try {
@@ -97,6 +101,10 @@ if ($Automatic) {
     if ($dbRunning) {
         $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM jobs WHERE state IN ('running','queued')"
         if ($count -ne '0') { throw 'Deployment deferred while training tasks are active.' }
+        if ($env:COMPOSE_PROFILES -eq 'autonomous') {
+            $count=Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM automation_tasks WHERE status IN ('RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY')"
+            if ($count -ne '0') {throw 'Deployment deferred during an agent handover.'}
+        }
     }
 }
 Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240

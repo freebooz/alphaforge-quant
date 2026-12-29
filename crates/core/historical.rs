@@ -17,6 +17,7 @@ pub extern "C" fn historical_match(
         || consumed < 0
         || capacity <= consumed
         || limit < 0
+        || limit == reference
         || !(0..=1).contains(&fill_or_kill)
     {
         return 0;
@@ -77,7 +78,9 @@ mod tests {
         assert_eq!(historical_match(4000, 5000, a, 10000, 5, 0, 1), 0);
         assert_eq!(historical_match(1, 9, 0, 9800, 1, 9800, 0), 0);
         assert_eq!(historical_match(-1, 9, 0, 9800, 1, 9800, 0), 0);
-        assert_eq!(historical_match(-9, 9, 1, 9800, 0, 9800, 0), -8);
+        assert_eq!(historical_match(-9, 9, 1, 9800, 0, 9800, 0), 0);
+        assert_eq!(historical_match(9, 9, 1, 9800, 0, 9800, 0), 0);
+        assert_eq!(historical_match(-9, 9, 1, 9801, 0, 9800, 0), -8);
         assert_eq!(historical_match(i64::MIN, 9, 0, 9800, 1, 0, 0), 0);
     }
     #[test]

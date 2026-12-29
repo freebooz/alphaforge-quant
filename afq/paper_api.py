@@ -55,13 +55,24 @@ def sync(rid: str, body: Sync):
 @router.get("/paper/{rid}/review")
 def forward_review(rid: str):
     from .supervision import review
+    from .trials import blinded
+
+    with jobs.connect() as db:
+        if blinded(db,rid):
+            row = jobs.sql(db, """SELECT policy, (SELECT count(*) FROM validation_shadow
+                WHERE run_id=?) AS n FROM forward_plans WHERE run_id=?""",(rid,rid)).fetchone()
+            return dict(sealed=False, passed=False, qualified=row["n"],
+                        required=json.loads(row["policy"])["sessions"], reason="终检未封存，仅显示观察进度")
 
     return invoke(review, rid, invoke(jobs.sealed_report, rid))
 
 
 @router.get("/paper/{rid}/days")
 def days(rid: str, limit: int = 50):
+    from .trials import blinded
     with jobs.connect() as db:
+        if blinded(db,rid):
+            return []
         rows = jobs.sql(
             db,
             "SELECT body FROM paper_days WHERE run_id=? ORDER BY day DESC LIMIT ?",
@@ -145,6 +156,9 @@ def lookup_forecast(pid):
     if not re.fullmatch(r"[0-9a-f]{32}-[A-Z0-9.\-a-z]{1,64}", pid):
         return None, None
     with jobs.connect() as db:
+        from .trials import blinded
+        if blinded(db,pid[:32]) and pid.endswith("-forward"):
+            return None, None
         row = jobs.sql(
             db,
             """SELECT p.body AS forecast,a.body AS actual FROM paper_forecasts p
@@ -153,6 +167,10 @@ def lookup_forecast(pid):
         ).fetchone()
     if not row:
         return None, None
-    return json.loads(row["forecast"]), json.loads(row["actual"]) if row[
-        "actual"
-    ] else None
+    pred=json.loads(row["forecast"])
+    actual=json.loads(row["actual"]) if row["actual"] else None
+    if actual:
+        from .trials import protected
+        if protected(pred["decision"],actual["exit"]):
+            actual=None
+    return pred,actual

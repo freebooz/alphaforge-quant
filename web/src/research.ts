@@ -33,6 +33,8 @@ export type Report = {
     total_cells: number;
     excluded_cells: number;
     mature_oos: number;
+    oos_dates: number;
+    insufficient_days: number;
   };
   validation?: {
     costs: Record<
@@ -60,7 +62,9 @@ export type Report = {
   };
   backtest: Period;
   paper: Period;
+  paths?: Record<string,{mature:number;pending:number}>;
   snapshot: {
+    created?: string;
     snapshot: string;
     schema?: number;
     symbols: string[];
@@ -91,6 +95,9 @@ export type Report = {
   limits: string[];
   stress: Record<string, Metrics>;
   models: (Evidence["models"][number] & {
+    sequence?: {kind:string;width:number;best_epoch:number;parameters:number;loss:number;
+      trials:{kind:string;loss:number;parameters:number;best_epoch:number;resumed_epochs:number;epochs:{training:number[];validation:number[]}[]}[]}|null;
+    mixture?: {experts:string[];regions:{days:number;weights:number[]}[];weight_samples:number;calibration_samples:number;penalty?:{risk:number;dispersion:number;rank_ic:N}}|null;
     resources?: {device:string;gpu?:string;amp:boolean;peak_gpu_mb?:number;fallback?:string};
     fit_seconds?:number;
     predict_seconds?:number;
@@ -105,7 +112,7 @@ export type Report = {
   finished: string;
   runtime_seconds: number;
   protocol: {
-    learning?: {periods:number[];band_bp:number;engine:string};
+    learning?: {periods:number[];band_bp:number;engine:string;network?:string;window:number;version:string;min_regime_days?:number};
     version: string;
     axis?: string[];
     names?: string[];
@@ -175,8 +182,8 @@ export const names: Record<string, string> = {
   spy: "SPY 持有",
   momentum: "动量",
   cash: "现金",
-  lightgbm: "LightGBM",
-  tcn: "时序网络",
+  lightgbm: "LightGBM（轻量梯度提升树）",
+  tcn: "TCN（时序卷积网络）",
   incremental: "增量候选",
   ridge: "岭回归",
   linear: "线性模型",
@@ -195,6 +202,7 @@ export const states: Record<string, string> = {
   paused: "已暂停",
 };
 export type Snapshot = {
+  created?: string;
   snapshot: string;
   schema?: number;
   source: string;
@@ -233,11 +241,12 @@ export type Detail = {
 };
 
 export const groups = [
-  { label: "总览大屏", icon: "grid", items: [["overview", "总览大屏"]] },
+  { label: "运行总览", icon: "grid", items: [["overview", "运行总览"]] },
   {
-    label: "数据中心",
+    label: "数据管理中心",
     icon: "data",
     items: [
+      ["data-center", "数据管理中心"],
       ["market", "市场与证券"],
       ["sources", "数据源与采集"],
       ["prices", "行情与事件"],
@@ -246,9 +255,10 @@ export const groups = [
     ],
   },
   {
-    label: "模型训练中心",
+    label: "模型研发中心",
     icon: "model",
     items: [
+      ["model-center", "模型研发中心"],
       ["factors", "因子库"],
       ["samples", "样本与标签"],
       ["jobs", "训练任务"],
@@ -257,31 +267,36 @@ export const groups = [
     ],
   },
   {
-    label: "策略验证中心",
+    label: "策略研究与验证中心",
     icon: "chart",
     items: [
-      ["strategy", "交易策略中心"],
+      ["validation-center", "策略研究与验证中心"],
+      ["strategy", "策略研究与对比"],
+      ["portfolio", "连续组合与进化"],
       ["backtest", "历史回测"],
-      ["profit", "盈利能力验证"],
+      ["profit", "收益与成本验证"],
       ["shadow", "影子观察"],
       ["admission", "策略准入与回退"],
     ],
   },
   {
-    label: "交易中心",
+    label: "模拟交易中心",
     icon: "wallet",
     items: [
+      ["trading-center", "模拟交易中心"],
       ["account", "模拟账户"],
-      ["plan", "自动交易计划"],
+      ["plan", "模拟交易计划"],
       ["signals", "信号与委托"],
       ["journal", "成交与对账"],
       ["risk", "风险控制"],
     ],
   },
   {
-    label: "系统管理",
+    label: "系统运维中心",
     icon: "panel",
     items: [
+      ["system-center", "系统运维中心"],
+      ["runtime", "控制面板"],
       ["resources", "任务与资源"],
       ["audit", "权限与审计"],
       ["settings", "系统设置与运维"],
@@ -470,6 +485,8 @@ type Competition = {
       drawdown_mae: N;
       coverage: N;
       three_accuracy: N;
+      three_counts?: Record<string,number>;
+      garch_mae?: N;
       net_mae: N;
     }
   >;
@@ -546,7 +563,7 @@ export type Pool = {
   }[];
 };
 export type Workbench = {
-  role: "dev" | "research" | "viewer" | "risk" | "validator";
+  role: "dev" | "research" | "viewer" | "risk" | "trader" | "validator";
   version: string;
   protocol: string;
   storage: string;
@@ -609,6 +626,7 @@ export const roles = {
   research: "研究员",
   viewer: "只读",
   risk: "独立风控",
+  trader: "模拟交易员",
   validator: "独立验证员",
 };
 export const stages: Record<string, string> = {

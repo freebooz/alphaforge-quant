@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from . import factor_jobs as queue
 from . import jobs
-from .data import digest, utc
+from .data import utc
 from .factor_engine import (
     ENGINE,
     FIELDS,
@@ -47,7 +47,7 @@ default = defaults("")
 
 class Plan(Model):
     snapshot: SID
-    horizon: Literal[1, 3, 5, 10, 20, 60] = 20
+    horizon: Literal[1, 3, 5, 10, 20, 60, 120, 250] = 20
     population: int = Field(default=8, ge=1, le=32)
     generations: int = Field(default=2, ge=1, le=8)
     seed: int = Field(default=311, ge=0, le=999999)
@@ -58,7 +58,9 @@ class Plan(Model):
     operators: list[str] = Field(
         default=default["operators"], min_length=1, max_length=6
     )
-    weights: list[float] = Field(default=default["weights"], min_length=8, max_length=8)
+    weights: list[float] = Field(
+        default=default["weights"], min_length=8, max_length=10
+    )
     manual: dict[SID, float] = Field(default_factory=dict, max_length=6)
 
     def checked(self):
@@ -66,8 +68,12 @@ class Plan(Model):
             default["operators"]
         ):
             raise ValueError("未知字段或搜索算子")
-        if min(self.weights) < 0 or not math.isclose(sum(self.weights), 100):
-            raise ValueError("评分权重必须非负且合计 100")
+        if (
+            len(self.weights) not in (8, 10)
+            or min(self.weights) < 0
+            or not math.isclose(sum(self.weights), 100)
+        ):
+            raise ValueError("评分权重必须为 10 项非负数且合计 100，兼容原 8 项")
         if self.manual and (
             len(self.manual) < 3 or any(not 0 < v <= 100 for v in self.manual.values())
         ):
@@ -102,6 +108,7 @@ def dashboard():
         policy = dict(sql(db, "SELECT * FROM factor_policy WHERE id=1").fetchone())
         policy["config"] = json.loads(policy["config"])
         from .profit_watch import tasks
+        from .factor_forward import ledger
 
         # Attribute only to the originating account. A model or strategy name
         # alone cannot prove which factor revision contributed to an outcome.
@@ -124,6 +131,7 @@ def dashboard():
             cents = event.get("realized")
             item["realized_usd"] = cents / 100 if type(cents) is int else None
         return dict(
+            observations=ledger(db),
             profit_feedback=tasks(db, "因子库"),
             simulation_feedback=feedback,
             engine=ENGINE,
@@ -223,6 +231,8 @@ def study(body: Plan):
 def configure(version: int, enabled: bool, body: Plan):
     cfg = invoke(body.checked)
     with jobs.connect() as db:
+        if enabled:
+            invoke(queue.preflight, db, body.snapshot)
         if not sql(
             db,
             "UPDATE factor_policy SET enabled=?, version=version+1, config=? WHERE version=? AND id=1",
@@ -250,8 +260,17 @@ def result(jid: str):
     cfg.pop("definitions")
     data = dict(id=jid, state=row["state"], note=row["note"], params=cfg)
     if row["state"] == "done":
-        path = queue.output(row["id"]) / (row["seal"] + ".json")
-        if not path.is_file() or digest(raw := path.read_bytes()) != row["seal"]:
-            raise HTTPException(409, "研究证据不一致")
-        data.update(report=json.loads(raw), seal=row["seal"])
+        try:
+            report = queue.read_report(row["id"], row["seal"])
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            raise HTTPException(409, "研究证据或关联矩阵不一致") from None
+        data.update(
+            report=report,
+            seal=row["seal"],
+            integrity=dict(
+                verified=True,
+                matrices=len(report.get("combo", {}).get("artifacts", {})),
+                legacy=report.get("protocol") != queue.PROTOCOL,
+            ),
+        )
     return data

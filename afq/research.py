@@ -100,6 +100,20 @@ def weights(name, score, symbols, active=None, *, target=GROSS):
     return w.tolist()
 
 
+PREDICTION_STATES = ("可用","特征分布异常","校准样本不足","区间过宽","尾部风险偏高","方向不明确","预期净收益不足","模型分歧过大","近期模型退化","交易流动性不足")
+PREDICTION_CODES = ("VALID","OUT_OF_DISTRIBUTION","INSUFFICIENT_DATA","HIGH_UNCERTAINTY","ABSTAIN","LOW_CONFIDENCE","ABSTAIN","MODEL_DISAGREEMENT","MODEL_DEGRADED","ABSTAIN")
+
+
+def constrain_increases(order, states):
+    """An abstention never prevents a reduction or reallocates the unused budget."""
+    if order.rejected:
+        return
+    for j, state in enumerate(states):
+        if state != 0 and order.quantity[j] > 0:
+            order.quantity[j] = 0
+            order.restriction = "预测弃权，限制新增风险"
+
+
 def replay(
     panel,
     preds,
@@ -241,6 +255,11 @@ def replay(
             bool(book.frozen_reason),
         )
         capacity = np.floor(volume[i] * participation).astype(np.int64)
+        if name=="ensemble" and "h20_state" in preds:
+            constrain_increases(order,preds["h20_state"][i])
+            if any(q>0 for q in order.quantity) and not order.rejected:
+                from .signals import economic_veto
+                order.rejected = economic_veto(order.quantity,px["close"][i].tolist(),preds["expected_return"][i])
         pending = (order, capacity, day, i + 1 + delay)
         decisions.append(
             dict(

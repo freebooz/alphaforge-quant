@@ -81,8 +81,19 @@ def verify(folder, seal):
                     check(
                         last and event["decision"] == last and event["day"] == date, tag
                     )
-                    check(event["symbol"] not in seen, tag)
-                    seen.add(event["symbol"])
+                    slot = (event["symbol"], event.get("barrier", False))
+                    check(slot not in seen, tag)
+                    seen.add(slot)
+                    if slot[1]:
+                        check(
+                            event["requested"] < 0 and event["id"].endswith(":bar"), tag
+                        )
+                        check(
+                            not event.get("ambiguous")
+                            or event["reference_cents"] == event["floor"],
+                            tag,
+                        )
+                        totals["barriers"] += 1
                     totals["orders"] += 1
                     if "quantity" not in event:
                         totals["rejected"] += 1
@@ -100,6 +111,32 @@ def verify(folder, seal):
                     trades += 1
                 last = date
             m = book[phase]["metrics"]
+            replay = book[phase].get("simulation")
+            if replay and "executions" in replay:
+                receipts = replay["executions"]
+                check(
+                    replay["mode"] == "replay" and replay["forward_days"] == 0, "replay"
+                )
+                check(
+                    len(replay["daily_nav"]) == len(history)
+                    and replay["daily_nav"][-1] == replay["nav_cents"],
+                    "replay curve",
+                )
+                check(
+                    len({v["execution_id"] for v in receipts})
+                    == len(receipts)
+                    == replay["fills"],
+                    "replay fills",
+                )
+                check(
+                    sum(
+                        v["fee"] + (v["price"] - v["reference"]) * v["quantity"]
+                        for v in receipts
+                    )
+                    == replay["cost_cents"],
+                    "replay costs",
+                )
+                totals["replay_fills"] += len(receipts)
             check(trades == m["trades"], "trade count")
             value = (
                 report["capital"] / 100

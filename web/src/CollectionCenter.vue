@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from "vue";
 import type { Api,Snapshot } from "./research";
-const props=defineProps<{api:Api;editable:boolean}>()
+import CenterGovernance from "./CenterGovernance.vue"
+import Grid from "./ProfitTable.vue"
+const props=defineProps<{api:Api;editable:boolean;controlPanel?:boolean}>()
 const emit=defineEmits<{ready:[id:string]}>()
 type Row=Record<string,any>
 const state=ref<Row>(),check=ref<Row[]>([]),result=ref<Row>({items:[],total:0}),detail=ref<Row>(),name=ref(""),error=ref(""),busy=ref(false),watch=ref(""),maximum=ref(false),q=ref(""),page=ref(0),start=ref("2010-01-04"),note=ref("")
-const tab=ref("证券覆盖"),tabs=["证券覆盖","数据版本","调度与额度","质量核验"]
+const tab=ref("证券覆盖"),tabs=["证券覆盖","数据版本","调度与额度","质量核验","业务准入与需求"]
 const fmt=(n?:number)=>n==null?"—":Number(n).toLocaleString("zh-CN")
 const day=(s?:string)=>s?.slice(0,10)??"—"
 const time=(s:string)=>s?new Date(s).toLocaleString("zh-CN",{hour12:false}):"—"
@@ -29,6 +31,7 @@ async function load(initial=false){
  const refresh=state.value?.roots.archive?.id!==s.roots.archive?.id||state.value?.roots.directory?.id!==s.roots.directory?.id
  state.value=s
  if(initial){watch.value=s.config.watch.join(", ");maximum.value=s.config.maximum}
+ if(props.controlPanel)return
  if(initial||refresh)await search(page.value)
  if(initial||tab.value==="质量核验") check.value=await props.api<Row[]>("center/checks")
  }catch(e){error.value=String(e)}
@@ -60,21 +63,25 @@ onUnmounted(()=>clearInterval(timer))
 <div><small>完整日线 / 应有交易日</small><b>{{fmt(state.roots.archive?.full)}}</b><small>共 {{fmt(state.roots.archive?.expected)}} 个证券交易日</small></div>
 <div><small>缺失或未通过检查</small><b>{{fmt(state.roots.archive?.missing)}}</b><small>{{fmt(state.roots.archive?.gaps)}} 段待核验</small></div>
 </div>
-<form v-if="editable" class="row" @submit.prevent="save(true)">
+<a class="link" v-if="editable&&!controlPanel" href="#/runtime?tab=collect">控制面板 · 采集设置与启停</a>
+<form v-if="editable&&controlPanel" class="row" @submit.prevent="save(true)">
 <label>优先关注 <input v-model="watch" placeholder="GE, DHR, BWA" /></label>
 <label><input type="checkbox" v-model="maximum"/> 最长可用历史</label>
 <button :disabled="busy">{{state.config.enabled?'保存采集设置':'初始化并持续采集'}}</button>
 <button v-if="state.config.enabled" type="button" :disabled="busy" @click="save(false)">暂停采集</button>
 </form>
 <small>默认回溯 50 年。关注列表用于行情优先级和研究快照，证券发现不设数量上限。{{state.push_enabled?'已配置 IEX 推送':'未启用实时推送'}}。</small>
+<template v-if="!controlPanel">
 <div class="row"><button v-for="t in tabs" :key="t" type="button" :aria-pressed="tab===t" @click="tab=t">{{t}}</button></div>
+<CenterGovernance v-if="tab===tabs[4]" :api="api" :editable="editable"/>
 <template v-if="tab===tabs[0]">
-<form class="row" @submit.prevent="search()"><input v-model="q" aria-label="检索证券" placeholder="证券代码或名称"/><button>检索</button><small>{{fmt(result.total)}} 个代码</small>
+<form class="row" @submit.prevent="search()"><input v-model="q" aria-label="检索证券" placeholder="证券代码或名称"/><button>检索</button><small>{{fmt(result.total)}} 条来源记录</small>
 <button type="button" :disabled="page===0" @click="search(page-1)">上一页</button><button type="button" :disabled="(page+1)*30>=result.total" @click="search(page+1)">下一页</button></form>
 <p>按同名代码并列检索，尚未确认跨期身份。完整率按首尾观测区间的交易日计算。空值表示缺少证据。</p>
-<div class="scroll"><table><thead><tr><th>代码</th><th>当前名称</th><th>市场</th><th>ETF</th><th>首日</th><th>末日</th><th>收盘有效</th><th>完整日线</th><th>应有日数</th><th>完整率</th></tr></thead>
-<tbody><tr v-for="x in result.items" :key="x.code"><td><button type="button" @click="inspect(x.code)">{{x.code}}</button></td><td><span class="clip" tabindex="0" :title="x.name">{{x.name||'—'}}</span></td><td>{{x.exchange||'—'}}</td><td>{{x.etf||'—'}}</td><td>{{day(x.first_day)}}</td><td>{{day(x.last_day)}}</td><td>{{fmt(x.priced_days)}}</td><td>{{fmt(x.complete_days)}}</td><td>{{fmt(x.expected)}}</td><td>{{x.completeness==null?'—':x.completeness+'%'}}</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>代码</th><th>身份核验</th><th>当前名称</th><th>市场</th><th>ETF</th><th>首日</th><th>末日</th><th>收盘有效</th><th>完整日线</th><th>应有日数</th><th>完整率</th></tr></thead>
+<tbody><tr v-for="x in result.items"  :key="x.code+x.identity_status"><td><button type="button" @click="inspect(x.code)">{{x.code}}</button></td><td>{{x.identity_status}}</td><td><span class="clip" tabindex="0" :title="x.name">{{x.name||'—'}}</span></td><td>{{x.exchange||'—'}}</td><td>{{x.etf||'—'}}</td><td>{{day(x.first_day)}}</td><td>{{day(x.last_day)}}</td><td>{{fmt(x.priced_days)}}</td><td>{{fmt(x.complete_days)}}</td><td>{{fmt(x.expected)}}</td><td>{{x.completeness==null?'—':x.completeness+'%'}}</td></tr></tbody></table></div>
 <div v-if="detail"><h3>{{name}} · 历史指数成分区间 {{detail.membership.length}} · 当期停复牌公告 {{detail.events.length}}</h3>
+<Grid v-if="detail.identities?.length" :headers="['来源','证券标识','市场','状态','本机可见时间']" :rows="detail.identities.map((r:Row)=>[r.namespace,r.security_id,r.venue,r.status,time(r.known)])"/>
 <p v-for="(ev,i) in detail.events" :key="i">{{ev.reason}} · {{ev.halt_date}} {{ev.halt_time}} → {{ev.resume_date}} {{ev.resume_trade}}</p>
 <p v-if="!detail.gaps.length">未检出区间内缺口，或没有可核算的历史记录。</p>
 <div v-else class="scroll"><table><thead><tr><th>缺口起始日</th><th>结束日</th><th>缺少交易日 · 最近 50 段</th></tr></thead><tbody><tr v-for="g in detail.gaps" :key="g.start_day"><td>{{day(g.start_day)}}</td><td>{{day(g.end_day)}}</td><td>{{fmt(g.missing)}}</td></tr></tbody></table></div></div>
@@ -89,7 +96,8 @@ onUnmounted(()=>clearInterval(timer))
 <template v-if="tab===tabs[3]"><p v-if="!check.length">等待可比数据分区。</p><div v-for="c in check" :key="c.pair"><h3>{{c.pair}}</h3><p>{{c.first}} 至 {{c.last}} · 重合 {{fmt(c.compared)}} 天 · 超过 {{c.tolerance}} {{c.unit}} 的差异 {{c.conflicts}} 天</p>
 <div class="scroll" v-if="c.examples.length"><table><thead><tr><th>日期</th><th>左侧来源</th><th>右侧来源</th></tr></thead><tbody><tr v-for="e in c.examples" :key="e.day"><td>{{e.day}}</td><td>{{e.left}}</td><td>{{e.right}}</td></tr></tbody></table></div></div>
 <h3>版本变动 · 待复核影响</h3><p v-if="!state.impacts.length">暂无版本变动。</p><p v-for="i in state.impacts" :key="i.id">{{time(i.stamp)}} · {{i.stream}} · {{i.consumers.review.length}} 个模型待排查</p></template>
-</template></section>
+</template></template>
+</section>
 </template>
 <style scoped>
 .hub{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}

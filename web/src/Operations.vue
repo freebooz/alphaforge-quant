@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import JobsTable from "./JobsTable.vue";
+import AutonomousPanel from "./AutonomousPanel.vue";
 import {
   type Api,
   type Page,
@@ -36,6 +37,10 @@ watch(
 );
 </script>
 <template>
+  <template v-if="page === 'resources'">
+    <a href="#/runtime?tab=agents" class="link">控制面板 · 双 Agent 调度</a>
+    <AutonomousPanel :api="api" :editable="false" />
+  </template>
   <section class="card" v-if="page === 'resources'">
     <h2>执行资源</h2>
     <div class="facts">

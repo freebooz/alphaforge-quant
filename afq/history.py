@@ -44,6 +44,9 @@ def checksum(path):
 
 def pull(cache, name, url):
     """Resume a large download only if the server returns the same object version."""
+    from .center_rights import archive_download
+    if not archive_download():
+        raise ValueError("历史归档下载未获授权")
     size_limit = 512 * 1024**2
     step = 1024**2
     with requests.get(

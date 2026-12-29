@@ -34,7 +34,7 @@ function draw() {
       tooltip: {
         trigger: "axis",
         confine: true,
-        valueFormatter: (n: number) => n.toFixed(props.precision ?? 2),
+        valueFormatter: (n: number) => n == null ? '—' : n.toFixed(props.precision ?? 2),
       },
       legend: { textStyle: { color: "#bdddf5" }, top: 6 },
       grid: { top: 54, bottom: 30, left: 75, right: 20 },

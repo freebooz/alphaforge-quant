@@ -54,7 +54,7 @@ def save_version(db, name, rule, code="", revision=0, enabled=True, restore=None
         name, rule, enabled = old["name"], Rule(**old["rule"]), old["enabled"]
     if enabled and (
         any(
-            r["code"] != code and r["enabled"] and r["id"] == rule.key()
+            r["code"] != code and r["enabled"] and Rule(**r["rule"]).key() == rule.key()
             for r in current.values()
         )
         or any(rule.key() == preset(k).key() for k in NAMES)
@@ -100,7 +100,7 @@ def check_factors(db):
         raise ValueError("训练依赖因子已失效或已换版")
 
 
-def submit(db, plan, automatic=False, *, predecessor=None):
+def submit(db, plan, automatic=False, *, predecessor=None, evolution=None):
     lock(db)
     check_factors(db)
     if sql(
@@ -109,6 +109,9 @@ def submit(db, plan, automatic=False, *, predecessor=None):
         raise ValueError("已有未结束的策略研究")
     sid = plan.snapshot
     meta = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+    from . import center_rights
+
+    center_rights.snapshot(meta, "factor", "training", "backtest", "validation")
     if not meta.get("point_in_time") or meta["snapshot"] != sid:
         raise ValueError("需要有逐日成分约束的研究快照")
     if meta["rows"] > 150000:
@@ -119,6 +122,11 @@ def submit(db, plan, automatic=False, *, predecessor=None):
     if any(not definitions.get(k, {}).get("enabled") for k in plan.champions):
         raise ValueError("未知或停用的策略版本")
     manual = {k: definitions[k] for k in plan.champions}
+    if evolution:
+        incumbent = Rule(**evolution["rule"])
+        manual["incumbent"] = dict(
+            name="在用组合", rule=incumbent.model_dump(), id=incumbent.key()
+        )
     if predecessor:
         if predecessor["sha"] != meta["sha256"] or predecessor["manual"] != manual:
             raise ValueError("快照或对照版本已变化，不能接续原实验")
@@ -136,12 +144,76 @@ def submit(db, plan, automatic=False, *, predecessor=None):
         sha=meta["sha256"],
         automatic=automatic,
         lineage=predecessor,
+        evolution=evolution,
         source={
             p.name: digest(p.read_bytes().replace(b"\r\n", b"\n"))
-            for p in sorted((jobs.BASE / "afq").glob("strategy_*.py"))
+            for p in sorted((jobs.BASE / "afq").glob("*.py"))
+            if p.name.startswith(("strategy_", "sim_"))
+            or p.stem
+            in {
+                "policy",
+                "learning",
+                "outcomes",
+                "data",
+                "execution",
+                "research",
+                "model_events",
+                "backtest_engine",
+                "factor_engine",
+                "feeds",
+                "opex",
+                "center_rights",
+                "trials",
+            }
         },
     )
     stamp = utc()
+    # Freeze before worker execution. Compare data content, not a user-chosen task name.
+    signature = digest(
+        encode(
+            [
+                VERSION,
+                config["source"],
+                config["sha"],
+                config["plan"],
+                manual,
+                evolution,
+            ]
+        ).encode()
+    )
+    today = 0
+    reuses = 0
+    for old in sql(
+        db, "SELECT created,cfg,id,state FROM strategy_runs ORDER BY created DESC"
+    ):
+        prev = json.loads(old["cfg"])
+        if prev["engine"] != VERSION:
+            continue
+        if (
+            old["state"] == "done"
+            and prev.get("registration", {}).get("fingerprint") == signature
+        ):
+            read_report(db, old["id"])
+            return old["id"]
+        if old["created"][:10] == stamp[:10]:
+            today += prev["plan"]["generations"] * prev["plan"]["population"]
+        if prev["sha"] == config["sha"] and old["state"] == "done":
+            reuses += 1
+    if today + plan.generations * plan.population * (1 + int(plan.retry_once)) > 48:
+        raise ValueError("当日 48 个候选预算已用尽，等待下一研究日")
+    if reuses + int(plan.retry_once) >= 2:
+        raise ValueError("相同历史样本已使用两轮，等待新增行情")
+    config["registration"] = dict(
+        fingerprint=signature,
+        created=stamp,
+        uses=reuses + 1,
+        hypothesis=(evolution or {}).get(
+            "hypothesis", "相同股票池、时间和限额下，扣费收益能否改善且回撤不扩大"
+        ),
+        minimum_gain=0.005,
+        daily_limit=48,
+        external_calls=0,
+    )
     jid = uuid4().hex
     sql(
         db,
@@ -167,6 +239,9 @@ def submit(db, plan, automatic=False, *, predecessor=None):
             "INSERT INTO factor_needs VALUES(?,?,?,?,?) ON CONFLICT(field,sid) DO NOTHING",
             (k, sid, meta["start"], meta["end"], "MISSING_DATA"),
         )
+    from .center_governance import link_snapshot
+
+    link_snapshot(db, meta, "strategy", jid)
     jobs.audit(db, jid, "strategy-submit", sid)
     return jid
 
@@ -227,6 +302,10 @@ def control(db, jid, action):
 
 
 def schedule(db):
+    from .runtime_control import allowed
+
+    if not allowed(db, "strategy", lock=True):
+        return
     lock(db)
     policy = sql(db, "SELECT * FROM strategy_schedule WHERE id=1").fetchone()
     if (
@@ -276,6 +355,10 @@ def read_report(db, jid):
 
 def claim():
     with jobs.connect() as db:
+        from .runtime_control import allowed
+
+        if not allowed(db, "strategy", lock=True):
+            return
         lock(db)
         row = sql(
             db,
@@ -335,6 +418,14 @@ def process():
             ).rowcount:
                 raise InterruptedError
             if state == "done":
+                # Include every tested parent and data-dependent benchmark in
+                # subsequent multiple-testing corrections, even after a restart.
+                attempts = max(row["attempts"], report["attempts"] - cfg["prior"])
+                sql(
+                    db,
+                    "UPDATE strategy_runs SET attempts=? WHERE id=?",
+                    (attempts, jid),
+                )
                 sql(
                     db,
                     "INSERT INTO strategy_evidence VALUES(?,?,?)",
@@ -353,6 +444,15 @@ def process():
 
     try:
         from .strategy_study import run
+        from . import center_rights
+
+        center_rights.snapshot(
+            load(jobs.ROOT / "snapshots" / row["sid"] / "manifest.json"),
+            "factor",
+            "training",
+            "backtest",
+            "validation",
+        )
 
         if any(
             digest((jobs.BASE / "afq" / name).read_bytes().replace(b"\r\n", b"\n"))
@@ -361,6 +461,9 @@ def process():
         ):
             raise ValueError("排队后策略代码已变化，请重新登记")
         report = run(cfg, folder(jid), check)
+        center_rights.snapshot(
+            report["meta"], "factor", "training", "backtest", "validation"
+        )
         payload = encode(report).encode()
         seal = digest(payload)
         atomic(folder(jid) / (seal + ".json"), payload)
@@ -385,11 +488,21 @@ def process():
 
 
 def idle():
+    from .runtime_control import active
+
     try:
+        if not active("strategy"):
+            return False
         if time.monotonic() >= getattr(idle, "next_check", 0):
             idle.next_check = time.monotonic() + max(
                 10, int(os.getenv("AFQ_STRATEGY_POLL", "60"))
             )
+            from . import strategy_continuous
+
+            try:
+                strategy_continuous.poll()
+            except Exception:
+                traceback.print_exc()
             with jobs.connect() as db:
                 schedule(db)
         return process()

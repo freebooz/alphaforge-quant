@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { timeNo } from "./display"
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue'
 import {type Api,pct,decimal,when,money} from './research'
 import Grid from './ProfitTable.vue'
@@ -6,7 +7,7 @@ import Plot from './ProfitChart.vue'
 import Drawer from './Drawer.vue'
 type Row=Record<string,any>
 type Run={id:string,state:string,note:string,source:string,settings:Row,created:string,progress:number,progress_note:string,upstream:string,stale:boolean}
-type Home={runs:Run[],names:Record<string,string>,dataset:string,rule_version:string,rules:Row,defaults:Row,registry:Row[],watch:Row[],feedback:Row[],holdouts:Row[],events:Row[],risk:Row}
+type Home={runs:Run[],names:Record<string,string>,dataset:string,rule_version:string,rules:Row,defaults:Row,registry:Row[],watch:Row[],feedback:Row[],holdouts:Row[],events:Row[],risk:Row,independent:Row}
 type Evidence={validation_id:string,validation_rule_version:string,actual:string[],sessions:number,stocks:number,results:Record<string,Row>,config:Row,
  plan:Row,coverage:Row,model:Row,models:string[],folds:Row[],factors:Record<string,Row>,opex:Row,experiments:number,trial_budget:number,next_validation_at:string}
 const props=defineProps<{api:Api,editable:boolean}>()
@@ -93,7 +94,7 @@ onBeforeUnmount(()=>{clearInterval(timer);sequence++})
   <p v-if="pendingRun?.state==='failed'" class="alert" role="alert">当前验证未完成 · {{pendingRun.note}}</p>
   <p v-else-if="active.length" role="status">{{active.length}} 个任务待完成　{{active[0].state==='waiting'?active[0].progress_note:active[0].note}}</p>
   <div v-if="report" class="row filters">
-   <label>验证批次 <select :value="report.validation_id" @change="open(($event.target as HTMLSelectElement).value)"><option v-for="r of home?.runs.filter(x=>x.state==='done')" :key="r.id" :value="r.id">{{when(r.created)}} · {{r.id.slice(0,8)}}</option></select></label>
+   <label>验证批次 <select :value="report.validation_id" @change="open(($event.target as HTMLSelectElement).value)"><option v-for="r of home?.runs.filter(x=>x.state==='done')" :key="r.id" :value="r.id">{{timeNo(r.id,r.created)}}</option></select></label>
    <label>对象 <select v-model="key"><option v-for="s in results" :key="s.strategy_id" :value="s.strategy_id">{{s.name}}</option></select></label>
    <small>{{report.actual.join(' 至 ')}} · {{report.sessions}} 日 · {{report.stocks}} 只历史证券 · 对照 {{home?.names[report.config.settings.benchmark]}}</small>
    <button class="plain" :disabled="busy" @click="downloadEvidence">导出验证记录</button>
@@ -102,13 +103,14 @@ onBeforeUnmount(()=>{clearInterval(timer);sequence++})
   <p v-if="!report&&home&&tab!==1">暂无封存的独立验证。可在验证任务中选择已归档数据与研究对象。</p>
  </section>
  <template v-if="home">
+ <p v-if="home.independent?.audit?.state==='INVALID_EVIDENCE'" class="alert">最近复核的历史任务 {{home.independent.audit.backtest_id}} 存在无效证据。{{home.independent.audit.error||('成交量超限 '+home.independent.audit.volume_breaches+' 次。')}} <a class="link" href="#/validation-center">查看逐账户复算</a></p>
  <template v-if="tab===1">
   <form v-if="editable&&plan" class="card" @submit.prevent="submit()">
    <h2>冻结验证计划</h2><p>数据版本 {{home.dataset||'未找到历史归档'}} · 只使用日线与已成熟标签 · 复用相同回测，重新验证追加记录</p>
    <div class="row">
     <label>验证方法 <select v-model="plan.method"><option v-for="(n,k) in methods" :key="k" :value="k">{{n}}</option></select></label>
     <label>对照 <select v-model="plan.benchmark"><option v-for="k in ['equal','cash','spy']" :key="k" :value="k">{{home.names[k]}}</option></select></label>
-    <label>历史区间 <select v-model="plan.period" @change="plan.start=plan.end=null"><option v-for="p of ['1m','3m','6m','1y','3y','5y','10y','20y','30y','50y','max','custom']" :key="p" :value="p">{{p==='custom'?'自定义':p==='max'?'全部':p}}</option></select></label>
+    <label>历史区间 <select v-model="plan.period" @change="plan.start=plan.end=null"><option v-for="p of ['1m','3m','6m','1y','3y','5y','10y','15y','20y','30y','40y','50y','max','custom']" :key="p" :value="p">{{p==='custom'?'自定义':p==='max'?'全部':p}}</option></select></label>
     <template v-if="plan.period==='custom'"><label>开始 <input type="date" v-model="plan.start" required></label><label>截止 <input type="date" v-model="plan.end" required></label></template>
     <label>资金 USD <input type="number" min="1000" max="100000000" v-model.number="plan.capital" required></label>
     <label>每日股票池 <select v-model.number="plan.pool"><option v-for="p in [30,100,300,0]" :key="p" :value="p">{{p||'全部'}}</option></select></label>
@@ -128,7 +130,7 @@ onBeforeUnmount(()=>{clearInterval(timer);sequence++})
  <template v-if="report&&v">
   <template v-if="tab===0">
    <section class="card"><h2>同批候选与基准</h2>
-    <div class="facts"><span>历史通过<b>{{results.filter(r=>r.historical_passed).length}}</b></span><span>证据不足<b>{{results.filter(r=>r.admission_status==='INSUFFICIENT_EVIDENCE').length}}</b></span><span>拒绝准入<b>{{results.filter(r=>r.admission_status==='REJECTED').length}}</b></span><span>全库正式模拟<b>{{home.registry.filter(r=>r.state==='paper').length}}</b></span><span>研究对照<b>{{results.filter(r=>r.admission_status==='RESEARCH').length}}</b></span></div>
+    <div class="facts"><span>历史通过<b>{{results.filter(r=>r.historical_passed).length}}</b></span><span>证据不足<b>{{results.filter(r=>r.admission_status==='INSUFFICIENT_EVIDENCE').length}}</b></span><span>拒绝准入<b>{{results.filter(r=>r.admission_status==='REJECTED').length}}</b></span><span>全库正式模拟准入<b>{{home.independent?.approved??'待核验'}}</b></span><span>研究对照<b>{{results.filter(r=>r.admission_status==='RESEARCH').length}}</b></span></div>
     <p class="alert" v-if="results.some(r=>r.metrics.unresolved)">存在未结清敞口，账面收益可能高估可收回金额。请在风险与压力页核对全损情景。</p>
     <p>阶段分按已验证维度列出已得分与可得分。冻结账户的收益差仅供描述，无法证明可持续增益。</p>
     <p v-if="report.coverage.spy_total_return!=null">同区间 SPY 含息参考累计 {{pct(report.coverage.spy_total_return)}} · 年化 {{pct(report.coverage.spy_total_cagr)}} · 最大回撤 {{pct(report.coverage.spy_total_drawdown)}}。参考序列未计执行费用，未应用账户风控。</p>
@@ -205,7 +207,7 @@ onBeforeUnmount(()=>{clearInterval(timer);sequence++})
  </template>
  <template v-if="tab===7||tab===0">
   <section class="card" v-if="tab===7"><h2>前瞻监测</h2>
-   <Grid :headers="['日期','模型','状态','连续日','近 30 日','60 日','120 日','250 日']" :rows="home.watch.map(x=>[x.day,x.run_id,statuses[x.state],x.body.days,...[30,60,120,250].map(n=>pct(x.body.windows[n]?.net))])"/>
+   <Grid :headers="['日期','模型','状态','连续日','近 20 日','30 日','60 日','120 日','250 日','252 日']" :rows="home.watch.map(x=>[x.day,x.run_id,statuses[x.state],x.body.days,...[20,30,60,120,250,252].map(n=>pct(x.body.windows?.[n]?.net))])"/>
    <h2>同版本模拟偏差</h2>
    <p>以同一模型观察前的等长滚动窗口中位数为基准。模拟收益减去该中位数得到收益差。历史窗口相互重叠，百分位仅供描述。</p>
    <Grid :headers="['日期','模型','交易日','模拟收益','历史中位数','收益差','历史百分位','模拟回撤','模拟费用 USD']" :rows="home.watch.flatMap(x=>entries(x.body.windows).map(([days,w])=>[x.day,x.run_id,days,pct(w.net),pct(w.comparison?.median),pct(w.comparison?.delta),pct(w.comparison?.percentile),pct(w.drawdown),cash(w.cost_usd)]))"/>
@@ -226,4 +228,7 @@ onBeforeUnmount(()=>{clearInterval(timer);sequence++})
 .plots{grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
 .profit-center :deep(.card){min-width:0;margin:0}
 .filters,.scroll+h2,.profit-center :deep(.scroll+h2){margin-top:16px}
-.profit-center input[type=number]{width:106px
+.profit-center input[type=number]{width:106px}
+.profit-center label,.profit-center select{max-width:100%}
+.profit-center p{overflow-wrap:anywhere}
+</style>

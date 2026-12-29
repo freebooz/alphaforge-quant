@@ -30,6 +30,9 @@ def transition(run, version, target, actor, reason):
             raise ValueError("仅独立验证员可执行")
         report = jobs.sealed_report(run)
         if target != "rejected":
+            if (report["protocol"].get("learning") or {}).get("network"):
+                from .center_rights import snapshot
+                snapshot(report["snapshot"],"training","factor","validation","backtest","paper","risk")
             if {"candidate": "validated", "validated": "shadow", "shadow": "paper"}.get(
                 old
             ) != target:
@@ -74,7 +77,9 @@ def transition(run, version, target, actor, reason):
             from .profit_watch import require_promotion
             require_promotion(db,run,report,target)
         if target == "shadow":
-            trials.reserve(db, run, report["snapshot"]["end"])
+            from .validation_protocol import binding
+            trials.reserve(db, run, report["snapshot"]["end"],
+                           binding=binding(db, run, version + 1, report))
         if target == "paper":
             if not summary.get("plan") or not summary.get("sealed"):
                 raise ValueError("未完成独立影子终检")

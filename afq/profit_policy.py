@@ -5,7 +5,7 @@ from __future__ import annotations
 from .policy import FREEZE, FORWARD_MIN
 from .strategy_risk import LIMITS
 
-VERSION = "profitability-3.0.3"
+VERSION = "profitability-5.0.0"
 LIMIT = min(0.15, FREEZE, LIMITS.freeze)
 WEIGHTS = dict(
     oos=18,
@@ -41,7 +41,7 @@ RULES = dict(
     profit_factor=1.2,
     positive_years=0.6,
     observation_days=90,
-    forward_sessions=FORWARD_MIN,
+    forward_sessions=max(252, FORWARD_MIN),
     max_drawdown=LIMIT,
     weights=WEIGHTS,
 )

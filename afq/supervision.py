@@ -87,7 +87,7 @@ def window(run, state):
             db,
             """SELECT day,snapshot,body FROM paper_days WHERE run_id=?
                               ORDER BY day DESC LIMIT ?""",
-            (run, FORWARD_MIN),
+            (run, len(slots)),
         ).fetchall()
     days = []
     if not tail or state["ledger"]["frozen_reason"]:
@@ -137,6 +137,8 @@ def review(run, report):
     reconcile(run, state, report)
     plan = trials.plan(run)
     result.update(plan=plan, sealed=False)
+    if plan:
+        result["required"] = json.loads(plan["policy"])["sessions"]
     prior = None
     if plan:
         with jobs.connect() as db:
@@ -152,7 +154,7 @@ def review(run, report):
     if plan:
         days = [d for d in days if d[0] >= plan["first_day"]]
     result["qualified"] = len(days)
-    if len(days) < FORWARD_MIN:
+    if len(days) < result["required"]:
         if prior:
             result.update(sealed=True, previous_verdict=json.loads(prior["evidence"]))
         return result
@@ -185,10 +187,12 @@ def review(run, report):
     active = eligibility(panel)
     extras = {"active": active} if "member" in panel else {}
     predictions = net.predict(x, np.arange(start, len(dates)), names, **extras)
+    registered = {d[0]: [] for d in days}
     for i, row in enumerate(rows):
         t, j = divmod(i, len(axis) - 1)
         day, sid, recorded = days[t]
         p = json.loads(row["forecast"])
+        registered[day].append(p)
         actual = json.loads(row["actual"]) if row["actual"] else None
         if (
             p["id"] != f"{run}-{day}-{axis[j]}-forward"
@@ -214,6 +218,9 @@ def review(run, report):
                 raise ValueError("到期预测与真实行情不一致")
         elif actual:
             raise ValueError("存在提前到期样本")
+    from .validation_shadow import verify
+    observed = verify(run, report, panel, days, registered, plan)
+    result["forward_execution"] = observed
     stats = diagnostic(
         {k: v[:-HORIZON] for k, v in predictions.items()},
         y[start:-HORIZON],
@@ -235,6 +242,8 @@ def review(run, report):
         strategies=("ensemble", "equal"),
     )
     vetoes = paper_vetoes(panel, candidate, active, predictions, start)
+    if observed.get("minimum_excess") is None:
+        vetoes.append("未预登记最低投资改善幅度")
     if report["protocol"].get("competition") == competition.PROTOCOL:
         diag = competition.evaluate(
             predictions["probability"][:-HORIZON],
@@ -268,6 +277,10 @@ def review(run, report):
             report["protocol"].get("annual_cost_usd"),
         )
         result["execution_checks"] = {k: v["passed"] for k, v in scenarios.items()}
+        from .profit_policy import LIMIT
+        for key, scenario in {**grid, **scenarios}.items():
+            if any(v["metrics"]["max_drawdown"] >= LIMIT for v in scenario["strategies"].values()):
+                vetoes.append(key + " · 压力回撤达到独立上限")
         result["operations_drag"] = (
             drag if report["protocol"].get("annual_cost_usd") is not None else None
         )
@@ -284,6 +297,9 @@ def review(run, report):
     )
     passed = (
         plan is not None
+        and observed["passed"]
+        and bool(scenarios)
+        and report.get("protocol", {}).get("competition") == competition.PROTOCOL
         and not vetoes
         and periods >= MIN_PERIODS
         and all(compare(grid[m]["strategies"], drag)["passed"] for m in ("1", "2", "3"))
@@ -306,8 +322,7 @@ def review(run, report):
         ensemble=candidate["metrics"],
         equal=base["metrics"],
         reason="影子复核通过，仍需验证员审批"
-        if passed
-        else "前瞻方向、成交、扣费后超额或风险未通过",
+        if passed else observed.get("reason", "前瞻方向、成交、扣费后超额或风险未通过"),
     )
     if prior:
         if json.loads(prior["evidence"]) != result:
