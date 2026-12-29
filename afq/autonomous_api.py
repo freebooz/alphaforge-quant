@@ -58,18 +58,23 @@ def snapshot():
             )
             entry = last[0] if last else dict(agent_id=agent)
             if not last or entry["ended_at"]:
+                # A retired baseline stays in task history. Its terminal
+                # status must not be attached to a replacement run.
                 pending = rows(
-                    """SELECT status,reason,id FROM automation_tasks WHERE owner=?
-                    AND status IN ('READY','WAITING_FOR_AUTH','WAITING_FOR_RESOURCE','WAITING_FOR_BUDGET',
-                      'COOLING_DOWN','BLOCKED') ORDER BY updated_at DESC LIMIT 1""",
-                    agent,
+                    """SELECT status,reason,id AS task_id,iteration_id FROM automation_tasks
+                    WHERE owner=? AND status IN ('PENDING','READY','WAITING_FOR_AUTH',
+                      'WAITING_FOR_RESOURCE','WAITING_FOR_BUDGET','COOLING_DOWN','BLOCKED')
+                    AND NOT (status='BLOCKED' AND reason='STALE_BASELINE' AND version<>?)
+                    ORDER BY CASE WHEN status='BLOCKED' THEN 1 ELSE 0 END,updated_at DESC LIMIT 1""",
+                    agent, s["version"],
                 )
                 if pending:
-                    entry.update(
-                        status=pending[0]["status"], reason=pending[0]["reason"]
-                    )
+                    if entry.get("task_id") != pending[0]["task_id"]:
+                        entry = dict(agent_id=agent)
+                    entry.update(pending[0])
                 else:
                     entry["status"] = "IDLE" if fresh(s["bridge"]) else "OFFLINE"
+                    entry["reason"] = ""
             agents.append(entry)
         return dict(
             scheduler=dict(

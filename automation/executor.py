@@ -257,6 +257,16 @@ def regression_tests(image, cmd, suites):
     )
 
 
+def _mount_directory():
+    # Docker Desktop can see a different LocalAppData tree from a Windows
+    # desktop process. Stage only the candidate on the shared project drive.
+    parent = None
+    if os.name == "nt":
+        parent = ROOT.parent / ".dev" / "agent-service"
+        parent.mkdir(parents=True, exist_ok=True)
+    return TemporaryDirectory(prefix="afq-probe-", dir=parent)
+
+
 def compare_ledger(task):
     # Only the trusted host handles these bytes. No Codex calls, accounts on disk,
     # network, or persistent data mounts. Both runs see the same immutable input.
@@ -268,7 +278,7 @@ def compare_ledger(task):
     ):
         raise ValueError("INVALID_SHADOW_INPUT")
     result = {}
-    with TemporaryDirectory(prefix="afq-shadow-") as tmp:
+    with _mount_directory() as tmp:
         file = Path(tmp) / "sim_store.py"
         file.write_text(source, encoding="utf8", newline="\n")
         for mode in ("stable", "candidate"):
@@ -306,6 +316,18 @@ def verify(task, source, workspace):
     file = workspace / task["path"]
     if file.is_symlink() or sha(file.read_text(encoding="utf8")) != sha(source):
         raise ValueError("ARTIFACT_CHANGED")
+    if os.name == "nt":
+        with _mount_directory() as tmp:
+            staged = Path(tmp) / file.name
+            staged.write_bytes(source.encode("utf8"))
+            result = _verify_mounted(task, source, staged)
+            if staged.is_symlink() or sha(staged.read_bytes()) != sha(source):
+                raise ValueError("ARTIFACT_CHANGED")
+            return result
+    return _verify_mounted(task, source, file)
+
+
+def _verify_mounted(task, source, file):
     image, cmd = test_container(task["path"], file)
     if task["path"] in gate.SUITES:
         result = regression_tests(image, cmd, [gate.SUITES[task["path"]]])
@@ -624,6 +646,7 @@ class AgentExecutor:
         # a pre-existing result file, including one left by another attempt.
         with self.result.open("x", encoding="utf8", newline="\n") as stream:
             stream.write(raw)
+        self.meta["result_digest"] = sha(raw)
         if self.task["owner"] == A and response["status"] == "CANDIDATE_READY":
             source = gate.candidate(
                 self.task["path"], source, response["edits"], frozen=True

@@ -1,6 +1,7 @@
 """Thin afq_core ABI adapter. Also used by the Windows bridge without torch/scipy."""
 
 import ctypes as ct
+from functools import cache
 from pathlib import Path
 import sys
 
@@ -32,13 +33,22 @@ class Gpu(ct.Structure):
 
 
 class AllocatorApi(ct.Structure):
-    _fields_ = [(name, ct.c_void_p) for name in (
-        "PyObject_CallNoArgs", "PyMapping_GetItemString", "PyLong_AsLongLong", "Py_DecRef"
-    )]
+    _fields_ = [
+        (name, ct.c_void_p)
+        for name in (
+            "PyObject_CallNoArgs",
+            "PyMapping_GetItemString",
+            "PyLong_AsLongLong",
+            "Py_DecRef",
+        )
+    ]
 
 
-_path = Path(__file__).resolve().parents[1] / "target" / "release" / (
-    "afq_core.dll" if sys.platform == "win32" else "libafq_core.so"
+_path = (
+    Path(__file__).resolve().parents[1]
+    / "target"
+    / "release"
+    / ("afq_core.dll" if sys.platform == "win32" else "libafq_core.so")
 )
 _lib = ct.CDLL(str(_path)) if _path.is_file() else None
 if _lib is not None:
@@ -90,15 +100,25 @@ def gpu(uuid=None):
     )
 
 
-def allocated_mb(peak=False):
-    import torch
-
+@cache
+def _allocator():
     # PyDLL keeps the GIL while Rust queries PyTorch's in-process allocator.
     native = ct.PyDLL(str(_path), handle=core()._handle).afq_allocated_bytes
     native.argtypes = [ct.POINTER(AllocatorApi), ct.py_object, ct.c_bool]
     native.restype = ct.c_int64
-    api = AllocatorApi(*(ct.cast(getattr(ct.pythonapi, name), ct.c_void_p)
-                         for name, _ in AllocatorApi._fields_))
+    api = AllocatorApi(
+        *(
+            ct.cast(getattr(ct.pythonapi, name), ct.c_void_p)
+            for name, _ in AllocatorApi._fields_
+        )
+    )
+    return native, api
+
+
+def allocated_mb(peak=False):
+    import torch
+
+    native, api = _allocator()
     try:
         return mib(native(ct.byref(api), torch.cuda.memory_stats, peak))
     except (KeyError, TypeError, RuntimeError, OverflowError):

@@ -51,6 +51,7 @@ try{
   await page.getByText(/合成验收样本/).first().waitFor()
   await page.getByRole('img',{name:'多周期预测质量趋势'}).waitFor()
   assert.equal(await page.locator('.model-workspace .kpi-row > *').count(),12)
+  await page.locator('summary').filter({hasText:'整卡 GPU 利用率'}).first().waitFor()
   if(process.env.AFQ_MODEL_KPI_CAPTURE==='1')await page.screenshot({path:'.dev/kpi-ui-'+width+'.png'})
   await page.getByRole('table',{name:'八周期验证概览'}).getByRole('button',{name:'5 日',exact:true}).click()
   assert.equal(await page.getByLabel('预测周期').inputValue(),'5')
@@ -129,6 +130,8 @@ try{
    const activeSnapshot=async route=>{
      const response=await route.fetch()
      const live=await response.json()
+     Object.assign(live.device,{collector:'rust',gpu_utilization:0,gpu_available:false,
+       gpu_name:'Test GPU',gpu_free_mb:512,gpu_total_mb:4096})
      live.task={id:job.id,note:'合成测试 · 训练中',training:true,started:live.as_of,retries:0,epochs:epochs.slice(0,1)}
      live.counts.running=1
      await route.fulfill({response,json:live})
@@ -138,6 +141,8 @@ try{
    await page.goto(origin+'/#/jobs')
    const chart=page.getByRole('img',{name:'实时训练收敛曲线'})
    await chart.waitFor()
+   await page.getByText(/整卡 GPU 利用率 0\.00%/).first().waitFor()
+   await page.getByText(/Test GPU · CUDA 训练不可用/).first().waitFor()
    await page.getByLabel('训练曲线').selectOption('资源')
    await page.getByRole('img',{name:'实时训练资源曲线'}).waitFor()
    await page.unroute(url)

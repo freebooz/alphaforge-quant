@@ -158,7 +158,7 @@ onBeforeUnmount(()=>{++seq;clearInterval(timer);emit('trading',undefined)})
    </template>
    <div class="rc-checks" v-if="tab==='dependencies'"><div v-for="c in centers" :key="c.key"><a class="link" :href="'#/'+destinations[c.key]">{{c.name}}</a><span>{{needs[c.key]}}</span></div></div>
    <div class="facts" v-if="tab==='resources'">
-    <span>工作进程内存<b>{{data.resources.memory_mb==null?'—':data.resources.memory_mb+' MB'}}</b></span>
+    <span>工作进程内存<b>{{data.resources.memory_mb==null?'—':data.resources.memory_mb+' MiB'}}</b></span>
     <span>可用磁盘<b>{{data.resources.free_bytes==null?'—':(data.resources.free_bytes/1073741824).toFixed(1)}} GiB</b></span>
     <span>训练并发位<b>{{data.resources.training_concurrency}}</b></span>
     <span>GPU<b>{{data.resources.gpu_name||'未上报'}}</b></span><a href="#/resources" class="link">查看资源详情</a>

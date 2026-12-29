@@ -78,9 +78,9 @@ watch(
     <p>
       后台任务租约 {{ bench.active_lease ? "已占用" : "空闲" }} · Worker 心跳
       {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }} ·
-      容器内存限额 {{ ops?.container_memory_mb ?? "—" }} MB · 训练内存上限
-      {{ ops?.max_memory_mb ?? "—" }} MB · 最低剩余磁盘
-      {{ ops?.min_free_mb ?? "—" }} MB
+      容器内存限额 {{ ops?.container_memory_mb ?? "—" }} MiB · 训练内存上限
+      {{ ops?.max_memory_mb ?? "—" }} MiB · 最低剩余磁盘
+      {{ ops?.min_free_mb ?? "—" }} MiB
     </p>
     <h3>最近任务</h3>
     <JobsTable :jobs="jobs" @open="(id) => $emit('open', id)" />

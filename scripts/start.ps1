@@ -63,7 +63,7 @@ $deploymentLock = [IO.File]::Open("$PWD\.dev\$lockName",'OpenOrCreate','ReadWrit
 try {
 $revision=Get-AfqReleaseFingerprint
 if ($Verify -and $Offline) { throw '-Verify requires online access. Use -Offline separately.' }
-Write-Output ("Host UTC {0:o} | CPUs {1} | Drive free {2:N1} GB" -f [DateTime]::UtcNow,[Environment]::ProcessorCount,($PWD.Drive.Free/1GB))
+Write-Output ("Host UTC {0:o}" -f [DateTime]::UtcNow)
 function Get-AfqEngineOS {
     $ErrorActionPreference = 'Continue'
     $platform = & docker.exe info --format '{{.OSType}}' 2>$null
@@ -76,7 +76,7 @@ if (!$platform -and !$env:DOCKER_HOST -and (Invoke-AfqDocker context show) -in '
     $platform = Get-AfqEngineOS
 }
 if ($platform -ne 'linux') { throw 'Connect to a running local Docker engine in Linux container mode.' }
-Invoke-AfqDocker info --format 'Docker {{.ServerVersion}} | CPUs {{.NCPU}} | RAM {{.MemTotal}} bytes'
+Invoke-AfqDocker info --format 'Docker {{.ServerVersion}}'
 if (!$Offline) {
     # BuildKit's registry token request runs in the CLI on Windows.
     $previousProxy = $env:HTTPS_PROXY
@@ -95,6 +95,20 @@ if (!$Offline) {
         $env:HTTPS_PROXY = $previousProxy
     }
 }
+if (!$gpuWorker -and !$isolated -and !$env:COMPOSE_FILE -and (Test-Path -LiteralPath "$env:windir\System32\nvml.dll")) {
+    # Use utility-only GPU access if the CPU image can read NVML. Keep this
+    # optional probe before the final version and handover checks.
+    $workerImage = (Invoke-AfqDocker compose config --format json | ConvertFrom-Json).services.worker.image
+    $probe = $null
+    try {
+        $probe = & docker.exe run --rm --pull never --network none --read-only --cap-drop ALL --runtime nvidia -e NVIDIA_VISIBLE_DEVICES=0 -e NVIDIA_DRIVER_CAPABILITIES=utility --entrypoint python $workerImage -c "from afq.native_resources import gpu; print(int(gpu()['gpu_name'] is not None))" 2>$null
+    } catch { $probe = $null }
+    if ($LASTEXITCODE -eq 0 -and $probe -eq '1') {
+        $env:AFQ_MONITOR_RUNTIME='nvidia'
+        $env:NVIDIA_VISIBLE_DEVICES='0'
+        Write-Output 'Worker GPU monitoring enabled (Rust NVML, utility only).'
+    }
+}
 if ($Automatic) {
     if ($revision -ne (Get-AfqReleaseFingerprint)) { throw 'Source changed while building. Will publish the new revision.' }
     $dbRunning = Invoke-AfqDocker compose ps --status running -q db
@@ -105,17 +119,6 @@ if ($Automatic) {
             $count=Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM automation_tasks WHERE status IN ('RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY')"
             if ($count -ne '0') {throw 'Deployment deferred during an agent handover.'}
         }
-    }
-}
-if (!$gpuWorker -and !$isolated -and !$env:COMPOSE_FILE -and (Test-Path -LiteralPath "$env:windir\System32\nvml.dll")) {
-    # Keep the CPU image and training policy. Enable the utility driver only if
-    # this exact image can query the GPU without any mounts or network access.
-    $workerImage = Invoke-AfqDocker compose config --images worker
-    $probe = & docker.exe run --rm --pull never --network none --runtime nvidia -e NVIDIA_VISIBLE_DEVICES=0 -e NVIDIA_DRIVER_CAPABILITIES=utility --entrypoint python $workerImage -c "from afq.native_resources import gpu; print(int(gpu()['gpu_name'] is not None))" 2>&1
-    if ($LASTEXITCODE -eq 0 -and $probe -eq '1') {
-        $env:AFQ_MONITOR_RUNTIME='nvidia'
-        $env:NVIDIA_VISIBLE_DEVICES='0'
-        Write-Output 'Worker GPU monitoring enabled (Rust NVML, utility only).'
     }
 }
 Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240

@@ -351,6 +351,96 @@ def test_recovery_completed_reconnect_vs_fatal():
         collect([retry, dict(type="turn.failed"), success])
 
 
+def test_handover_stream_result_is_validated_before_host_write(queue, tmp_path, monkeypatch):
+    import io
+    from types import SimpleNamespace
+    from automation import executor as host
+
+    monkeypatch.setattr(host, "RUNTIME", tmp_path / "agents")
+    task = claim()
+    agent = host.AgentExecutor(transport=lambda request: True)
+    result = {k: task[k] for k in ("task_id", "execution_id", "input_digest", "baseline_version")}
+    raw = encode(dict(result, status="DEFECT", finding="未来时间", affected_file=task["path"],
+                      reproduction="42,43", expected="None", actual="0",
+                      limitations=[], acceptance=[], risks=[]))
+    events = [
+        dict(type="item.completed", item=dict(type="agent_message", text="checking")),
+        dict(type="item.completed", item=dict(type="agent_message", text=raw)),
+        dict(type="turn.completed", usage={}),
+    ]
+
+    def start(cmd, **kwargs):
+        assert "-o" not in cmd and "--output-schema" in cmd and "read-only" in cmd
+        return SimpleNamespace(
+            stdin=io.BytesIO(), stdout=io.BytesIO(b"".join(encode(e).encode() + b"\n" for e in events)),
+            stderr=io.BytesIO(), pid=123, returncode=0, wait=lambda timeout: 0,
+        )
+
+    monkeypatch.setattr(host.subprocess, "Popen", start)
+    monkeypatch.setattr(host, "verify", lambda *args: {"passed": True})
+    agent.start(task)
+    agent.collect_events()
+    assert agent.last_message == raw and not agent.result.exists()
+    for bad in (None, "错" * host.CFG["max_output_bytes"], raw.replace(task["task_id"], "other")):
+        agent.last_message = bad
+        with pytest.raises(ValueError):
+            agent.collect_result()
+        assert not agent.result.exists()
+    agent.last_message = raw
+    assert agent.collect_result()[0] == raw
+    assert agent.result.read_text(encoding="utf8") == raw
+    with pytest.raises(FileExistsError):
+        agent.collect_result()
+
+
+def test_handover_recover_failed_ledger_probe_once_without_releasing(queue):
+    from automation.reconcile import reconcile
+
+    with jobs.connect() as db:
+        db.execute("UPDATE automation_tasks SET status='COMPLETED'")
+        source = gate.material(gate.TRACE)
+        parent = wf.enqueue(db, "DEVELOP", gate.TRACE, queue)
+        dev = wf.evidence(db, "RESULT", dict(
+            meta=dict(artifact_digest=sha(source)), checks=dict(passed=True)
+        ), parent)
+        db.execute("UPDATE automation_tasks SET status='CANDIDATE_READY',result_id=? WHERE id=?",
+                   (dev, parent))
+        tid = wf.enqueue(db, "VERIFY", gate.TRACE, queue, parent=parent, artifact=source)
+        db.execute("UPDATE automation_tasks SET attempts=? WHERE id=?",
+                   (wf.CFG["max_attempts"] - 1, tid))
+    t = claim()
+    assert t["task_id"] == tid
+    run = t["execution_id"]
+    raw = encode(dict(
+        task_id=tid, execution_id=run, input_digest=sha(source), baseline_version=queue,
+        status="ACCEPT", affected_file=gate.TRACE, limitations=[], risks=[],
+        finding="replay", expected="ok", actual="ok", reproduction="test", acceptance=["trace"]
+    ))
+    meta = dict(pid=123, session_id=str(uuid4()), sandbox="read-only", workspace=t["workspace"],
+                exit_code=0, turn_completed=True, usage=dict(input_tokens=42, output_tokens=5),
+                events=["turn.completed"], artifact_digest=sha(source),
+                context_digest=sha(t["context"]), result_digest=sha(raw))
+    with jobs.connect() as db:
+        wf.complete(db, run, meta, error="PROBE_FAILED")
+        incident = db.execute("SELECT id FROM automation_evidence WHERE kind='INCIDENT'").fetchone()[0]
+    checks = dict(artifact_digest=sha(source), passed=True, image="sha256:" + "1"*64,
+                  regression=dict(exit_code=0, output_sha256=sha("ok")),
+                  checks={f"{k}.{f}": True for k in ("FILL","INITIAL") for f in ("occurred","event_key")})
+    request = dict(run=run, raw=raw, incident=incident, checks=checks)
+    for bad in (dict(raw=raw+" "), dict(checks={**checks, "checks": {}}),
+                dict(checks={**checks, "regression": {"exit_code": 1}})):
+        with pytest.raises(ValueError, match="UNVERIFIED_RECOVERY"):
+            reconcile({**request, **bad}, pinned_result_digest=sha(raw+" "))
+    ref = reconcile(request)
+    with pytest.raises(ValueError, match="NOT_RECOVERABLE"):
+        reconcile(request)
+    with jobs.connect() as db:
+        assert wf.proof(db, ref)["incident"] == incident
+        assert db.execute("SELECT count(*) FROM automation_usage").fetchone()[0] == 1
+        assert db.execute("SELECT status FROM automation_releases").fetchone()[0] == "WAITING_FOR_APPROVAL"
+        assert not wf.lock(db)["active_release"]
+
+
 def test_recovery_resource_wake(queue):
     assert claim("EXECUTOR_UNAVAILABLE") is None
     assert claim()["owner"] == B
@@ -485,6 +575,27 @@ def test_recovery_changed_image_blocks_previous_task(queue, monkeypatch):
         ).fetchone()
         assert tuple(old) == ("BLOCKED", "STALE_BASELINE")
         assert db.execute("SELECT count(*) FROM automation_usage").fetchone()[0] == 1
+
+
+def test_agent_card_separates_stale_history_and_current_waits(queue):
+    from afq.autonomous_api import snapshot
+
+    t = claim()
+    finish(t)
+    with jobs.connect() as db:
+        old = wf.enqueue(db, "BASELINE", gate.TRACE, sha("previous"))
+        db.execute("UPDATE automation_tasks SET status='BLOCKED',reason='STALE_BASELINE' WHERE id=?", (old,))
+    view = snapshot()
+    agent = view["agents"][1]
+    assert agent["task_id"] == t["task_id"] and agent["status"] == "IDLE"
+    assert not agent["reason"]
+    assert any(x["id"] == old and x["status"] == "BLOCKED" for x in view["tasks"])
+    with jobs.connect() as db:
+        new = wf.enqueue(db, "BASELINE", gate.TRACE, queue)
+        db.execute("UPDATE automation_tasks SET status='BLOCKED',reason='PROBE_FAILED' WHERE id=?", (new,))
+    current = snapshot()["agents"][1]
+    assert current["task_id"] == new and current["status"] == "BLOCKED"
+    assert current["reason"] == "PROBE_FAILED" and "session_id" not in current
 
 
 def test_system_review_recomputes_evidence_without_publishing(queue):

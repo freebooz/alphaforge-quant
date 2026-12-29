@@ -6,6 +6,7 @@ import time
 from . import native_resources as native
 from .data import load, save, utc
 
+
 # Budget checks fail closed. Display APIs keep unavailable readings nullable.
 def budget_free_bytes(root):
     size = native.free_bytes(root)
@@ -28,7 +29,9 @@ def cpu_seconds():
 
 def elapsed_cpu(start):
     end = cpu_seconds()
-    return end - start if end is not None and start is not None and end >= start else None
+    return (
+        end - start if end is not None and start is not None and end >= start else None
+    )
 
 
 def training_gpu():
@@ -80,14 +83,31 @@ def status(root):
             return dict.fromkeys(keys)
 
     readings = (
-        "cpu_cores", "cpu_utilization", "memory_mb", "memory_free_mb",
-        "gpu_available", "gpu_name", "gpu_free_mb", "gpu_total_mb", "gpu_utilization", "cuda",
+        "cpu_cores",
+        "cpu_utilization",
+        "memory_mb",
+        "memory_free_mb",
+        "gpu_available",
+        "gpu_name",
+        "gpu_free_mb",
+        "gpu_total_mb",
+        "gpu_utilization",
+        "cuda",
     )
     state = read(
         root / "worker.json",
         (
-            "time", "collector", "cpu_limit", "container_memory_mb", "container_cpus",
-            "train_device", "max_seconds", "max_memory_mb", "min_free_mb", *readings,
+            "time",
+            "collector",
+            "cpu_count",
+            "cpu_limit",
+            "container_memory_mb",
+            "container_cpus",
+            "train_device",
+            "max_seconds",
+            "max_memory_mb",
+            "min_free_mb",
+            *readings,
         ),
     )
     stamp = state["time"]
@@ -97,16 +117,15 @@ def status(root):
         state.update(dict.fromkeys(readings))
         state["collector"] = None
     # A worker's cgroup is not the API's cgroup. Preserve its actual limits.
-    system = native.system()
     if not state["collector"]:
-        for key in ("container_memory_mb", "container_cpus"):
+        system = native.system()
+        for key in ("cpu_count", "container_memory_mb", "container_cpus"):
             state[key] = system[key]
         state["cpu_limit"] = system["container_cpus"]
     backup = read(root / "backup-status.json", ("verified_at", "runs"))
     backup["available"] = bool(backup["verified_at"])
     return dict(
         **state,
-        cpu_count=system["cpu_count"],
         training_concurrency=1,
         backup=backup,
         observed_at=utc(),
