@@ -9,6 +9,8 @@ import {
   type Ops,
   type Job,
   roles,
+  pct,
+  decimal,
   when,
 } from "./research";
 const props = defineProps<{
@@ -42,16 +44,24 @@ watch(
     <AutonomousPanel :api="api" :editable="false" />
   </template>
   <section class="card" v-if="page === 'resources'">
-    <h2>执行资源</h2>
+    <h2>执行资源 · {{ops?.collector==='rust'?'Rust 采集':'等待有效采样'}}</h2>
     <div class="facts">
       <span
         >逻辑核心<b>{{ ops?.cpu_count ?? "—" }}</b></span
       ><span
         >CPU 限额<b>{{ ops?.cpu_limit ?? "—" }}</b></span
       ><span
+        >系统 CPU 利用率<b>{{ pct(ops?.cpu_utilization) }}</b></span
+      ><span
+        >进程 CPU / 核<b>{{ decimal(ops?.cpu_cores,2) }}</b></span
+      ><span
+        >系统可用内存 / MiB<b>{{ ops?.memory_free_mb ?? "—" }}</b></span
+      ><span
         >进程驻留内存 / MiB<b>{{ ops?.memory_mb ?? "—" }}</b></span
       ><span
-        >GPU<b>{{
+        >整卡 GPU 利用率<b>{{ pct(ops?.gpu_utilization) }}</b></span
+      ><span
+        >CUDA 训练<b>{{
           ops?.gpu_available == null
             ? "未检测"
             : ops.gpu_available
@@ -64,7 +74,7 @@ watch(
         >训练超时 / 秒<b>{{ ops?.max_seconds ?? "—" }}</b></span
       >
     </div>
-    <p v-if="ops?.gpu_name">{{ops.gpu_name}} · CUDA {{ops.cuda}} · 可用显存 {{ops.gpu_free_mb}} / {{ops.gpu_total_mb}} MiB · 训练配置 {{ops.train_device}}</p>
+    <p v-if="ops?.gpu_name">{{ops.gpu_name}}<template v-if="ops.cuda"> · CUDA {{ops.cuda}}</template> · 可用显存 {{ops.gpu_free_mb??'—'}} / {{ops.gpu_total_mb??'—'}} MiB · 训练配置 {{ops.train_device}}</p>
     <p>
       后台任务租约 {{ bench.active_lease ? "已占用" : "空闲" }} · Worker 心跳
       {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }} ·
@@ -134,7 +144,7 @@ watch(
       影子验证要求 {{ bench.required_days }} 个合格日
     </p>
     <p>
-      剩余磁盘 {{ (bench.free_bytes / 2 ** 30).toFixed(2) }} GiB · Worker 心跳
+      剩余磁盘 {{ bench.free_bytes==null?'—':(bench.free_bytes / 2 ** 30).toFixed(2) }} GiB · Worker 心跳
       {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }}
     </p>
     <h3>备份核验</h3>

@@ -89,12 +89,12 @@ const overfit=computed(()=>{
       <span>恢复 {{latest.resumed}} 轮</span><span>{{latest.checkpoint?'检查点已保存至第 '+latest.epoch+' 轮':'未启用检查点'}}</span>
     </div>
   </div>
-  <details v-if="device" :open="!!task"><summary>训练资源 · {{latest?.device||device.gpu_name||device.train_device||'未采样'}}</summary>
+  <details v-if="device" :open="!!task"><summary>训练资源 · 进程 CPU {{decimal(device.cpu_cores,2)}} 核 · 内存 {{device.memory_mb??'—'}} MiB · 整卡 GPU 利用率 {{pct(device.gpu_utilization)}}</summary>
     <div class="run-details">
-      <span>进程 CPU {{decimal(device.cpu_cores,2)}} 核</span>
+      <span>{{device.collector==='rust'?'Rust 采集':'等待有效采样'}} · 训练设备 {{current?.device||device.train_device||'—'}}</span>
       <span>内存 {{device.memory_mb??'—'}} / {{device.max_memory_mb??'—'}} MiB</span>
-      <span>GPU {{device.gpu_name||(device.gpu_available===false?'不可用':'未采样')}} · 利用率 {{pct(device.gpu_utilization)}}</span>
-      <span v-if="device.gpu_total_mb&&device.gpu_free_mb!=null">显存 {{device.gpu_total_mb-device.gpu_free_mb}} / {{device.gpu_total_mb}} MiB</span>
+      <span>{{device.gpu_name||'GPU 未采样'}} · CUDA 训练{{device.gpu_available==null?'未知':device.gpu_available?'可用':'不可用'}}</span>
+      <span v-if="device.gpu_total_mb&&device.gpu_free_mb!=null">整卡可用显存 {{device.gpu_free_mb}} / {{device.gpu_total_mb}} MiB</span>
       <a class="link" href="#/resources">资源监测</a>
     </div>
   </details>

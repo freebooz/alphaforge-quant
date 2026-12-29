@@ -29,7 +29,7 @@ export type Trading = {
 }
 export type Runtime = {
   state:keyof typeof stateNames; trading:Trading; version:number; centers:Center[]; preset:string; observed:string
-  resources:{memory_mb:number|null;free_bytes:number;gpu_name:string|null;training_concurrency:number}
+  resources:{memory_mb:number|null;free_bytes:number|null;gpu_name:string|null;training_concurrency:number}
   records:{at_utc:string;action:string;job_id:string;note:string}[]
 }
 export const attention=(c:Center)=>c.failed || c.state.endsWith('离线') || c.state==='原调度已停'

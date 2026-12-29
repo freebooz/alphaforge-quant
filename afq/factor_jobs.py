@@ -3,7 +3,6 @@
 import json
 import os
 import re
-import shutil
 import time
 import traceback
 from uuid import uuid4
@@ -12,7 +11,7 @@ from . import center_rights, jobs
 from .data import digest, load, utc
 from .factor_engine import ENGINE, NEEDS, presets
 from .jobs import sql
-from .resources import resident_mb, worker_state
+from .resources import budget_free_bytes, resident_mb, worker_state
 
 PROTOCOL = "factor-study-v5"
 PURPOSES = ("factor", "training", "validation", "backtest")
@@ -293,7 +292,7 @@ def process():
             raise ValueError("超出计算时限")
         if (resident_mb() or 0) > int(
             os.getenv("AFQ_MAX_MEMORY_MB", "3072")
-        ) or shutil.disk_usage(jobs.ROOT).free < int(
+        ) or budget_free_bytes(jobs.ROOT) < int(
             os.getenv("AFQ_MIN_FREE_MB", "512")
         ) * 1048576:
             raise ValueError("资源不足")

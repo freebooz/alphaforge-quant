@@ -4,7 +4,6 @@ from contextlib import contextmanager, nullcontext
 from pathlib import Path
 import json
 import os
-import shutil
 import re
 import sqlite3
 import subprocess
@@ -14,7 +13,7 @@ import time
 import traceback
 from uuid import uuid4
 from .data import utc, snapshot, digest, load
-from .resources import resident_mb, worker_state
+from .resources import budget_free_bytes, resident_mb, worker_state
 
 BASE = Path(__file__).resolve().parents[1]
 ROOT = Path(os.getenv("AFQ_DATA_DIR", BASE / "afq-data")).resolve()
@@ -351,7 +350,7 @@ class Budget:
         if not force and now < self.next_poll:
             return
         self.next_poll = now + 1
-        if shutil.disk_usage(ROOT).free < self.minimum:
+        if budget_free_bytes(ROOT) < self.minimum:
             raise RuntimeError("磁盘余量不足，停止训练")
         if (resident_mb() or 0) > self.max_memory:
             raise RuntimeError("工作进程内存超出预算，停止训练")

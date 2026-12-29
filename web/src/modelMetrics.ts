@@ -17,7 +17,7 @@ export type Live = {
   counts:Record<string,number>;enabled:boolean;allowed:boolean;configured:boolean;note:string;triggers:string[]
   fresh:number;every?:number;day?:string;alerts:string[];age:number|null;as_of:string
   device:{train_device?:string;training_concurrency:number;memory_mb:number|null;max_memory_mb:number;cpu_cores:number|null;cpu_limit:number;
-    gpu_available:boolean|null;gpu_name?:string;gpu_total_mb?:number;gpu_free_mb?:number;gpu_utilization?:number}
+    collector?:string|null;gpu_available:boolean|null;gpu_name?:string|null;gpu_total_mb?:number|null;gpu_free_mb?:number|null;gpu_utilization?:number|null}
 }
 
 export function duration(seconds?:number|null){

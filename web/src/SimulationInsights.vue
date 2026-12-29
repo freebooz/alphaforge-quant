@@ -134,7 +134,7 @@ function selectFill(day:string){
   <p v-if="pipeline">最近一次预测批次耗时（微秒）　因子 {{pipeline.features}}　模型 {{pipeline.inference}}　策略 {{pipeline.strategy}}</p>
   <details v-if="proc">
    <summary>当前服务性能 · 进程运行 {{proc.uptime_s}} 秒</summary>
-   <p>进程平均占用 {{proc.cpu_cores}} 个 CPU 核　内存 {{proc.resident_mib}} MiB　工作进程 {{proc.worker_mib??'—'}} MiB　GPU {{proc.gpu==null?'未知':proc.gpu?'可用':'不可用'}}　可用磁盘 {{proc.free_gib}} GiB</p>
+   <p>进程平均占用 {{proc.cpu_cores??'—'}} 个 CPU 核　内存 {{proc.resident_mib??'—'}} MiB　工作进程 {{proc.worker_mib??'—'}} MiB　整卡 GPU 利用率 {{pct(proc.gpu_utilization)}}　可用磁盘 {{proc.free_gib??'—'}} GiB</p>
    <p>以下数据取自当前 API 进程，每项保留最近 512 个样本，重启后重新统计。</p>
    <div class="scroll"><table><thead><tr><th>处理步骤</th><th>样本</th><th>P50 μs</th><th>P95 μs</th><th>P99 μs</th><th>累计异常</th></tr></thead>
     <tbody><tr v-for="(v,k) in proc.timings" :key="k"><td>{{timings[k]||k}}</td><td>{{v.n}}</td><td v-for="(n,i) in v.us" :key="i">{{n}}</td><td>{{proc.failures[k]||0}}</td></tr></tbody></table></div>

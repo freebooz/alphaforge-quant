@@ -2,7 +2,6 @@
 
 import json
 import os
-import shutil
 import time
 import traceback
 from uuid import uuid4
@@ -396,7 +395,7 @@ def process():
                     raise TimeoutError("策略实验超时")
                 if (resources.resident_mb() or 0) > int(
                     os.getenv("AFQ_MAX_MEMORY_MB", "3072")
-                ) or shutil.disk_usage(jobs.ROOT).free < int(
+                ) or resources.budget_free_bytes(jobs.ROOT) < int(
                     os.getenv("AFQ_MIN_FREE_MB", "512")
                 ) * 1048576:
                     raise ValueError("资源预算不足")

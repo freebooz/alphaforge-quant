@@ -567,7 +567,7 @@ export type Workbench = {
   version: string;
   protocol: string;
   storage: string;
-  free_bytes: number;
+  free_bytes: N;
   worker_age: N;
   active_lease: boolean;
   python: string;
@@ -585,6 +585,11 @@ export type Ops = {
   max_memory_mb?: N;
   container_cpus?: N;
   cpu_count: N;
+  collector?: string | null;
+  cpu_cores?: N;
+  cpu_utilization?: N;
+  memory_free_mb?: N;
+  gpu_utilization?: N;
   cpu_limit: N;
   memory_mb: N;
   gpu_available: boolean | null;

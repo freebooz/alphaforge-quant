@@ -298,7 +298,7 @@ def run():
     if os.getenv("AFQ_DB_HOST"):
         raise ValueError("只允许在隔离 SQLite 目录执行")
     start_wall = time.perf_counter()
-    cpu = time.process_time()
+    cpu = resources.cpu_seconds()
     meta, t = inputs(jobs.ROOT)
     folder = Path(tempfile.mkdtemp(prefix="paper-v4-", dir=jobs.BASE / ".dev"))
     print(folder, flush=True)
@@ -376,7 +376,7 @@ def run():
         prediction=score(outcomes),
         unselected=score([v for v in outcomes if not v["selected"]]),
         wall_s=time.perf_counter() - start_wall,
-        cpu_s=time.process_time() - cpu,
+        cpu_s=resources.elapsed_cpu(cpu),
         rss_mib=resources.resident_mb(),
         native_match=hasattr(NATIVE, "historical_match"),
         events=len(latency),

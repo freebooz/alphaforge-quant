@@ -167,7 +167,7 @@ const cards=computed(()=>modules.map(module=>{
    const resources=rt.value?.resources
    const agent=(id:string)=>display(autonomous?.agents.find(a=>a.agent_id===id)?.status)
    metrics.push(['工程调度',display(autonomous?.scheduler.state)],['Agent A · 开发',agent('AGENT_A')],['Agent B · 验收',agent('AGENT_B')],
-    ['训练并发位',count(operations?.training_concurrency)],['可用磁盘',resources?(resources.free_bytes/2**30).toFixed(1)+' GiB':'—'],
+    ['训练并发位',count(operations?.training_concurrency)],['可用磁盘',resources?.free_bytes!=null?(resources.free_bytes/2**30).toFixed(1)+' GiB':'—'],
     ['备份核验',operations?.backup?(operations.backup.available?'已核验':'未登记'):'—'])
    if(autonomous?.agents.some(a=>a.status==='WAITING_FOR_BUDGET'))concerns.push('工程任务等待额度恢复')
    if(operations?.backup&&!operations.backup.available)concerns.push('未登记可核验备份')

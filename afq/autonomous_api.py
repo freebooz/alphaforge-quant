@@ -98,7 +98,7 @@ def snapshot():
             + rows("""SELECT code AS id,'已登记' AS status,'策略' AS kind,MAX(stamp) AS created_at
                        FROM strategy_versions GROUP BY code ORDER BY MAX(stamp) DESC LIMIT 30"""),
             budget=budget.accounts(db),
-            resources=json.loads(s["resources"]),
+            resources=json.loads(s["resources"]) if fresh(s["bridge"]) else {},
             budget_history=rows("""SELECT day,account,count(*) AS runs,
                 CASE WHEN count(output_tokens)=count(*) THEN SUM(input_tokens+output_tokens) END AS tokens,
                 CASE WHEN count(confirmed_micros)=count(*) THEN SUM(confirmed_micros)/1000000.0 END AS confirmed_usd

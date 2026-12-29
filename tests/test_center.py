@@ -63,12 +63,11 @@ def test_viewer_no_paid_or_live(local, monkeypatch):
 
 
 def test_leases_limit_and_recovery(local, monkeypatch):
-    from types import SimpleNamespace
     monkeypatch.setenv("AFQ_DATA_GRANTS",json.dumps({"nasdaq":{
         "uses":["local","retention","free","automated"],"expires":"2099-01-01T00:00:00Z","evidence":"test fixture"}}))
 
     monkeypatch.setattr(
-        center.shutil, "disk_usage", lambda *args: SimpleNamespace(free=2**32)
+        center.resources, "budget_free_bytes", lambda *args: 2**32
     )
     center.configure(True)
     center.configure(True)

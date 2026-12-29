@@ -26,7 +26,7 @@ from .validation import eligibility, coverage, economics, apply_verdict
 from .policy import FAMILY, TARGET, TRIAL_BUDGET
 from .models import Forecast, valid_dates, split
 from .outcomes import horizon_targets, fit_targets
-from . import competition, robustness, learning
+from . import competition, robustness, learning, native_resources
 from .policy import (
     COMPARISONS,
     CAPITAL,
@@ -311,7 +311,7 @@ def research(
         raise ValueError("训练轮数需在 1 至 50 之间")
     start_clock = time.perf_counter()
     os.environ.setdefault("CUBLAS_WORKSPACE_CONFIG", ":4096:8")
-    torch.set_num_threads(min(2, os.cpu_count() or 1))
+    torch.set_num_threads(min(2, native_resources.system()["cpu_count"] or 1))
     torch.use_deterministic_algorithms(True)
     out = root / "runs" / run_id
     out.mkdir(parents=True, exist_ok=False)

@@ -5,12 +5,11 @@ import asyncio
 import json
 import logging
 import os
-import shutil
 import time
 from datetime import date, timedelta
 from uuid import uuid4
 import pandas as pd
-from . import jobs, lake, public_data as pub, vendors, center_rights
+from . import jobs, lake, public_data as pub, vendors, center_rights, resources
 from .collector_io import Wait
 from .data import utc, digest, sessions
 
@@ -453,7 +452,7 @@ def claim(fast=False):
                     )
                     continue
             if not fast and (
-                shutil.disk_usage(jobs.ROOT).free < 1024**3
+                resources.budget_free_bytes(jobs.ROOT) < 1024**3
                 or (
                     provider in ("local", "sec")
                     and jobs.sql(

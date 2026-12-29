@@ -140,7 +140,7 @@ function refresh(){reload();runtime.value?.refresh();quality.value?.refresh()}
   <section class="card" v-else-if="current?.sequence && current.mixture">
     <div class="top"><h2>时序候选与融合权重</h2><label>模型折次 <select v-model="fold"><option v-for="m in report.models" :key="m.model" :value="m.model">{{term(m.model)}}</option></select></label></div>
     <p>{{term(current.sequence.kind)}} · 输入 {{report.protocol.learning.window}} 日 × {{report.protocol.names?.length}} 项 · 训练 {{current.samples?.train}} 条 · 神经网络合计 {{current.parameters}} 参数 · 训练 {{decimal(current.fit_seconds,2)}} 秒 · {{current.resources?.gpu||term(current.resources?.device)}} · 峰值显存 {{current.resources?.peak_gpu_mb??'—'}} MiB</p>
-    <p>当前资源上限 {{ops?.cpu_limit??ops?.cpu_count??'—'}} 核 · {{ops?.max_memory_mb??'—'}} MiB · {{ops?.gpu_name||'未检测到可用 GPU（图形处理器）'}} · <a class="link" href="#/resources">资源监测</a></p>
+    <p>当前资源上限 {{ops?.cpu_limit??ops?.cpu_count??'—'}} 核 · {{ops?.max_memory_mb??'—'}} MiB · {{ops?.gpu_name||'GPU 未采样'}} · 整卡利用率 {{pct(ops?.gpu_utilization)}} · <a class="link" href="#/resources">资源监测</a></p>
     <div class="scroll"><table aria-label="时序架构筛选"><thead><tr><th>候选</th><th>参数量</th><th>验证损失</th><th>最佳轮次</th><th>恢复轮数</th><th>结果</th></tr></thead>
       <tbody><tr v-for="t in current.sequence.trials" :key="t.kind"><td>{{term(t.kind)}}</td><td>{{t.parameters}}</td><td>{{decimal(t.loss,6)}}</td><td>{{t.best_epoch}}</td><td>{{t.resumed_epochs}}</td><td>{{t.kind===current.sequence.kind?'选中':'未选中'}}</td></tr></tbody>
     </table></div>

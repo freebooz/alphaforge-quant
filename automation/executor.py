@@ -470,6 +470,7 @@ class AgentExecutor:
             events=[],
         )
         self.result = self.out / "result.json"
+        self.last_message = None
         cmd = [
             self.exe,
             "--ask-for-approval",
@@ -499,8 +500,6 @@ class AgentExecutor:
         cmd += [
             "--output-schema",
             str(schema(task["owner"])),
-            "-o",
-            str(self.result),
             "-",
         ]
         self.proc = subprocess.Popen(
@@ -568,6 +567,10 @@ class AgentExecutor:
                 self.meta.update(turn_completed=True, usage=item.get("usage") or {})
             if kind == "item.completed":
                 self.meta["steps"] += 1
+                # Use the CLI's JSON stream. The read-only agent never needs
+                # a path outside its workspace to hand back the final answer.
+                if item["item"]["type"] == "agent_message":
+                    self.last_message = item["item"].get("text")
                 if item["item"]["type"] in (
                     "command_execution",
                     "mcp_tool_call",
@@ -602,12 +605,9 @@ class AgentExecutor:
             )
 
     def collect_result(self):
-        if (
-            not self.result.is_file()
-            or self.result.stat().st_size > CFG["max_output_bytes"]
-        ):
+        raw = self.last_message
+        if not isinstance(raw, str) or len(raw.encode("utf8")) > CFG["max_output_bytes"]:
             raise ValueError("INVALID_RESULT")
-        raw = self.result.read_text(encoding="utf8")
         if re.search(
             r"(?i)\bsk-[a-z0-9_-]{15,}|bearer\s+\S+|(?:password|api_key)\s*[:=]", raw
         ):
@@ -620,6 +620,10 @@ class AgentExecutor:
             or any(f.is_file() and f != self.file for f in self.work.rglob("*"))
         ):
             raise ValueError("ARTIFACT_CHANGED")
+        # Only the host persists a validated result. Never follow or replace
+        # a pre-existing result file, including one left by another attempt.
+        with self.result.open("x", encoding="utf8", newline="\n") as stream:
+            stream.write(raw)
         if self.task["owner"] == A and response["status"] == "CANDIDATE_READY":
             source = gate.candidate(
                 self.task["path"], source, response["edits"], frozen=True

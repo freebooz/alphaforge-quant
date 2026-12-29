@@ -72,8 +72,12 @@ services:
     command: ["python","-m","afq","migrate"]
   worker:
     <<: *runtime
+    runtime: "${AFQ_MONITOR_RUNTIME:-runc}"
     environment:
       <<: *variables
+      # On CPU workers, expose only NVML when the launcher has verified it.
+      NVIDIA_VISIBLE_DEVICES:
+      NVIDIA_DRIVER_CAPABILITIES: utility
       AFQ_DB_USER: afq_worker
       OPENAI_API_KEY: "${AFQ_OPENAI_WORKER_KEY:-}"
       AFQ_STRATEGY_POLL: "${AFQ_STRATEGY_POLL:-60}"

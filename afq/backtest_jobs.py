@@ -4,7 +4,6 @@ from __future__ import annotations
 import gzip
 import json
 import os
-import shutil
 import time
 import traceback
 from uuid import uuid4
@@ -428,7 +427,7 @@ def process():
         peak = max(peak, resources.resident_mb() or 0)
         if (
             peak > int(os.getenv("AFQ_MAX_MEMORY_MB", "3072"))
-            or shutil.disk_usage(jobs.ROOT).free
+            or resources.budget_free_bytes(jobs.ROOT)
             < int(os.getenv("AFQ_MIN_FREE_MB", "512")) * 1048576
         ):
             raise ValueError("回测内存或磁盘预算不足")

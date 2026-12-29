@@ -349,8 +349,8 @@ onBeforeUnmount(() => { request++; clearInterval(timer) })
         <div class="facts">
           <span>CPU 使用率<b>{{ usage(state.resources.cpu_percent) }}</b></span>
           <span>GPU 使用率<b>{{ usage(state.resources.gpu_percent) }}</b></span>
-          <span>可用内存 / MB<b>{{ state.resources.memory_free_mb ?? '—' }}</b></span>
-          <span>可用磁盘 / MB<b>{{ state.resources.disk_free_mb ?? '—' }}</b></span>
+          <span>可用内存 / MiB<b>{{ state.resources.memory_free_mb ?? '—' }}</b></span>
+          <span>可用磁盘 / MiB<b>{{ state.resources.disk_free_mb ?? '—' }}</b></span>
         </div>
         <h3>调用与费用 · USD · 按 UTC 统计</h3>
         <Grid :headers="['账户','今日运行次数','每日次数上限','今日 Token','本月 Token','今日确认费用','已预留费用','全局剩余预算']"

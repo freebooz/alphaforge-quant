@@ -107,6 +107,17 @@ if ($Automatic) {
         }
     }
 }
+if (!$gpuWorker -and !$isolated -and !$env:COMPOSE_FILE -and (Test-Path -LiteralPath "$env:windir\System32\nvml.dll")) {
+    # Keep the CPU image and training policy. Enable the utility driver only if
+    # this exact image can query the GPU without any mounts or network access.
+    $workerImage = Invoke-AfqDocker compose config --images worker
+    $probe = & docker.exe run --rm --pull never --network none --runtime nvidia -e NVIDIA_VISIBLE_DEVICES=0 -e NVIDIA_DRIVER_CAPABILITIES=utility --entrypoint python $workerImage -c "from afq.native_resources import gpu; print(int(gpu()['gpu_name'] is not None))" 2>&1
+    if ($LASTEXITCODE -eq 0 -and $probe -eq '1') {
+        $env:AFQ_MONITOR_RUNTIME='nvidia'
+        $env:NVIDIA_VISIBLE_DEVICES='0'
+        Write-Output 'Worker GPU monitoring enabled (Rust NVML, utility only).'
+    }
+}
 Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240
 function Get-AfqReadyUrl {
     if ($isolated) {
@@ -137,7 +148,7 @@ function Get-AfqReadyUrl {
 $base = Get-AfqReadyUrl
 Invoke-AfqDocker compose exec -T worker python -m afq doctor
 if ($gpuWorker) {
-    Invoke-AfqDocker compose exec -T worker python -c "import torch; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.__version__, torch.cuda.get_device_name(), torch.cuda.mem_get_info())"
+    Invoke-AfqDocker compose exec -T worker python -c "import torch; from afq.resources import training_gpu; assert torch.cuda.is_available(), 'CUDA unavailable'; print(torch.__version__, training_gpu())"
 }
 if ($Verify) {
     Invoke-AfqDocker compose exec -T worker python -m pytest -q -p no:cacheprovider

@@ -165,7 +165,7 @@ watch(
         ><small>{{ jobs[0]?.note }}</small></a
       >
       <a href="#/resources"
-        >可用磁盘<b>{{ (bench.free_bytes / 2 ** 30).toFixed(2) }} GiB</b
+        >可用磁盘<b>{{ bench.free_bytes==null?'—':(bench.free_bytes / 2 ** 30).toFixed(2) }} GiB</b
         ><small>逻辑核心 {{ ops?.cpu_count ?? "—" }}</small></a
       >
     </div>

@@ -33,14 +33,16 @@ from afq.backtest_analysis import bounds, summarize, review
 
 def verify():
     start = time.perf_counter()
-    cpu = time.process_time()
+    cpu = resources.cpu_seconds()
     samples = []
     stop = threading.Event()
 
     def sample():
         a, b = start, cpu
         while not stop.wait(0.25):
-            x, y = time.perf_counter(), time.process_time()
+            x, y = time.perf_counter(), resources.cpu_seconds()
+            if y is None or b is None:
+                return
             samples.append((resources.resident_mb(), (y - b) / (x - a)))
             a, b = x, y
 
@@ -267,7 +269,7 @@ def verify():
             for k in ("events", "orders", "fills")
         },
         peak_mb=max(x[0] for x in samples),
-        mean_cores=(time.process_time() - cpu) / elapsed,
+        mean_cores=resources.elapsed_cpu(cpu) / elapsed,
         peak_cores=max(x[1] for x in samples),
         sampling_seconds=0.25,
         threads=2,
