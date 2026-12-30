@@ -126,7 +126,7 @@ def status(root):
         for key in ("cpu_count", "container_memory_mb", "container_cpus"):
             state[key] = system[key]
         state["cpu_limit"] = system["container_cpus"]
-    backup = read(root / "backup-status.json", ("verified_at", "runs"))
+    backup = read(root / "backup-status.json", ("verified_at", "runs", "snapshots", "backup_id"))
     backup["available"] = bool(backup["verified_at"])
     return dict(
         **state,

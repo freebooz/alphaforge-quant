@@ -197,7 +197,7 @@ try {
       const mid=rects.map(r=>r.top+r.height/2)
       return {count:entries.length,labeled:entries.every(c=>/^[\u4e00-\u9fff]{4}$/.test(c.innerText.trim())&&c.getAttribute('aria-label')&&
         Math.abs(parseFloat(getComputedStyle(c.querySelector('span')).fontSize)-16)<.01&&c.scrollWidth<=c.clientWidth+1&&
-        c.querySelector("svg").getBoundingClientRect().width===23),
+        c.querySelector("svg").getBoundingClientRect().width===24),
         active:entries.filter(c=>c.hasAttribute("aria-current")).length,
         aligned:Math.max(...mid)-Math.min(...mid)<2,
         fits:rects.every((r,i)=>r.width>=30&&r.left>=0&&r.right<=innerWidth&&(!i||r.left>=rects[i-1].right-1))}

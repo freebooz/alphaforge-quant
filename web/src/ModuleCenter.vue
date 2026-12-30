@@ -5,6 +5,7 @@ import {computed} from 'vue'
 import {useActivity} from './workspaceActivity'
 const activity=useActivity()
 import Icon from './Icon.vue'
+import {menuLabel} from './centers'
 import type {Job,Report,Ops,GlobalRisk,Page} from './research'
 const props=defineProps<{
  group:{label:string;icon:string;items:readonly (readonly [Page,string])[]}
@@ -52,7 +53,7 @@ const details:Record<string,string>={
   <div class="module-grid">
    <a v-for="[id,title] in props.group.items.slice(1)" :key="id" class="card module-link" :href="'#/'+id">
     <span class="module-link-head"><Icon :name="props.group.icon"/><Icon name="right"/></span>
-    <strong>{{title}}</strong><small :title="details[id]">{{details[id]}}</small>
+    <strong :title="title">{{menuLabel(id,title)}}</strong><small :title="details[id]">{{details[id]}}</small>
    </a>
   </div>
  </div>

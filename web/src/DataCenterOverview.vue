@@ -6,7 +6,7 @@ import AssetInventory from './AssetInventory.vue'
 import DataTrend from './DataTrend.vue'
 import './data-center.css'
 
-import {issueText,sections} from './dataNav'
+import {issueText,sections,tabName} from './dataNav'
 const props=defineProps<{api:Api;openEvents:(signal:AbortSignal)=>Promise<Response>;refreshKey?:number}>()
 type RecordRow=Record<string,any>
 type Point=Record<string,number|null>
@@ -239,7 +239,7 @@ onUnmounted(()=>{
  </header>
  <nav class="db-tabs" aria-label="总览明细">
   <button v-for="(title,key) in sections['data-center']" class="dc-tab" :key="key"
-    :aria-current="(active||'kpi')===key?'location':undefined" @click="jump(String(key))">{{title}}</button>
+    :aria-current="(active||'kpi')===key?'location':undefined" :title="title" @click="jump(String(key))">{{tabName(title)}}</button>
   <button class="dc-tab" :aria-current="active==='inventory'?'location':undefined" @click="jump('inventory')">资产盘点</button>
   <a class="primary" href="#/browser">浏览数据 ›</a>
  </nav>

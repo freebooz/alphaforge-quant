@@ -92,7 +92,7 @@ try {
  const sections=[
   ['运行依赖','.rc-board .rc-checks'],['资源监控','.rc-board .facts'],['异常中心','.rc-board .rc-tabs + p,.rc-board .rc-tabs + .scroll'],
   ['操作记录','table[aria-label="运行与交易操作记录"]'],['中心总览','[data-unit=factor]'],
-  ['自动调度','table[aria-label="自动调度设置"]'],['交易控制','.rc-trading'],['双 Agent','.autonomous .controls'],
+  ['自动调度','table[aria-label="自动调度设置"]'],['交易控制','.rc-trading'],['双智能体','.autonomous .controls'],
   ['数据采集','.hub form'],['账户监控','.sim'],['模型训练','.training-form'],['风险控制','.rc-stage input[placeholder="填写原因后选择操作"]'],
   ['组合管理','.rc-stage .wf-flow'],['模拟计划','.auto'],['因子挖掘','.fnav, .rc-stage .fparams'],['策略调度','.strategy-center form']
  ]
@@ -160,7 +160,7 @@ try {
  assert.equal(await page.locator('.rc-bar .rc-danger,.rc-board [role=switch]:enabled,.rc-config select').count(),0)
  for(const [name,container,mutation] of [
   ['交易控制','.rc-trading','执行交易预检'],['账户监控','.sim','启动账户监控'],
-  ['风险控制','.rc-stage .badge','解除全局冻结'],['双 Agent','.autonomous','立即评估'],
+  ['风险控制','.rc-stage .badge','解除全局冻结'],['双智能体','.autonomous','立即评估'],
   ['模型训练','.training-form','启动实验'],['数据采集','.hub','暂停采集']
  ]){
   await page.locator('.rc-tabs').getByRole('button',{name,exact:true}).click()

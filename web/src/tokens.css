@@ -26,14 +26,14 @@
   --dq-bg-table-row: #032047;
   --dq-bg-table-row-alt: #05244a;
   --dq-bg-table-hover: #0b3462;
-  --dq-bg-table-selected: #104277;
+  --dq-bg-table-selected: #0e3d70;
 
   /* 浮层 */
   --dq-bg-dropdown: #062247;
   --dq-bg-popover: #07234a;
   --dq-bg-modal: #041f43;
   --dq-bg-drawer: #041f43;
-  --dq-bg-overlay: rgba(0, 0, 0, 0.58);
+  --dq-bg-overlay: rgba(0, 8, 22, 0.68);
 
   /* 导航 */
   --dq-bg-nav-hover: #082b56;
@@ -88,8 +88,8 @@
   --dq-border-default: #245184;
   --dq-border-subtle: #173b63;
   --dq-border-strong: #35669b;
-  --dq-border-input: #35669b;
-  --dq-border-focus: #459cff;
+  --dq-border-input: #4278a7;
+  --dq-border-focus: #65aeff;
 
   /* 分割线 */
   --dq-divider: #214873;
@@ -209,11 +209,19 @@
   --dq-axis: #c9ddf4;
   --dq-grid: rgba(91,151,216,.28);
   --dq-fast: 140ms;
-  --dq-shift: 220ms;
+  --dq-shift: 160ms;
   --dq-action: #0965d8;
   --dq-nav-selected: #075bc8;
   --dq-nav-selected-soft: #075bc8;
-  --dq-scroll: #426b96;
+  --dq-scroll: #315b87;
+  --dq-scroll-track: #031a36;
+  --dq-scroll-hover: #477aad;
+  --dq-border-row: #1c4069;
+  --dq-chart-zero: rgba(173,205,238,.52);
+  --dq-chart-volume: #579ce5;
+  --dq-chart-return-tag: #00669f;
+  --dq-chart-benchmark-tag: #78561e;
+  --dq-chart-risk-tag: #8a4900;
   /* V2 typography. Resolve once at the root for the portal, workspaces and dialogs. */
   --dq-h1: 28px;
   --dq-h2: 20px;
@@ -245,7 +253,7 @@
   :root {--dq-page-padding-x:24px;--dq-header-height:66px;--dq-statusbar-height:40px;--dq-card-gap:16px;--dq-card-padding:18px;--dq-h2:19px}
 }
 @media(max-width:1599px) {
-  :root {--dq-page-padding-x:20px;--dq-header-height:64px;--dq-statusbar-height:36px;--dq-h1:24px;--dq-h2:18px;--dq-h3:16px;--dq-body-size:14px;--dq-brand-size:20px;--dq-page-padding-y:16px;--dq-control:38px;--dq-row:42px;--dq-th:40px}
+  :root {--dq-page-padding-x:20px;--dq-header-height:64px;--dq-statusbar-height:36px;--dq-h1:24px;--dq-h2:18px;--dq-h3:16px;--dq-body-size:14px;--dq-brand-size:20px;--dq-page-padding-y:16px;--dq-control:38px;--dq-row:42px;--dq-th:42px}
 }
 @media(max-width:1439px) {
   :root {--dq-page-padding-x:16px;--dq-card-gap:14px;--dq-card-padding:16px}
@@ -270,7 +278,7 @@
   --dq-metric-return:#35d5ff;
   --dq-metric-sharpe:#56c9ff;
   --dq-metric-excess:#ffe086;
-  --dq-metric-drawdown:#aa92ff;
+  --dq-metric-drawdown:#b39aff;
   --dq-h1:clamp(28px,1.75vw,30px);
   --dq-h2:20px;
   --dq-h3:17px;

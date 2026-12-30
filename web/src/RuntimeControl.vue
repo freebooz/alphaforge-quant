@@ -15,7 +15,7 @@ const data=ref<Runtime>(),error=ref(''),offline=ref(false),saving=ref(false),fre
 const editing=ref<Center>(),selectMode=ref(''),editVersion=ref(0)
 const tabs=[
  ['centers','中心总览'],['schedule','自动调度'],['trade','交易控制'],['accounts','账户监控'],
- ['risk','风险控制'],['plan','模拟计划'],['agents','双 Agent'],['collect','数据采集'],
+ ['risk','风险控制'],['plan','模拟计划'],['agents','双智能体'],['collect','数据采集'],
  ['factors','因子挖掘'],['training','模型训练'],['strategy','策略调度'],['portfolio','组合管理'],
  ['dependencies','运行依赖'],['resources','资源监控'],['faults','异常中心'],['records','操作记录']
 ] as const

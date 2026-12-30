@@ -1,0 +1,8173 @@
+[
+ {
+  "id": "",
+  "width": 1920,
+  "height": 1080,
+  "file": "portal/login-1920.png",
+  "ms": 1056,
+  "chars": 138,
+  "headings": [
+   "天枢量化研究平台",
+   "登录工作区"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "b.dq-signature": [
+    8.44,
+    "rgb(103, 181, 255)",
+    "0,20,47"
+   ],
+   "h1.af-lead": [
+    16.91,
+    "rgb(239, 246, 255)",
+    "0,20,47"
+   ],
+   "h2.dq-heading": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "label.af-form": [
+    13.64,
+    "rgb(221, 238, 255)",
+    "3,32,71"
+   ],
+   "input.af-field": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.af-form": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "small.af-security.af-form": [
+    13.64,
+    "rgb(221, 238, 255)",
+    "3,32,71"
+   ]
+  },
+  "font": {
+   "b.dq-signature": "15px",
+   "h1.af-lead": "30px",
+   "h2.dq-heading": "20px",
+   "label.af-form": "15px",
+   "input.af-field": "15px",
+   "button.af-form": "15px",
+   "small.af-security.af-form": "13px"
+  },
+  "errors": []
+ },
+ {
+  "id": "centers",
+  "width": 1920,
+  "height": 1080,
+  "file": "portal/centers-1920.png",
+  "ms": 1208,
+  "chars": 408,
+  "headings": [
+   "选择业务中心"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-stop.af-account": [
+    15.55,
+    "rgb(221, 238, 255)",
+    "0,20,47"
+   ],
+   "button.dq-user.dq-account": [
+    16.91,
+    "rgb(239, 246, 255)",
+    "0,20,47"
+   ],
+   "strong.af-identity.dq-user": [
+    16.91,
+    "rgb(239, 246, 255)",
+    "0,20,47"
+   ],
+   "h1.af-select-heading": [
+    17.73,
+    "rgb(248, 251, 255)",
+    "0,20,47"
+   ],
+   "strong.af-center-entry": [
+    15.55,
+    "rgb(248, 251, 255)",
+    "3,32,71"
+   ],
+   "b.warn.af-activity-tile": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "b.af-activity-tile": [
+    9.97,
+    "rgb(53, 230, 160)",
+    "3,32,71"
+   ]
+  },
+  "font": {
+   "button.dq-stop.af-account": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "h1.af-select-heading": "30px",
+   "strong.af-center-entry": "19px",
+   "b.warn.af-activity-tile": "13px",
+   "b.af-activity-tile": "13px"
+  },
+  "errors": []
+ },
+ {
+  "id": "overview",
+  "width": 1920,
+  "height": 1080,
+  "file": "grid/overview-1920.png",
+  "ms": 1061,
+  "chars": 1187,
+  "headings": [
+   "数据管理中心",
+   "模型研发中心",
+   "策略研究与验证中心",
+   "模拟交易中心",
+   "系统运维中心"
+  ],
+  "tables": 1,
+  "cells": 30,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    15.71,
+    "rgb(221, 238, 255)",
+    "0,19,44"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "strong.overview-strip": [
+    9.26,
+    "rgb(40, 213, 255)",
+    "3,32,71"
+   ],
+   "small.overview-strip": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h3": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    7.17,
+    "rgb(105, 177, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "strong.overview-strip": "14px",
+   "small.overview-strip": "13px",
+   "h3": "19px",
+   "b": "13px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "data-center",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/data-center-1920.png",
+  "ms": 1071,
+  "chars": 24490,
+  "headings": [
+   "数据管理中心",
+   "采集与质量趋势",
+   "实时行情",
+   "订阅缺口与断流",
+   "重点证券 · IEX · 部分市场",
+   "数据资产盘点",
+   "Rust 查询服务与资源 · 10 秒采样",
+   "数据资产分类 · 最新分区",
+   "历史数据覆盖矩阵",
+   "缺口分类与恢复建议 · 50 年"
+  ],
+  "tables": 16,
+  "cells": 3236,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 1,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "small.dc-tools": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "button.plain.dc-tools": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dc-tab.db-tabs": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dc-gate.dc-gates": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "strong": [
+    6.25,
+    "rgb(255, 120, 103)",
+    "3,32,71"
+   ],
+   "small.dc-gate": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "b": [
+    13.64,
+    "rgb(221, 238, 255)",
+    "3,32,71"
+   ],
+   "button.dc-metric.dc-cards": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.dc-title": [
+    9.26,
+    "rgb(40, 213, 255)",
+    "3,32,71"
+   ],
+   "strong.dc-metric": [
+    6.25,
+    "rgb(255, 120, 103)",
+    "3,32,71"
+   ],
+   "small.dc-metric": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small.dc-stamp.dc-metric": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h2": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.dc-tools": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "strong.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "label": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "label.dc-tools": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "label.card": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "p.alert.card": [
+    11.27,
+    "rgb(255, 212, 206)",
+    "32,35,65"
+   ],
+   "strong.dc-tools": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "15px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "small.dc-tools": "13px",
+   "button.plain.dc-tools": "15px",
+   "button.dc-tab.db-tabs": "15px",
+   "button.dc-gate.dc-gates": "15px",
+   "strong": "15px",
+   "small.dc-gate": "11px",
+   "b": "11px",
+   "button.dc-metric.dc-cards": "15px",
+   "small.dc-title": "13px",
+   "strong.dc-metric": "40px",
+   "small.dc-metric": "13px",
+   "small.dc-stamp.dc-metric": "11px",
+   "h2": "20px",
+   "select": "15px",
+   "select.dc-tools": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "td": "14px",
+   "h2.db-head": "20px",
+   "button.plain.db-head": "15px",
+   "strong.row": "15px",
+   "small.row": "13px",
+   "button.link": "14px",
+   "td.af-number": "14px",
+   "label": "15px",
+   "label.dc-tools": "15px",
+   "label.card": "15px",
+   "p.alert.card": "13px",
+   "strong.dc-tools": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-1920.png",
+  "ms": 1067,
+  "chars": 4730,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 46 个数据流"
+  ],
+  "tables": 1,
+  "cells": 423,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-1920.png",
+  "ms": 1073,
+  "chars": 5156,
+  "headings": [
+   "市场与证券",
+   "证券全景列表",
+   "美股研究快照",
+   "独立美股历史库"
+  ],
+  "tables": 1,
+  "cells": 510,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "select.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "input.row": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "select.row": "15px",
+   "small.row": "13px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "select.db-head": "15px",
+   "h2.top": "20px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "prices",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/prices-1920.png",
+  "ms": 1075,
+  "chars": 6101,
+  "headings": [
+   "行情与事件",
+   "历史日线 · USD",
+   "显示列与列宽 · 拖动表头右侧调节，双击单元格复制"
+  ],
+  "tables": 1,
+  "cells": 561,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "select.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.link.row": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "strong.db-head": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "select.db-head": "15px",
+   "small.card": "13px",
+   "select.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.row": "13px",
+   "button.link.row": "15px",
+   "strong.db-head": "15px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "sources",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/sources-1920.png",
+  "ms": 1085,
+  "chars": 4150,
+  "headings": [
+   "数据源与采集",
+   "数据源管理",
+   "数据采集中心",
+   "导入日线"
+  ],
+  "tables": 2,
+  "cells": 548,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h2.row": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "strong.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "small": [
+    11.19,
+    "rgb(181, 215, 248)",
+    "4,29,64"
+   ],
+   "b": [
+    15.38,
+    "rgb(239, 246, 255)",
+    "4,29,64"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small.row": "13px",
+   "button.plain.row": "15px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "h2.row": "20px",
+   "strong.row": "15px",
+   "button.row": "15px",
+   "small": "13px",
+   "b": "23.2px",
+   "small.card": "13px",
+   "input.row": "15px",
+   "button": "14px",
+   "h2.card": "20px",
+   "label.row": "15px",
+   "input": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "quality",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/quality-1920.png",
+  "ms": 1066,
+  "chars": 12018,
+  "headings": [
+   "数据质量与治理",
+   "因子研究准入 · 最低 90 分",
+   "历史指数成分覆盖 · 非全市场",
+   "来源与权限",
+   "待处理数据需求",
+   "巡检与独立复核队列"
+  ],
+  "tables": 5,
+  "cells": 1630,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "h3.checks": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "strong.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "label.row": "15px",
+   "select": "15px",
+   "button.row": "15px",
+   "h3.checks": "17px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "strong.row": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "snapshots",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/snapshots-1920.png",
+  "ms": 1064,
+  "chars": 758,
+  "headings": [
+   "数据快照与版本",
+   "数据快照"
+  ],
+  "tables": 1,
+  "cells": 42,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.top": "20px",
+   "button.plain.top": "15px",
+   "th": "13px",
+   "td": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "model-center",
+  "width": 1920,
+  "height": 1080,
+  "file": "model/model-center-1920.png",
+  "ms": 1070,
+  "chars": 1228,
+  "headings": [
+   "模型研发中心",
+   "训练监控",
+   "模型质量",
+   "分折诊断与改进建议 · 5 折 4 折有告警"
+  ],
+  "tables": 2,
+  "cells": 66,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.link.row": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "summary.readiness": [
+    9.95,
+    "rgb(181, 215, 248)",
+    "9,39,78"
+   ],
+   "b.check-line": [
+    5.77,
+    "rgb(255, 120, 103)",
+    "9,39,78"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.top": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small": [
+    11.19,
+    "rgb(181, 215, 248)",
+    "4,29,64"
+   ],
+   "strong": [
+    6.48,
+    "rgb(255, 120, 103)",
+    "4,29,64"
+   ],
+   "p.alert.run-warnings": [
+    11.27,
+    "rgb(255, 212, 206)",
+    "32,35,65"
+   ],
+   "b.reading": [
+    8.19,
+    "rgb(117, 191, 255)",
+    "3,32,71"
+   ],
+   "b.model-line": [
+    6.25,
+    "rgb(255, 120, 103)",
+    "3,32,71"
+   ],
+   "summary.model-more": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "b": [
+    6.25,
+    "rgb(255, 120, 103)",
+    "3,32,71"
+   ],
+   "summary.fold-review": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.model-tabs": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "summary.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1.top": "30px",
+   "label.row": "15px",
+   "select": "15px",
+   "button.link.row": "15px",
+   "summary.readiness": "13px",
+   "b.check-line": "13px",
+   "h2.top": "20px",
+   "small.top": "13px",
+   "small": "13px",
+   "strong": "24px",
+   "p.alert.run-warnings": "13px",
+   "b.reading": "15px",
+   "b.model-line": "14px",
+   "summary.model-more": "13px",
+   "b": "13px",
+   "summary.fold-review": "13px",
+   "button.plain.model-tabs": "15px",
+   "summary.card": "13px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "factors",
+  "width": 1920,
+  "height": 1080,
+  "file": "model/factors-1920.png",
+  "ms": 1079,
+  "chars": 1195,
+  "headings": [
+   "因子库",
+   "因子研究工作台",
+   "研究目录分布",
+   "研究评分 · 前六项",
+   "数据条件与补采需求",
+   "已封存实验的输入因子与分布漂移",
+   "输入因子与分布漂移"
+  ],
+  "tables": 1,
+  "cells": 459,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    8.49,
+    "rgb(162, 191, 223)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.card": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "b.ice": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "b.amber": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "h2": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b.fbar": [
+    9.26,
+    "rgb(40, 213, 255)",
+    "3,32,71"
+   ],
+   "button.fbar": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "summary.drilldown": [
+    10.83,
+    "rgb(132, 206, 255)",
+    "0,19,45"
+   ],
+   "input.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.row": "15px",
+   "label.row": "15px",
+   "select": "15px",
+   "button.plain.card": "15px",
+   "small.card": "13px",
+   "b": "17px",
+   "b.ice": "17px",
+   "b.amber": "17px",
+   "h2": "20px",
+   "b.fbar": "12px",
+   "button.fbar": "12px",
+   "summary.drilldown": "15px",
+   "input.top": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "samples",
+  "width": 1920,
+  "height": 1080,
+  "file": "model/samples-1920.png",
+  "ms": 1092,
+  "chars": 1807,
+  "headings": [
+   "样本与标签",
+   "预测周期与标签误差",
+   "训练与切分"
+  ],
+  "tables": 3,
+  "cells": 144,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "summary.readiness": [
+    10.1,
+    "rgb(132, 206, 255)",
+    "7,26,54"
+   ],
+   "b.check-line": [
+    6.7,
+    "rgb(255, 120, 103)",
+    "7,26,54"
+   ],
+   "strong": [
+    15.38,
+    "rgb(239, 246, 255)",
+    "4,29,64"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "summary.readiness": "15px",
+   "b.check-line": "13px",
+   "strong": "24px",
+   "h2.card": "20px",
+   "small.card": "13px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "h2.top": "20px",
+   "button.plain.top": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "jobs",
+  "width": 1920,
+  "height": 1080,
+  "file": "model/jobs-1920.png",
+  "ms": 1096,
+  "chars": 2646,
+  "headings": [
+   "训练任务",
+   "实验参数",
+   "训练监控",
+   "实验队列",
+   "已选实验",
+   "训练与切分"
+  ],
+  "tables": 3,
+  "cells": 127,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "summary.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "summary.readiness": [
+    10.1,
+    "rgb(132, 206, 255)",
+    "7,26,54"
+   ],
+   "b.check-line": [
+    6.7,
+    "rgb(255, 120, 103)",
+    "7,26,54"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "label.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.top": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "strong": [
+    6.48,
+    "rgb(255, 120, 103)",
+    "4,29,64"
+   ],
+   "p.alert.run-warnings": [
+    11.27,
+    "rgb(255, 212, 206)",
+    "32,35,65"
+   ],
+   "b.reading": [
+    8.19,
+    "rgb(117, 191, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td.chosen": [
+    8.75,
+    "rgb(228, 239, 255)",
+    "16,66,119"
+   ],
+   "td.plus.chosen": [
+    6.48,
+    "rgb(67, 232, 174)",
+    "16,66,119"
+   ],
+   "button.link": [
+    5.01,
+    "rgb(101, 190, 255)",
+    "16,66,119"
+   ],
+   "td": [
+    13.32,
+    "rgb(228, 239, 255)",
+    "5,36,74"
+   ],
+   "td.plus": [
+    9.86,
+    "rgb(67, 232, 174)",
+    "5,36,74"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "summary.card": "13px",
+   "summary.readiness": "15px",
+   "b.check-line": "13px",
+   "h2.top": "20px",
+   "label.row": "15px",
+   "input": "15px",
+   "select": "15px",
+   "small.top": "13px",
+   "strong": "24px",
+   "p.alert.run-warnings": "13px",
+   "b.reading": "15px",
+   "th": "13px",
+   "td.chosen": "14px",
+   "td.plus.chosen": "14px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.plus": "14px",
+   "h2.card": "20px",
+   "button.plain.top": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "models",
+  "width": 1920,
+  "height": 1080,
+  "file": "model/models-1920.png",
+  "ms": 1103,
+  "chars": 1656,
+  "headings": [
+   "模型版本",
+   "AFM-1.2-pit-v3",
+   "训练与验证损失",
+   "条件分布补充对照 · 未通过"
+  ],
+  "tables": 2,
+  "cells": 123,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 1,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "summary.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "strong": [
+    15.38,
+    "rgb(239, 246, 255)",
+    "4,29,64"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    10.76,
+    "rgb(228, 239, 255)",
+    "11,52,98"
+   ],
+   "td.af-number": [
+    10.76,
+    "rgb(228, 239, 255)",
+    "11,52,98"
+   ],
+   "h3.top": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "summary.card": "13px",
+   "strong": "24px",
+   "h2.top": "20px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "h3.top": "17px",
+   "label.row": "15px",
+   "select": "15px",
+   "small.card": "13px",
+   "h3.card": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "forecast",
+  "width": 1920,
+  "height": 1080,
+  "file": "model/forecast-1920.png",
+  "ms": 1084,
+  "chars": 1790,
+  "headings": [
+   "预测与核验",
+   "方向与排序对照",
+   "逐折诊断"
+  ],
+  "tables": 2,
+  "cells": 168,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "select.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "button.link": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "td.minus": [
+    6.95,
+    "rgb(255, 136, 120)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "select.top": "15px",
+   "b": "17px",
+   "th": "13px",
+   "td": "14px",
+   "button.link": "14px",
+   "td.minus": "14px",
+   "td.af-number": "14px",
+   "h3.card": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "validation-center",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/validation-center-1920.png",
+  "ms": 1335,
+  "chars": 4815,
+  "headings": [
+   "策略研究与验证中心",
+   "当前执行",
+   "所选验证对象表现",
+   "回撤（回撤水下图）",
+   "验证证据与结论",
+   "异常与待办",
+   "独立验证阶段分布",
+   "研究效率与未通过原因",
+   "盈利与成本归因 · USD",
+   "多周期滚动复评"
+  ],
+  "tables": 7,
+  "cells": 424,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 3,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "alignment": 0,
+  "footGap": 16,
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "h1.validation-head": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "summary": [
+    10.83,
+    "rgb(132, 206, 255)",
+    "0,19,45"
+   ],
+   "small.validation-head": [
+    8.37,
+    "rgb(145, 177, 214)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.refresh-kpis.row": [
+    4.99,
+    "rgb(239, 246, 255)",
+    "9,101,216"
+   ],
+   "h2.validation-label.task-strip": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "button.metric.kpi-grid": [
+    14.25,
+    "rgb(231, 242, 255)",
+    "3,32,71"
+   ],
+   "strong.metric": [
+    6.35,
+    "rgb(170, 146, 255)",
+    "3,32,71"
+   ],
+   "h2.validation-label.validation-board": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "label.kpi-filters": [
+    16.29,
+    "rgb(231, 241, 255)",
+    "0,19,45"
+   ],
+   "select": [
+    14.78,
+    "rgb(237, 245, 255)",
+    "4,32,67"
+   ],
+   "select.plot-tools": [
+    15,
+    "rgb(242, 247, 255)",
+    "3,32,71"
+   ],
+   "button.series-key.plot-key": [
+    13.57,
+    "rgb(222, 237, 255)",
+    "3,32,71"
+   ],
+   "small.metric": [
+    11.71,
+    "rgb(200, 222, 246)",
+    "3,32,71"
+   ],
+   "h2.plot-tools": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "h2.evidence-panel": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.top": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "summary.drilldown": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    12.19,
+    "rgb(228, 239, 255)",
+    "10,43,83"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "p.alert.card": [
+    11.27,
+    "rgb(255, 212, 206)",
+    "32,35,65"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "h1.validation-head": "30px",
+   "summary": "13px",
+   "small.validation-head": "13px",
+   "select.row": "15px",
+   "button.refresh-kpis.row": "15px",
+   "h2.validation-label.task-strip": "20px",
+   "button.metric.kpi-grid": "15px",
+   "strong.metric": "15px",
+   "h2.validation-label.validation-board": "20px",
+   "label.kpi-filters": "14px",
+   "select": "15px",
+   "select.plot-tools": "20px",
+   "button.series-key.plot-key": "14px",
+   "small.metric": "14px",
+   "h2.plot-tools": "20px",
+   "h2.evidence-panel": "20px",
+   "h2.top": "20px",
+   "small.top": "13px",
+   "b": "17px",
+   "small.card": "13px",
+   "summary.drilldown": "15px",
+   "button.plain.top": "15px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.plain": "14px",
+   "button.plain.row": "15px",
+   "p.alert.card": "15px",
+   "h3.card": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "strategy",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/strategy-1920.png",
+  "ms": 1072,
+  "chars": 1694,
+  "headings": [
+   "策略研究与对比",
+   "策略研究与验证",
+   "相同约束下的策略表现",
+   "账户净值 USD",
+   "AI 动态风控 · 市场状态与退出归因"
+  ],
+  "tables": 1,
+  "cells": 132,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 1,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "button.tabs": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.link.card": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td.chosen": [
+    8.75,
+    "rgb(228, 239, 255)",
+    "16,66,119"
+   ],
+   "button.link": [
+    5.01,
+    "rgb(101, 190, 255)",
+    "16,66,119"
+   ],
+   "td.minus.chosen": [
+    4.37,
+    "rgb(255, 136, 120)",
+    "16,66,119"
+   ],
+   "td.af-number.chosen": [
+    8.75,
+    "rgb(228, 239, 255)",
+    "16,66,119"
+   ],
+   "td": [
+    13.32,
+    "rgb(228, 239, 255)",
+    "5,36,74"
+   ],
+   "td.minus": [
+    6.66,
+    "rgb(255, 136, 120)",
+    "5,36,74"
+   ],
+   "td.af-number": [
+    13.32,
+    "rgb(228, 239, 255)",
+    "5,36,74"
+   ],
+   "td.plus": [
+    10.29,
+    "rgb(67, 232, 174)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.legend": [
+    11.76,
+    "rgb(200, 222, 252)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "h2.top": "20px",
+   "button.plain.row": "15px",
+   "b": "17px",
+   "button.tabs": "15px",
+   "label.row": "15px",
+   "select": "15px",
+   "button.link.card": "15px",
+   "h2.card": "20px",
+   "th": "13px",
+   "td.chosen": "14px",
+   "button.link": "14px",
+   "td.minus.chosen": "14px",
+   "td.af-number.chosen": "14px",
+   "td": "14px",
+   "td.minus": "14px",
+   "td.af-number": "14px",
+   "td.plus": "14px",
+   "small.card": "13px",
+   "button.legend": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "portfolio",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/portfolio-1920.png",
+  "ms": 1067,
+  "chars": 561,
+  "headings": [
+   "连续组合与进化",
+   "运行与日结",
+   "历史演练",
+   "前瞻观察"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "h2.wf-tools": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.wf-tools": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h3.wf-tools": [
+    11.98,
+    "rgb(236, 246, 255)",
+    "10,48,97"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "h2.wf-tools": "20px",
+   "button.plain.row": "15px",
+   "label.wf-tools": "15px",
+   "select": "15px",
+   "h3.wf-tools": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "backtest",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/backtest-1920.png",
+  "ms": 1081,
+  "chars": 1471,
+  "headings": [
+   "历史回测",
+   "历史实验",
+   "账户净值 USD",
+   "准入检查",
+   "策略对照",
+   "分年收益、回撤与拒单分析",
+   "数据与验证边界",
+   "查看模型与限制",
+   "分段收益、策略筛选与近期实验",
+   "已选实验的冻结策略"
+  ],
+  "tables": 3,
+  "cells": 161,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 1,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "b": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.chosen.row": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "small.top": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "b.plus.card": [
+    10.29,
+    "rgb(67, 232, 174)",
+    "3,32,71"
+   ],
+   "b.card": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "button.tabs": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.legend": [
+    11.76,
+    "rgb(200, 222, 252)",
+    "3,32,71"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b.verdict.card": [
+    8.76,
+    "rgb(255, 177, 166)",
+    "32,35,65"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.focus": [
+    6.86,
+    "rgb(117, 227, 254)",
+    "16,66,119"
+   ],
+   "td.af-number.focus": [
+    6.86,
+    "rgb(117, 227, 254)",
+    "16,66,119"
+   ],
+   "summary.card": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "p.alert.card": [
+    11.27,
+    "rgb(255, 212, 206)",
+    "32,35,65"
+   ],
+   "strong.alert": [
+    11.27,
+    "rgb(255, 212, 206)",
+    "32,35,65"
+   ],
+   "summary.drilldown": [
+    10.83,
+    "rgb(132, 206, 255)",
+    "0,19,45"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.row": "15px",
+   "b": "15px",
+   "button.chosen.row": "15px",
+   "small.top": "13px",
+   "small.card": "13px",
+   "b.plus.card": "28px",
+   "b.card": "28px",
+   "button.tabs": "15px",
+   "button.legend": "15px",
+   "h2.card": "20px",
+   "b.verdict.card": "15px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "td.focus": "14px",
+   "td.af-number.focus": "14px",
+   "summary.card": "15px",
+   "p.alert.card": "15px",
+   "strong.alert": "15px",
+   "summary.drilldown": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "profit",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/profit-1920.png",
+  "ms": 1083,
+  "chars": 3401,
+  "headings": [
+   "收益与成本验证",
+   "上游实验复核",
+   "成本、风险与模型增益",
+   "运营成本台账",
+   "多重检验与策略容量",
+   "策略风险与运营成本假设"
+  ],
+  "tables": 4,
+  "cells": 285,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.tabs": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h3": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.row": "15px",
+   "button.tabs": "15px",
+   "h2.card": "20px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "h3": "17px",
+   "b": "17px",
+   "h3.card": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "shadow",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/shadow-1920.png",
+  "ms": 1070,
+  "chars": 386,
+  "headings": [
+   "影子观察",
+   "独立影子终检"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.plain.top": "15px",
+   "small.card": "13px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "admission",
+  "width": 1920,
+  "height": 1080,
+  "file": "chart/admission-1920.png",
+  "ms": 1070,
+  "chars": 613,
+  "headings": [
+   "策略准入与回退",
+   "策略审核记录"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "b": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "trading-center",
+  "width": 1920,
+  "height": 1080,
+  "file": "wallet/trading-center-1920.png",
+  "ms": 1073,
+  "chars": 1744,
+  "headings": [
+   "模拟交易中心",
+   "账户表现",
+   "区间事件 · 最近 1 条",
+   "区间绩效 · 0 个收益样本",
+   "资金与持仓",
+   "AI（人工智能）决策监控",
+   "风险额度",
+   "预测到期与投资贡献　账户到期反馈",
+   "回测、模拟交易与影子账户对照"
+  ],
+  "tables": 2,
+  "cells": 97,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 1,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "strong.ok.sim-state": [
+    7.92,
+    "rgb(77, 219, 195)",
+    "16,47,80"
+   ],
+   "span.warn.sim-state": [
+    9.48,
+    "rgb(255, 209, 121)",
+    "16,47,80"
+   ],
+   "b.asset.sim-metric": [
+    11.19,
+    "rgb(136, 223, 255)",
+    "4,29,64"
+   ],
+   "small.sim-metric": [
+    11.19,
+    "rgb(181, 215, 248)",
+    "4,29,64"
+   ],
+   "b.sim-metric": [
+    15.17,
+    "rgb(235, 245, 255)",
+    "4,29,64"
+   ],
+   "b.holding.sim-metric": [
+    10.59,
+    "rgb(179, 207, 255)",
+    "4,29,64"
+   ],
+   "b.ok.sim-metric": [
+    11.04,
+    "rgb(65, 235, 190)",
+    "4,29,64"
+   ],
+   "select.sim-summary": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "b": [
+    7.89,
+    "rgb(132, 206, 255)",
+    "11,47,87"
+   ],
+   "small.sim-dashboard": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h3.sim-line": [
+    15.29,
+    "rgb(236, 246, 255)",
+    "4,29,64"
+   ],
+   "select.sim-line": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.chosen.sim-line": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.sim-line": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.sim-area": [
+    11.19,
+    "rgb(181, 215, 248)",
+    "4,29,64"
+   ],
+   "summary.sim-events": [
+    9.76,
+    "rgb(132, 206, 255)",
+    "4,29,64"
+   ],
+   "button.link.sim-line": [
+    8.26,
+    "rgb(101, 190, 255)",
+    "4,29,64"
+   ],
+   "b.ok": [
+    9.75,
+    "rgb(77, 219, 195)",
+    "4,29,64"
+   ],
+   "summary.sim-fold": [
+    7.89,
+    "rgb(132, 206, 255)",
+    "11,47,87"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    12.88,
+    "rgb(239, 246, 255)",
+    "16,44,80"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1.top": "30px",
+   "select.row": "15px",
+   "button.row": "15px",
+   "strong.ok.sim-state": "15px",
+   "span.warn.sim-state": "15px",
+   "b.asset.sim-metric": "40px",
+   "small.sim-metric": "13px",
+   "b.sim-metric": "40px",
+   "b.holding.sim-metric": "24px",
+   "b.ok.sim-metric": "24px",
+   "select.sim-summary": "15px",
+   "b": "15px",
+   "small.sim-dashboard": "13px",
+   "h3.sim-line": "19px",
+   "select.sim-line": "14px",
+   "button.chosen.sim-line": "14px",
+   "button.plain.sim-line": "14px",
+   "small.sim-area": "13px",
+   "summary.sim-events": "13px",
+   "button.link.sim-line": "14px",
+   "b.ok": "13px",
+   "summary.sim-fold": "15px",
+   "button.plain.row": "15px",
+   "th": "13px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "account",
+  "width": 1920,
+  "height": 1080,
+  "file": "wallet/account-1920.png",
+  "ms": 1077,
+  "chars": 2041,
+  "headings": [
+   "模拟账户",
+   "模拟交易工作台",
+   "账户表现",
+   "区间事件 · 最近 1 条",
+   "区间绩效 · 0 个收益样本",
+   "资金与持仓",
+   "AI（人工智能）决策监控",
+   "风险额度",
+   "预测到期与投资贡献　账户到期反馈",
+   "回测、模拟交易与影子账户对照"
+  ],
+  "tables": 2,
+  "cells": 97,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 1,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "strong.ok.sim-state": [
+    7.92,
+    "rgb(77, 219, 195)",
+    "16,47,80"
+   ],
+   "span.warn.sim-state": [
+    9.48,
+    "rgb(255, 209, 121)",
+    "16,47,80"
+   ],
+   "b.asset.sim-metric": [
+    11.19,
+    "rgb(136, 223, 255)",
+    "4,29,64"
+   ],
+   "small.sim-metric": [
+    11.19,
+    "rgb(181, 215, 248)",
+    "4,29,64"
+   ],
+   "b.sim-metric": [
+    15.17,
+    "rgb(235, 245, 255)",
+    "4,29,64"
+   ],
+   "b.holding.sim-metric": [
+    10.59,
+    "rgb(179, 207, 255)",
+    "4,29,64"
+   ],
+   "b.ok.sim-metric": [
+    11.04,
+    "rgb(65, 235, 190)",
+    "4,29,64"
+   ],
+   "select.sim-summary": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "b": [
+    7.89,
+    "rgb(132, 206, 255)",
+    "11,47,87"
+   ],
+   "small.sim-dashboard": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h3.sim-line": [
+    15.29,
+    "rgb(236, 246, 255)",
+    "4,29,64"
+   ],
+   "select.sim-line": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.chosen.sim-line": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.sim-line": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.sim-area": [
+    11.19,
+    "rgb(181, 215, 248)",
+    "4,29,64"
+   ],
+   "summary.sim-events": [
+    9.76,
+    "rgb(132, 206, 255)",
+    "4,29,64"
+   ],
+   "button.link.sim-line": [
+    8.26,
+    "rgb(101, 190, 255)",
+    "4,29,64"
+   ],
+   "b.ok": [
+    9.75,
+    "rgb(77, 219, 195)",
+    "4,29,64"
+   ],
+   "summary.sim-fold": [
+    7.89,
+    "rgb(132, 206, 255)",
+    "11,47,87"
+   ],
+   "th": [
+    12.88,
+    "rgb(239, 246, 255)",
+    "16,44,80"
+   ],
+   "h2.wrap": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.card": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.row": "15px",
+   "strong.ok.sim-state": "15px",
+   "span.warn.sim-state": "15px",
+   "b.asset.sim-metric": "40px",
+   "small.sim-metric": "13px",
+   "b.sim-metric": "40px",
+   "b.holding.sim-metric": "24px",
+   "b.ok.sim-metric": "24px",
+   "select.sim-summary": "15px",
+   "b": "15px",
+   "small.sim-dashboard": "13px",
+   "h3.sim-line": "19px",
+   "select.sim-line": "14px",
+   "button.chosen.sim-line": "14px",
+   "button.plain.sim-line": "14px",
+   "small.sim-area": "13px",
+   "summary.sim-events": "13px",
+   "button.link.sim-line": "14px",
+   "b.ok": "13px",
+   "summary.sim-fold": "15px",
+   "th": "13px",
+   "h2.wrap": "20px",
+   "button.plain.top": "15px",
+   "button.card": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "plan",
+  "width": 1920,
+  "height": 1080,
+  "file": "wallet/plan-1920.png",
+  "ms": 1075,
+  "chars": 1357,
+  "headings": [
+   "模拟交易计划",
+   "自动运行",
+   "模型信号 · 2026-12-24"
+  ],
+  "tables": 1,
+  "cells": 35,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.row": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b.state.row": [
+    9.22,
+    "rgb(255, 218, 137)",
+    "51,52,56"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "b": [
+    6.25,
+    "rgb(255, 120, 103)",
+    "3,32,71"
+   ],
+   "b.minus": [
+    6.95,
+    "rgb(255, 136, 120)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.top": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.row": "20px",
+   "b.state.row": "13px",
+   "small.row": "13px",
+   "button.plain.top": "15px",
+   "b": "13px",
+   "b.minus": "15px",
+   "small.card": "13px",
+   "h2.top": "20px",
+   "small.top": "13px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "signals",
+  "width": 1920,
+  "height": 1080,
+  "file": "wallet/signals-1920.png",
+  "ms": 1077,
+  "chars": 999,
+  "headings": [
+   "信号与委托",
+   "模拟交易工作台",
+   "日线实验与原始前瞻记录",
+   "所选账户信号"
+  ],
+  "tables": 1,
+  "cells": 11,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "strong.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "select": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "h2.wrap": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.row": "15px",
+   "strong.row": "15px",
+   "b": "17px",
+   "label.row": "15px",
+   "select": "15px",
+   "input": "15px",
+   "th": "13px",
+   "h2.wrap": "20px",
+   "button.plain.top": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "journal",
+  "width": 1920,
+  "height": 1080,
+  "file": "wallet/journal-1920.png",
+  "ms": 1086,
+  "chars": 2831,
+  "headings": [
+   "成交与对账",
+   "模拟交易工作台",
+   "日线实验与原始前瞻记录",
+   "持续模拟日结",
+   "历史模拟成交与资金"
+  ],
+  "tables": 2,
+  "cells": 315,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "strong.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "button.link": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "h2.wrap": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "button.row": "15px",
+   "strong.row": "15px",
+   "b": "17px",
+   "th": "13px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "button.link": "14px",
+   "h2.wrap": "20px",
+   "button.plain.top": "15px",
+   "h2.card": "20px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "risk",
+  "width": 1920,
+  "height": 1080,
+  "file": "wallet/risk-1920.png",
+  "ms": 1071,
+  "chars": 1694,
+  "headings": [
+   "风险控制",
+   "当前模拟账户风险",
+   "收益质量与交易成本",
+   "预测到期与研究反馈",
+   "运行监控与最近决策",
+   "当前服务性能 · 进程运行 979 秒",
+   "全局风险与实验账户",
+   "全局风险",
+   "所选实验账户",
+   "历史模拟期末账本"
+  ],
+  "tables": 4,
+  "cells": 74,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "strong.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "button.link": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "h3.insights": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b.row": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "strong.row": "15px",
+   "b": "17px",
+   "button.link": "15px",
+   "h3.insights": "17px",
+   "th": "13px",
+   "td.af-number": "14px",
+   "td": "14px",
+   "h3.card": "17px",
+   "h2.card": "20px",
+   "b.row": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "system-center",
+  "width": 1920,
+  "height": 1080,
+  "file": "panel/system-center-1920.png",
+  "ms": 1085,
+  "chars": 195,
+  "headings": [
+   "系统运维中心",
+   "工作区"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "h1": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    7.75,
+    "rgb(117, 191, 255)",
+    "6,37,75"
+   ],
+   "h2.module-section-title.module-center": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "strong.card": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "small": "13px",
+   "h1": "30px",
+   "b": "18px",
+   "h2.module-section-title.module-center": "20px",
+   "strong.card": "18px",
+   "small.card": "13px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "runtime",
+  "width": 1920,
+  "height": 1080,
+  "file": "panel/runtime-1920.png",
+  "ms": 1088,
+  "chars": 739,
+  "headings": [
+   "控制面板"
+  ],
+  "tables": 1,
+  "cells": 72,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "strong.rc-warn.rc-cluster": [
+    12.71,
+    "rgb(255, 208, 68)",
+    "0,19,44"
+   ],
+   "button.rc-cluster": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.rc-gate.rc-cluster": [
+    9.21,
+    "rgb(213, 188, 255)",
+    "38,30,69"
+   ],
+   "button.rc-danger.rc-cluster": [
+    7.4,
+    "rgb(255, 255, 255)",
+    "161,37,56"
+   ],
+   "h1.rc-line": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.rc-line": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.rc-line": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.rc-line": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.rc-tab.rc-tabs": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "button.rc-switch": [
+    7.89,
+    "rgb(116, 243, 214)",
+    "9,69,77"
+   ],
+   "strong.rc-warn": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "button.link": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "strong": [
+    13.32,
+    "rgb(228, 239, 255)",
+    "5,36,74"
+   ],
+   "strong.rc-ok": [
+    9.97,
+    "rgb(53, 230, 160)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "strong.rc-warn.rc-cluster": "14px",
+   "button.rc-cluster": "14px",
+   "button.rc-gate.rc-cluster": "14px",
+   "button.rc-danger.rc-cluster": "14px",
+   "h1.rc-line": "30px",
+   "small.rc-line": "13px",
+   "button.plain.rc-line": "15px",
+   "select.rc-line": "15px",
+   "button.rc-tab.rc-tabs": "15px",
+   "th": "13px",
+   "td": "14px",
+   "button.rc-switch": "12px",
+   "strong.rc-warn": "14px",
+   "button.link": "14px",
+   "strong": "14px",
+   "strong.rc-ok": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "resources",
+  "width": 1920,
+  "height": 1080,
+  "file": "panel/resources-1920.png",
+  "ms": 1085,
+  "chars": 7719,
+  "headings": [
+   "任务与资源",
+   "双 Agent 自主迭代",
+   "任务记录 · 20",
+   "执行资源 · Rust 采集",
+   "最近任务"
+  ],
+  "tables": 2,
+  "cells": 265,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    8.19,
+    "rgb(117, 191, 255)",
+    "3,32,71"
+   ],
+   "strong.top": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "small.top": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.link.top": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "button.row": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "h3.top": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "select.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "button.plain": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "td.plus": [
+    10.29,
+    "rgb(67, 232, 174)",
+    "3,32,71"
+   ],
+   "button.link": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "b": "17px",
+   "strong.top": "15px",
+   "small.top": "13px",
+   "button.link.top": "15px",
+   "button.row": "15px",
+   "h3.top": "17px",
+   "select.top": "15px",
+   "th": "13px",
+   "td": "14px",
+   "button.plain": "14px",
+   "h2.card": "20px",
+   "h3.card": "17px",
+   "td.plus": "14px",
+   "button.link": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "audit",
+  "width": 1920,
+  "height": 1080,
+  "file": "panel/audit-1920.png",
+  "ms": 1074,
+  "chars": 5445,
+  "headings": [
+   "权限与审计",
+   "当前身份 · 本地开发"
+  ],
+  "tables": 1,
+  "cells": 303,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "input.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.top": "20px",
+   "input.top": "15px",
+   "th": "13px",
+   "td": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "settings",
+  "width": 1920,
+  "height": 1080,
+  "file": "panel/settings-1920.png",
+  "ms": 1073,
+  "chars": 509,
+  "headings": [
+   "系统设置与运维",
+   "运行环境",
+   "备份核验"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "small": [
+    12.41,
+    "rgb(181, 215, 248)",
+    "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.card": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "h1": "30px",
+   "small": "13px",
+   "select.row": "15px",
+   "button.plain.row": "15px",
+   "h2.card": "20px",
+   "b": "17px",
+   "h3.card": "17px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=all",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-all-1920.png",
+  "ms": 627,
+  "chars": 4730,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 46 个数据流"
+  ],
+  "tables": 1,
+  "cells": 423,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=quotes",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-quotes-1920.png",
+  "ms": 635,
+  "chars": 365,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 1 个数据流"
+  ],
+  "tables": 1,
+  "cells": 18,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=finance",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-finance-1920.png",
+  "ms": 631,
+  "chars": 332,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 1 个数据流"
+  ],
+  "tables": 1,
+  "cells": 18,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=macro",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-macro-1920.png",
+  "ms": 632,
+  "chars": 4138,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 40 个数据流"
+  ],
+  "tables": 1,
+  "cells": 369,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=index",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-index-1920.png",
+  "ms": 641,
+  "chars": 415,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 2 个数据流"
+  ],
+  "tables": 1,
+  "cells": 27,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=actions",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-actions-1920.png",
+  "ms": 628,
+  "chars": 329,
+  "headings": [
+   "数据浏览器",
+   "数据集目录 · 1 个数据流"
+  ],
+  "tables": 1,
+  "cells": 18,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=recent",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-recent-1920.png",
+  "ms": 626,
+  "chars": 204,
+  "headings": [
+   "数据浏览器",
+   "最近浏览 · 1"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "button.plain.db-head": "15px",
+   "small.card": "13px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "browser?tab=stars",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/browser-tab-stars-1920.png",
+  "ms": 631,
+  "chars": 154,
+  "headings": [
+   "数据浏览器",
+   "我的收藏 · 0"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small.card": "13px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=all",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-all-1920.png",
+  "ms": 630,
+  "chars": 5156,
+  "headings": [
+   "市场与证券",
+   "证券全景列表",
+   "美股研究快照",
+   "独立美股历史库"
+  ],
+  "tables": 1,
+  "cells": 510,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "select.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "input.row": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "select.row": "15px",
+   "small.row": "13px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "select.db-head": "15px",
+   "h2.top": "20px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=us",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-us-1920.png",
+  "ms": 632,
+  "chars": 4520,
+  "headings": [
+   "市场与证券",
+   "美股历史归档",
+   "独立美股历史库"
+  ],
+  "tables": 1,
+  "cells": 459,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "input.row": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "select.row": "15px",
+   "small.row": "13px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "h2.top": "20px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=cn",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-cn-1920.png",
+  "ms": 632,
+  "chars": 188,
+  "headings": [
+   "市场与证券",
+   "A 股日线分区",
+   "登记或修订日线分区"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.top": "20px",
+   "button.plain.top": "15px",
+   "select.row": "15px",
+   "input.row": "15px",
+   "input": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=etf",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-etf-1920.png",
+  "ms": 632,
+  "chars": 4506,
+  "headings": [
+   "市场与证券",
+   "ETF 名录"
+  ],
+  "tables": 1,
+  "cells": 510,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "input.row": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "select.row": "15px",
+   "small.row": "13px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=index",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-index-1920.png",
+  "ms": 637,
+  "chars": 401,
+  "headings": [
+   "市场与证券",
+   "数据集目录 · 2 个数据流"
+  ],
+  "tables": 1,
+  "cells": 27,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small": "13px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=delisted",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-delisted-1920.png",
+  "ms": 629,
+  "chars": 144,
+  "headings": [
+   "市场与证券",
+   "有退市标签的证券"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "button.link": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.top": "20px",
+   "button.link": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "market?tab=pool",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/market-tab-pool-1920.png",
+  "ms": 636,
+  "chars": 3053,
+  "headings": [
+   "市场与证券",
+   "历史指数成分区间",
+   "历史行情归档",
+   "按日动态股票池",
+   "历史资格与标签成熟"
+  ],
+  "tables": 2,
+  "cells": 272,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "h2.top": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "b": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "button.plain.top": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.minus": [
+    6.95,
+    "rgb(255, 136, 120)",
+    "3,32,71"
+   ],
+   "h3.card": [
+    14.75,
+    "rgb(236, 246, 255)",
+    "3,32,71"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "input.row": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "select.row": "15px",
+   "small.row": "13px",
+   "small.card": "13px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "h2.top": "20px",
+   "b": "17px",
+   "button.plain.top": "15px",
+   "td.af-number": "14px",
+   "td.minus": "14px",
+   "h3.card": "17px",
+   "label.row": "15px",
+   "input": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "prices?tab=live",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/prices-tab-live-1920.png",
+  "ms": 635,
+  "chars": 201,
+  "headings": [
+   "行情与事件",
+   "实时行情"
+  ],
+  "tables": 0,
+  "cells": 0,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "strong.card": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "small.row": "13px",
+   "button.plain.row": "15px",
+   "strong.card": "15px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ },
+ {
+  "id": "prices?tab=history",
+  "width": 1920,
+  "height": 1080,
+  "file": "data/prices-tab-history-1920.png",
+  "ms": 624,
+  "chars": 6101,
+  "headings": [
+   "行情与事件",
+   "历史日线 · USD",
+   "显示列与列宽 · 拖动表头右侧调节，双击单元格复制"
+  ],
+  "tables": 1,
+  "cells": 561,
+  "wrapped": 0,
+  "bad": [],
+  "clipped": [],
+  "charts": 0,
+  "horizontal": 0,
+  "overflow": [],
+  "unequal": [],
+  "colors": {
+   "button.dq-item.dq-subpages": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "button.dq-centers": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "span": [
+    6.29,
+    "rgb(255, 255, 255)",
+    "7,91,200"
+   ],
+   "input.af-search": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.dq-user.dq-account": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "strong.af-identity.dq-user": [
+    17.08,
+    "rgb(239, 246, 255)",
+    "0,19,44"
+   ],
+   "summary": [
+    9.42,
+    "rgb(132, 206, 255)",
+    "3,32,71"
+   ],
+   "span.ca-state": [
+    11.03,
+    "rgb(255, 208, 68)",
+    "3,32,71"
+   ],
+   "h1": [
+    17.57,
+    "rgb(245, 249, 255)",
+    "0,19,45"
+   ],
+   "h2.db-head": [
+    15.27,
+    "rgb(245, 249, 255)",
+    "3,32,71"
+   ],
+   "select.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.card": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "label.row": [
+    11.11,
+    "rgb(197, 216, 240)",
+    "3,32,71"
+   ],
+   "input": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "button.row": [
+    5.43,
+    "rgb(255, 255, 255)",
+    "9,101,216"
+   ],
+   "button.plain.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "small.row": [
+    10.79,
+    "rgb(181, 215, 248)",
+    "3,32,71"
+   ],
+   "button.link.row": [
+    7.96,
+    "rgb(101, 190, 255)",
+    "3,32,71"
+   ],
+   "strong.db-head": [
+    14.83,
+    "rgb(239, 246, 255)",
+    "3,32,71"
+   ],
+   "button.plain.db-head": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "input.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
+   "th": [
+    13.01,
+    "rgb(239, 246, 255)",
+    "10,43,83"
+   ],
+   "button.link": [
+    6.99,
+    "rgb(101, 190, 255)",
+    "10,43,83"
+   ],
+   "td": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "td.af-number": [
+    13.9,
+    "rgb(228, 239, 255)",
+    "3,32,71"
+   ],
+   "footer.wrap.dq-shell": [
+    15.27,
+    "rgb(221, 238, 255)",
+    "0,22,51"
+   ]
+  },
+  "font": {
+   "button.dq-item.dq-subpages": "16px",
+   "button.dq-centers": "16px",
+   "span": "16px",
+   "input.af-search": "15px",
+   "button.dq-user.dq-account": "15px",
+   "strong.af-identity.dq-user": "15px",
+   "summary": "13px",
+   "span.ca-state": "13px",
+   "h1": "30px",
+   "h2.db-head": "20px",
+   "select.db-head": "15px",
+   "small.card": "13px",
+   "select.row": "15px",
+   "label.row": "15px",
+   "input": "15px",
+   "button.row": "15px",
+   "button.plain.row": "15px",
+   "small.row": "13px",
+   "button.link.row": "15px",
+   "strong.db-head": "15px",
+   "button.plain.db-head": "15px",
+   "input.row": "15px",
+   "th": "13px",
+   "button.link": "14px",
+   "td": "14px",
+   "td.af-number": "14px",
+   "footer.wrap.dq-shell": "15px"
+  },
+  "errors": []
+ }
+]

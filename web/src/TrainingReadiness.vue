@@ -6,7 +6,7 @@ import type {Backlog} from './modelMetrics'
 import MarketBacklog from './MarketBacklog.vue'
 import Grid from "./ProfitTable.vue"
 type Check={legacy_restriction?:string|null;sample?:{through:string;first_test:string;missing:number;labeled:number;positive:number|null};snapshot:string;end?:string;symbols?:number;days?:number;ready:boolean;reasons:string[]}
-type Result={backlog?:Backlog|null;input_restrictions?:Record<string,string|null>;disk_mb:number;gpu?:string;gpu_free_mb?:number;memory_mb?:number;budget_left:number;factors:number;version:string;as_of:string;ready:boolean;blockers:string[];snapshots:Check[];missing:boolean;next_day?:string;enabled:boolean;automatic_blockers:string[]}
+type Result={backlog?:Backlog|null;input_restrictions?:Record<string,string|null>;disk_mb:number|null;gpu?:string;gpu_free_mb?:number;memory_mb?:number;budget_left:number;factors:number;version:string;as_of:string;ready:boolean;blockers:string[];snapshots:Check[];missing:boolean;next_day?:string;enabled:boolean;automatic_blockers:string[]}
 const props=defineProps<{api:Api;selected?:string;source?:'archive'|'lean';v5?:boolean}>()
 const state=ref<Result>(),error=ref(""),busy=ref(false)
 const eligible=computed(()=>state.value?.snapshots.filter(s=>s.ready).length)

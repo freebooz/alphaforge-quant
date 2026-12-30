@@ -159,7 +159,8 @@ watch(
       {{
         ops.backup.verified_at ? when(ops.backup.verified_at) : "时间未登记"
       }}
-      · {{ ops.backup.runs ?? "—" }} 个运行
+      · {{ ops.backup.runs ?? "—" }} 个实验
+      <template v-if="ops.backup.backup_id"> · {{ ops.backup.snapshots ?? '—' }} 个快照 · 备份编号 {{ops.backup.backup_id}}。此处显示最近一次隔离恢复结果，未实时检查备份文件。</template>
     </p>
     <p v-else>当前环境未登记可核验备份。恢复须在独立目录或卷完成。</p>
     <div class="row">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {chartTheme} from "./chartTheme"
+import {chartTheme,chartInk} from "./chartTheme"
 import {computed,onMounted,onBeforeUnmount,ref,watch} from "vue";
 import {init,use,type ECharts, graphic} from "echarts/core";
 import {LineChart} from "echarts/charts";
@@ -13,9 +13,10 @@ const label=(key:string)=>props.labels?.[key]??names[key]
 const box=ref<HTMLElement>();
 const range=ref(0),hidden=ref<string[]>([]);
 const dates=computed(()=>props.period.dates.slice(-range.value));
+const ink=chartInk()
 const series=computed(()=>[
-  {key:props.focus||"ensemble",color:"#28d5ff"},
-  {key:"equal",color:"#ffe29a"},{key:"spy",color:"#b59aff"}
+  {key:props.focus||"ensemble",color:ink.strategy},
+  {key:"equal",color:ink.benchmark},{key:"spy",color:ink.alternative}
 ].filter((s,i)=>!i||comparable(props.period,s.key)));
 function toggle(key:string){
   hidden.value=hidden.value.includes(key)?hidden.value.filter(k=>k!==key):
@@ -28,22 +29,22 @@ function draw(){
   chart??=init(box.value,chartTheme());
   chart.resize();
   const w=box.value.clientWidth, h=box.value.clientHeight;
-  const fontSize=w>1020?14:13;
-  const line={lineStyle:{color:"#2e598f",type:"dashed"}};
+  const fontSize=w>500?14:13;
+  const line={lineStyle:{color:ink.grid,type:"dashed"}};
   chart.setOption({
-    animation:entering,animationDuration:520,animationEasing:"cubicOut",animationDurationUpdate:0,
-    grid:{left:w<500?45:54,right:25,top:12,bottom:27},
-    tooltip:{trigger:"axis",confine:true,backgroundColor:"#071d40f7",borderColor:"#4a9fea",textStyle:{color:"#fff",fontSize:13},valueFormatter:(v:number)=>"$"+money(v)},
+    animation:entering,animationDuration:160,animationEasing:"cubicOut",animationDurationUpdate:0,
+    grid:{left:w<500?45:54,right:36,top:12,bottom:27},
+    tooltip:{trigger:"axis",confine:true,renderMode:"richText",valueFormatter:(v:number)=>"$"+money(v)},
     xAxis:{type:"category",boundaryGap:false,data:dates.value,axisTick:{show:false},axisLine:{show:false},splitLine:{show:true,...line},
-      axisLabel:{color:"#d7e8ff",fontSize,showMinLabel:true,showMaxLabel:true,hideOverlap:true,
+      axisLabel:{color:ink.axis,fontSize,showMinLabel:true,showMaxLabel:true,hideOverlap:true,
         interval:Math.ceil(dates.value.length / Math.max(2,Math.floor((w-70)/95)))-1,
         formatter:(d:string)=>dates.value.length<=126?d.slice(5):d.slice(0,7)}},
-    yAxis:{type:"value",scale:true,splitNumber:h<170?3:5,splitLine:line,axisLabel:{color:"#d7e8ff",fontSize,
+    yAxis:{type:"value",scale:true,splitNumber:h<170?3:5,splitLine:line,axisLabel:{color:ink.axis,fontSize,
       formatter:(x:number)=>Math.abs(x)>=1000?+(x/1000).toFixed(2)+"k":x}},
     series:series.value.map(({key,color},i)=>hidden.value.includes(key)?null:{
       type:"line",name:label(key),z:5-i,data:props.period.strategies[key].nav.slice(-range.value),
       showSymbol:false,symbol:"circle",symbolSize:6,itemStyle:{color},
-      lineStyle:{width:[2.6,1.9,1.35][i],color,type:i===2?"dashed":"solid",shadowColor:color+"70",shadowBlur:i?2:7},
+      lineStyle:{width:2,color,type:i===2?"dashed":"solid"},
       areaStyle:i?undefined:{color:new graphic.LinearGradient(0,0,0,1,[
         {offset:0,color:"#0fc7ff69"},{offset:.6,color:"#006dff32"},{offset:1,color:"#0065ff04"}])}
     }).filter(Boolean)

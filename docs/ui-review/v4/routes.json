@@ -1,0 +1,688 @@
+[
+ {
+  "id": "",
+  "group": "portal",
+  "name": "应用入口",
+  "file": "Portal.vue"
+ },
+ {
+  "id": "centers",
+  "group": "portal",
+  "name": "工作区选择",
+  "file": "Portal.vue"
+ },
+ {
+  "id": "overview",
+  "name": "运行总览",
+  "center": "运行总览",
+  "group": "grid",
+  "file": "SystemOverview.vue"
+ },
+ {
+  "id": "data-center",
+  "name": "数据总览",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataCenterOverview.vue"
+ },
+ {
+  "id": "browser",
+  "name": "数据浏览器",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "market",
+  "name": "市场与证券",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "prices",
+  "name": "行情与事件",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "sources",
+  "name": "数据源与采集",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality",
+  "name": "数据质量与治理",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "snapshots",
+  "name": "数据快照与版本",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "SnapshotTools.vue"
+ },
+ {
+  "id": "model-center",
+  "name": "模型研发中心",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "ModelCenterV5.vue"
+ },
+ {
+  "id": "factors",
+  "name": "因子库",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "FactorLab.vue"
+ },
+ {
+  "id": "samples",
+  "name": "样本与标签",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "TrainingReadiness.vue"
+ },
+ {
+  "id": "jobs",
+  "name": "训练任务",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "TrainingSetup.vue"
+ },
+ {
+  "id": "models",
+  "name": "模型版本",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "ModelPanel.vue"
+ },
+ {
+  "id": "forecast",
+  "name": "预测与核验",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "ModelPanel.vue"
+ },
+ {
+  "id": "validation-center",
+  "name": "策略研究与验证中心",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "ValidationDashboard.vue"
+ },
+ {
+  "id": "strategy",
+  "name": "策略研究与对比",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "StrategyCenter.vue"
+ },
+ {
+  "id": "portfolio",
+  "name": "连续组合与进化",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "StrategyContinuous.vue"
+ },
+ {
+  "id": "backtest",
+  "name": "历史回测",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "HistoricalCenter.vue"
+ },
+ {
+  "id": "profit",
+  "name": "收益与成本验证",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "ProfitCenter.vue"
+ },
+ {
+  "id": "shadow",
+  "name": "影子观察",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "ValidationPanel.vue"
+ },
+ {
+  "id": "admission",
+  "name": "策略准入与回退",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "DecisionReview.vue"
+ },
+ {
+  "id": "trading-center",
+  "name": "模拟交易中心",
+  "center": "模拟交易中心",
+  "group": "wallet",
+  "file": "SimulationCenter.vue"
+ },
+ {
+  "id": "account",
+  "name": "模拟账户",
+  "center": "模拟交易中心",
+  "group": "wallet",
+  "file": "SimulationCenter.vue"
+ },
+ {
+  "id": "plan",
+  "name": "模拟交易计划",
+  "center": "模拟交易中心",
+  "group": "wallet",
+  "file": "AutomationPanel.vue"
+ },
+ {
+  "id": "signals",
+  "name": "信号与委托",
+  "center": "模拟交易中心",
+  "group": "wallet",
+  "file": "SimulationCenter.vue"
+ },
+ {
+  "id": "journal",
+  "name": "成交与对账",
+  "center": "模拟交易中心",
+  "group": "wallet",
+  "file": "SimulationCenter.vue"
+ },
+ {
+  "id": "risk",
+  "name": "风险控制",
+  "center": "模拟交易中心",
+  "group": "wallet",
+  "file": "DecisionReview.vue"
+ },
+ {
+  "id": "system-center",
+  "name": "系统运维中心",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "ModuleCenter.vue"
+ },
+ {
+  "id": "runtime",
+  "name": "控制面板",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "resources",
+  "name": "任务与资源",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "Operations.vue"
+ },
+ {
+  "id": "audit",
+  "name": "权限与审计",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "Operations.vue"
+ },
+ {
+  "id": "settings",
+  "name": "系统设置与运维",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "Operations.vue"
+ },
+ {
+  "id": "browser?tab=all",
+  "name": "数据浏览器 · 全部数据集",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=quotes",
+  "name": "数据浏览器 · 行情数据",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=finance",
+  "name": "数据浏览器 · 财务数据",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=macro",
+  "name": "数据浏览器 · 宏观经济数据",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=index",
+  "name": "数据浏览器 · 指数与成分数据",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=actions",
+  "name": "数据浏览器 · 公司行动",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=recent",
+  "name": "数据浏览器 · 最近浏览",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "browser?tab=stars",
+  "name": "数据浏览器 · 我的收藏",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataBrowser.vue"
+ },
+ {
+  "id": "market?tab=all",
+  "name": "市场与证券 · 证券全景列表",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "market?tab=us",
+  "name": "市场与证券 · 美股",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "market?tab=cn",
+  "name": "市场与证券 · A 股",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "market?tab=etf",
+  "name": "市场与证券 · ETF",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "market?tab=index",
+  "name": "市场与证券 · 指数",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "market?tab=delisted",
+  "name": "市场与证券 · 退市证券",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "market?tab=pool",
+  "name": "市场与证券 · 历史股票池",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketInventory.vue"
+ },
+ {
+  "id": "prices?tab=live",
+  "name": "行情与事件 · 实时行情",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "prices?tab=history",
+  "name": "行情与事件 · 历史行情",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "prices?tab=chart",
+  "name": "行情与事件 · K 线分析",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "prices?tab=compare",
+  "name": "行情与事件 · 多证券对比",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "prices?tab=actions",
+  "name": "行情与事件 · 分红与拆股",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "prices?tab=events",
+  "name": "行情与事件 · 停复牌与公司事件",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "MarketData.vue"
+ },
+ {
+  "id": "sources?tab=providers",
+  "name": "数据源与采集 · 数据源管理",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "sources?tab=tasks",
+  "name": "数据源与采集 · 采集任务",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "sources?tab=parts",
+  "name": "数据源与采集 · 实时入库记录",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "sources?tab=backfill",
+  "name": "数据源与采集 · 历史数据补采",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "sources?tab=quota",
+  "name": "数据源与采集 · 额度与授权",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=score",
+  "name": "数据质量与治理 · 质量评分",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=checks",
+  "name": "数据质量与治理 · 完整性检查",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=gaps",
+  "name": "数据质量与治理 · 缺失数据",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=issues",
+  "name": "数据质量与治理 · 异常数据",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=diff",
+  "name": "数据质量与治理 · 跨来源差异",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=repair",
+  "name": "数据质量与治理 · 修复记录",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "quality?tab=uses",
+  "name": "数据质量与治理 · 业务准入",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "DataStatus.vue"
+ },
+ {
+  "id": "snapshots?tab=list",
+  "name": "数据快照与版本 · 数据快照",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "SnapshotTools.vue"
+ },
+ {
+  "id": "snapshots?tab=detail",
+  "name": "数据快照与版本 · 快照明细",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "SnapshotTools.vue"
+ },
+ {
+  "id": "snapshots?tab=compare",
+  "name": "数据快照与版本 · 版本对比",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "SnapshotTools.vue"
+ },
+ {
+  "id": "snapshots?tab=asof",
+  "name": "数据快照与版本 · 历史时点查询",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "SnapshotTools.vue"
+ },
+ {
+  "id": "snapshots?tab=lineage",
+  "name": "数据快照与版本 · 数据血缘与影响分析",
+  "center": "数据管理中心",
+  "group": "data",
+  "file": "SnapshotTools.vue"
+ },
+ {
+  "id": "runtime?tab=centers",
+  "name": "控制面板 · 中心总览",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=schedule",
+  "name": "控制面板 · 自动调度",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=trade",
+  "name": "控制面板 · 交易控制",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=accounts",
+  "name": "控制面板 · 账户监控",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=risk",
+  "name": "控制面板 · 风险控制",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=plan",
+  "name": "控制面板 · 模拟计划",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=agents",
+  "name": "控制面板 · 双 Agent",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=collect",
+  "name": "控制面板 · 数据采集",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=factors",
+  "name": "控制面板 · 因子挖掘",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=training",
+  "name": "控制面板 · 模型训练",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=strategy",
+  "name": "控制面板 · 策略调度",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=portfolio",
+  "name": "控制面板 · 组合管理",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=dependencies",
+  "name": "控制面板 · 运行依赖",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=resources",
+  "name": "控制面板 · 资源监控",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=faults",
+  "name": "控制面板 · 异常中心",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=records",
+  "name": "控制面板 · 操作记录",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "model-center?tab=quality",
+  "name": "模型研发中心 · 实验评估",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "ModelCenterV5.vue"
+ },
+ {
+  "id": "jobs?tab=create",
+  "name": "训练任务 · 配置实验",
+  "center": "模型研发中心",
+  "group": "model",
+  "file": "TrainingSetup.vue"
+ },
+ {
+  "id": "strategy?tab=runs",
+  "name": "策略研究与对比 · 生成与调度",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "StrategyCenter.vue"
+ },
+ {
+  "id": "strategy?tab=evolution",
+  "name": "策略研究与对比 · 进化记录",
+  "center": "策略研究与验证中心",
+  "group": "chart",
+  "file": "StrategyCenter.vue"
+ },
+ {
+  "id": "runtime?tab=collect&operation=audit",
+  "name": "控制面板 · audit",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=collect&operation=gaps",
+  "name": "控制面板 · gaps",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=collect&operation=tasks",
+  "name": "控制面板 · tasks",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "runtime?tab=collect&operation=dataset",
+  "name": "控制面板 · dataset",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue"
+ },
+ {
+  "id": "trade-control",
+  "name": "交易控制兼容入口",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue",
+  "alias": true
+ },
+ {
+  "id": "schedule",
+  "name": "自动调度兼容入口",
+  "center": "系统运维中心",
+  "group": "panel",
+  "file": "RuntimeControl.vue",
+  "alias": true
+ }
+]

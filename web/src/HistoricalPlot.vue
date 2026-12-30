@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {chartTheme} from "./chartTheme"
+import {chartTheme,chartInk} from "./chartTheme"
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { init, use, type ECharts } from "echarts/core";
 import { LineChart,BarChart } from "echarts/charts";
@@ -34,37 +34,38 @@ function draw() {
     chart.on("click",event=>{if(props.markers?.[event.name])emit('inspect',event.name)})
   }
   chart.resize();
+  const ink=chartInk()
   chart.setOption(
     {
       animation: false,
-      ...(props.label?.includes('回撤')?{color:[chartTheme().color[5]]}:{}),
+      ...(props.label?.includes('回撤')?{color:[ink.drawdown]}:{}),
       tooltip: {
         trigger: "axis",renderMode:"richText",
         confine: true,
         valueFormatter: (n: number) => n == null ? '—' : n.toFixed(props.precision ?? 2),
       },
-      legend: { textStyle: { color: "#bdddf5" }, top: 6 },
-      grid: { top: 54, bottom: 30, left: 75, right: 20 },
+      legend: { type:"scroll", top: 6 },
+      grid: { top: 54, bottom: 30, left: 75, right: 44 },
       xAxis: {
         data: props.days,
         type: "category",
         boundaryGap: !!props.bars,
-        axisLabel: { color: "#b6cfea", hideOverlap: true },
+        axisLabel: { color: ink.axis, hideOverlap: true },
       },
       yAxis: {
         type: "value",
         scale: true,
-        axisLabel: { color: "#b6cfea" },
-        splitLine: { lineStyle: { color: "#224974" } },
+        axisLabel: { color: ink.axis },
+        splitLine: { lineStyle: { color: ink.grid } },
       },
       series: Object.entries(props.series).map(([name, data],line) => ({
         type: props.bars?"bar":"line",
         name,
         data: props.markers&&line===0?data.map((value,i)=>{
           const label=props.markers?.[props.days[i]]
-          const color=value<0?'#ff9298':'#37dbb9'
-          return {value,symbolSize:label?10:data.length===1?6:0,itemStyle:label?{color:'#ffcc70'}:props.bars?{color}:undefined,
-                  label:label?{show:true,formatter:label,color:'#ffdb91',position:'top',fontSize:10}:undefined}
+          const color=value<0?ink.negative:ink.positive
+          return {value,symbolSize:label?10:data.length===1?6:0,itemStyle:label?{color:ink.warning}:props.bars?{color}:undefined,
+                  label:label?{show:true,formatter:label,color:ink.warning,position:'top',fontSize:14}:undefined}
         }):data,
         labelLayout:{hideOverlap:true},
         showSymbol:!!props.markers&&line===0||data.length===1,
@@ -77,7 +78,7 @@ onMounted(() => {
   observer = new ResizeObserver(draw);
   observer.observe(box.value!);
 });
-watch([() => props.series,()=>props.markers], draw);
+watch([() => props.series,()=>props.markers,()=>props.days,()=>props.bars,()=>props.label], draw);
 onBeforeUnmount(() => {
   observer.disconnect();
   chart?.dispose();

@@ -8,6 +8,16 @@ export const sections:Record<string,Record<string,string>>={
  quality:{score:'质量评分',checks:'完整性检查',gaps:'缺失数据',issues:'异常数据',diff:'跨来源差异',repair:'修复记录',uses:'业务准入'},
  snapshots:{list:'数据快照',detail:'快照明细',compare:'版本对比',asof:'历史时点查询',lineage:'数据血缘与影响分析'}
 }
+// Only abbreviate tab labels. The content heading uses the full section name.
+const tabNames:Record<string,string>={
+ '实时 KPI':'实时指标','数据覆盖情况':'数据覆盖','数据质量与业务准入':'业务准入','异常与修复':'异常修复',
+ '全部数据集':'全部数据','宏观经济数据':'宏观经济','指数与成分数据':'指数成分',
+ '证券全景列表':'证券全景','美股':'美股市场','A 股':'A股市场','ETF':'ETF','指数':'市场指数',
+ 'K 线分析':'K线分析','多证券对比':'证券对比','分红与拆股':'分红拆股','停复牌与公司事件':'公司事件',
+ '数据源管理':'数据来源','实时入库记录':'入库记录','历史数据补采':'历史补采','额度与授权':'额度授权',
+ '跨来源差异':'来源差异','历史时点查询':'时点查询','数据血缘与影响分析':'数据血缘'
+}
+export const tabName=(title:string)=>tabNames[title]??title
 export const params=()=>new URLSearchParams(location.hash.split('?')[1]||'')
 export function dataLink(page:string,tab:string,other:Record<string,string>={}){
  return '#/'+page+'?'+new URLSearchParams({tab,...other})

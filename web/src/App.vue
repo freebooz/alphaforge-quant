@@ -20,7 +20,7 @@ import MarketOverview from './MarketOverview.vue'
 import Overview from './Overview.vue'
 import SystemOverview from './SystemOverview.vue'
 const DataWorkbench=defineAsyncComponent(()=>import('./Workbench.vue'))
-import {sections,dataLink,currentQuery} from './dataNav'
+import {sections,tabName,dataLink,currentQuery} from './dataNav'
 import './data-workspace.css'
 import AutomationPanel from './AutomationPanel.vue'
 import BacktestPanel from './BacktestPanel.vue'
@@ -130,8 +130,8 @@ const standalone=computed(()=>['data-center','strategy','portfolio','validation-
 function go(id:Page){location.hash=link(id)}
 function openTraining(){location.hash='#/jobs?tab=create'}
 const modelLinks=[
- ['研发总览','model-center'],['因子研究','factors'],['样本与标签','samples'],['模型训练','jobs'],
- ['实验评估','model-center?tab=quality'],['模型管理','models'],['预测与核验','forecast']
+ ['研发总览','model-center'],['因子研究','factors'],['样本标签','samples'],['模型训练','jobs'],
+ ['实验评估','model-center?tab=quality'],['模型管理','models'],['预测核验','forecast']
 ]
 const modelSection=computed(()=>page.value==='model-center'&&panelSection.value==='quality'?'model-center?tab=quality':page.value)
 function route(){
@@ -353,7 +353,7 @@ onBeforeUnmount(()=>{
     </div>
     <p class="alert" v-if="!standalone&&jobs[0]?.state==='failed'">最近训练任务失败 · {{jobs[0].note}}</p>
     <nav v-if="group.icon==='data'&&page!=='data-center'" class="db-tabs" :aria-label="selectedPage[1]">
-     <a v-for="(label,key) in sections[page]" :key="key" :href="tabLink(String(key))" :aria-current="key===dataTab?'page':undefined">{{label}}</a>
+     <a v-for="(label,key) in sections[page]" :key="key" :href="tabLink(String(key))" :aria-current="key===dataTab?'page':undefined" :title="label">{{tabName(label)}}</a>
     </nav>
     <DataCenterOverview v-if="page==='data-center'" :api="api" :open-events="openDataEvents"/>
     <SimulationCenter v-else-if="page==='trading-center'" :key="requestedAccount" :requested-account="requestedAccount" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>

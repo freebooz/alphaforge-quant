@@ -197,12 +197,14 @@ const alertItems=computed(()=>{
   const failures=(data.value?.recent_failures||[]).map(t=>({id:t.id,state:'研究失败',reason:t.note,at:t.changed,rank:2,href:'#/runtime?tab=strategy'}))
   const alerts=(data.value?.alerts||[]).map(a=>({id:a.id,state:labels[a.state]||a.state,reason:a.reason,at:a.day||'',
     rank:['INVALID_EVIDENCE','SUSPENDED','RESTRICTED'].includes(a.state)?0:1,
-    href:alertTarget(a.env,a.id)}))
+    href:alertTarget(a.source_env||a.env,a.id)}))
   return [...alerts,...failures].sort((a,b)=>a.rank-b.rank||b.at.localeCompare(a.at))
 })
 function alertTarget(env:string,id:string){
   const obj=data.value?.objects.find(o=>o.id===id&&o.env===env)
-  return obj?target(obj):'#/admission?run='+encodeURIComponent(id)
+  if(obj)return target(obj)
+  if(env==='validation'||env==='replay'||env==='rehearsal'||env==='observe'||env==='forward')return target({env,id})
+  return ''
 }
 const admissionRows=computed(()=>data.value?.objects.filter(o=>o.env==='forward'&&
   (drawer.value==='approved'?['PAPER_APPROVED','LIMITED_PAPER','AWAITING_APPROVAL','WARNING'].includes(o.state):o.required))
@@ -322,7 +324,7 @@ const reviewRows=computed(()=>{
         <tbody><tr v-for="(item,index) in alertItems" :key="item.id+item.state+index">
           <td :title="item.id">{{short(item.id)}}</td><td class="warn">{{item.state}}</td><td>{{item.at||'未记录'}}</td>
           <td :title="item.reason"><span class="reason" tabindex="0">{{item.reason}}</span></td>
-          <td><a class="link" :href="item.href">查看详情</a></td>
+          <td><a v-if="item.href" class="link" :href="item.href">查看详情</a><span v-else>来源待核验</span></td>
         </tr></tbody></table></div>
       <p v-else class="muted">当前没有已记录的异常或待办。</p>
     </section>

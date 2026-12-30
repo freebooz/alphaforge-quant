@@ -88,7 +88,8 @@ function inspect(){
  }
  const overflow=q('button, .metric strong, .dc-metric strong, .sim-metric b, .dq-workspace > .wrap, .card, .kpi-grid, .overview-center, .validation-plot, .dq-footer').filter(e=>e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX==='visible').map(e=>e.className+':'+e.innerText.slice(0,28))
  const style=s=>q(s)[0]?getComputedStyle(q(s)[0]).fontSize:null
- return {title:main.querySelector('h1,h2')?.textContent,content:main.innerText.length,cells:cells.length,wrapped:bad.length,examples:bad.slice(0,3).map(c=>c.innerText.slice(0,30)),charts:q('canvas').length,alignment,unequal:[...new Set(unequal)],overflow,
+ const menu=q('.dq-centers span,.dq-item span,.af-center-pages a,.dq-common a,.module-link strong,.rc-tab').map(e=>e.textContent.trim())
+ return {menu,title:main.querySelector('h1,h2')?.textContent,content:main.innerText.length,cells:cells.length,wrapped:bad.length,examples:bad.slice(0,3).map(c=>c.innerText.slice(0,30)),charts:q('canvas').length,alignment,unequal:[...new Set(unequal)],overflow,
   horizontal:Math.max(main.scrollWidth-main.clientWidth,document.documentElement.scrollWidth-innerWidth),fonts:['.dq-centers span','.dq-item span','h1','h2','.important strong','td'].map(style),
   messages:q('[role=alert],.alert').map(e=>e.innerText.slice(0,70)).slice(0,3),timing:Math.round(performance.now())}
 }
@@ -212,6 +213,7 @@ try{
    await page.setViewportSize({width,height})
    if(screen)await page.waitForTimeout(480)
    const result=await page.evaluate(inspect)
+   if(stage!=='before')assert.deepEqual(result.menu.filter(label=>[...label].length!==4),[],active+' menu')
    if(active==='validation-center'&&stage!=='before'&&width>=1366){
     assert.equal(result.fonts[0],'16px')
     assert(parseFloat(result.fonts[2])>=28&&parseFloat(result.fonts[4])>=34)

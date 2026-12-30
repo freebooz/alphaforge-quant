@@ -11,6 +11,9 @@ const req=new AbortController()
 
 const state:Record<string,string>={ok:'成功',running:'执行中',locked:'受限',quota:'额度不足',retry:'重试中',quarantine:'隔离',resolved:'已解决',independent_blocked:'独立复核阻塞',failed:'失败',pending:'待执行',repairing:'补采中'}
 const name=(s:string)=>state[s]||s
+const providers=computed(()=>d.value?.providers?.map((row:Row)=>({
+ ...row,last_ok:row.last_ok==null?null:new Date(row.last_ok).toLocaleString('zh-CN',{hour12:false})
+}))||[])
 const problems=computed(()=>d.value?.tasks.problems.map((v:Row)=>({...v,rawState:v.state,state:name(v.state),message:v.state==='quota'?(v.message?.includes('额度')?v.message:'额度恢复后自动重试'):issueText(v.message),due:v.due?new Date(v.due*1000).toLocaleString():null}))||[])
 const action=ref(''),saving=ref(false)
 async function retry(t:Row){
@@ -50,7 +53,7 @@ onKpi(['data'],load)
    <BrowseGrid v-else :rows="ticks"/>
   </template>
   <template v-if="['providers','quota'].includes(tab)">
-   <BrowseGrid :rows="d.providers" :fields="{provider:'数据源',authorized:'已授权',ready:'已就绪',current:'分钟已用',minute:'分钟限额',used:'已用',limit:'额度',remaining:'剩余',last_ok:'最近成功'}" compact/>
+   <BrowseGrid :rows="providers" :fields="{provider:'数据源',authorized:'已授权',ready:'已就绪',current:'分钟已用',minute:'分钟限额',used:'已用',limit:'额度',remaining:'剩余',last_ok:'最近成功（本地）'}" compact/>
   </template>
   <template v-if="['tasks','backfill'].includes(tab)">
    <div class="row"><span v-for="(n,k) in d.tasks.states" :key="k">{{name(String(k))}} {{n}}</span></div>

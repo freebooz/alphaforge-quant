@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {chartTheme} from "./chartTheme"
+import {chartTheme,chartInk} from "./chartTheme"
 import {indicator,aggregate,adjusted,performance,correlation} from './priceAnalysis'
 import BrowseGrid from './BrowseGrid.vue'
 import {params,saveQuery} from './dataNav'
@@ -29,9 +29,9 @@ function draw(){
  note.value=''
  if(props.compare&&common<0){note.value='没有共同的有效收盘日，请调整区间。';return}
  const days=props.compare?dates.slice(common):dates
- const text={color:'#9baec6'},grid={left:68,right:22}
+ const ink=chartInk(),text={color:ink.axis},grid={left:72,right:42,outerBoundsMode:'none'}
  const axis={type:'category',data:days,axisLabel:{...text,hideOverlap:true}}
- const y={type:'value',scale:true,axisLabel:text,splitLine:{lineStyle:{color:'rgba(133,160,192,.18)'}}}
+ const y={type:'value',scale:true,axisLabel:text,splitLine:{lineStyle:{color:ink.grid}}}
  const rows=prepared.value[0],isPct=!['norm','volume','price'].includes(metric.value)
  const bottom=['MACD','RSI','KDJ','ATR','volatility'].includes(overlay.value)
  const lines=props.compare?[]:Object.entries(indicator(rows,overlay.value)).map(([name,data])=>({type:'line',showSymbol:false,name,data,xAxisIndex:bottom?1:0,yAxisIndex:bottom?1:0,lineStyle:{width:1.25}}))
@@ -49,7 +49,7 @@ function draw(){
    data:metric.value==='excess'?curves[i].map((v:number|null,j:number)=>v==null||curves[0][j]==null?null:Number((v-curves[0][j]).toFixed(4))):curves[i]})):
    [{type:'candlestick',name:rows[0].symbol+' 日线',
      data:rows.map(r=>[r.open,r.close,r.low,r.high].map(v=>v??'-'))},
-    ...lines,...(bottom?[]:[{type:'bar',name:'成交量',xAxisIndex:1,yAxisIndex:1,itemStyle:{color:'#579ce5'},data:rows.map(r=>r.volume)}])]
+    ...lines,...(bottom?[]:[{type:'bar',name:'成交量',xAxisIndex:1,yAxisIndex:1,itemStyle:{color:ink.volume},data:rows.map(r=>r.volume)}])]
  })
 }
 onMounted(()=>{chart=init(host.value!,chartTheme());observer=new ResizeObserver(()=>chart.resize());observer.observe(host.value!);draw()})

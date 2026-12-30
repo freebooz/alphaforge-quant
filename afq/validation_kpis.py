@@ -95,7 +95,7 @@ def studies(db, issues):
             rows = catalog_entry(path, record["seal"], stamp(path))
         except INVALID:
             issues.append(
-                dict(id=record["id"], reason="研究签章、文件或指标不完整，已隔离")
+                dict(id=record["id"], source_env="validation", reason="研究签章、文件或指标不完整，已隔离")
             )
             continue
         entries.append(dict(record, rows=rows))
@@ -248,7 +248,7 @@ def portfolios(db, issues):
                 )
             )
         except INVALID:
-            issues.append(dict(id=uid, reason="组合检查点或日结证据异常"))
+            issues.append(dict(id=uid, source_env="observe", reason="组合检查点或日结证据异常"))
     return items
 
 
@@ -604,7 +604,7 @@ def snapshot(db, environment, source, strategy_id, benchmark, window, period):
                 selected[key] = None
             selected["reason"] = detail["error"]
             selected["state"] = "INVALID_EVIDENCE"
-            issues.append(dict(id=uid, reason=detail["error"]))
+            issues.append(dict(id=uid, source_env=environment, reason=detail["error"]))
     warnings = alerts(objects, issues)
     enabled = [v for v in catalog if v["enabled"]]
     stages = Counter(v["state"] for v in candidates)

@@ -14,10 +14,10 @@ function render(){
  chart.setOption({
   animation:false,
   grid:{top:36,bottom:26,left:10,right:18,containLabel:true},
-  legend:{left:5,top:2,textStyle:{color:'#bfd6f1'},itemHeight:7,itemWidth:18},
-  tooltip:{trigger:'axis',confine:true,renderMode:'richText',backgroundColor:'#061831',textStyle:{color:'#e3f5ff'}},
-  xAxis:{type:'time',axisLabel:{color:'#a8bfdf',hideOverlap:true},axisLine:{lineStyle:{color:'#325477'}}},
-  yAxis:{type:'value',min:0,axisLabel:{color:'#a8bfdf',formatter:'{value} '+props.unit},splitLine:{lineStyle:{color:'#214169',type:'dashed'}}},
+  legend:{type:'scroll',left:5,top:2,itemHeight:7,itemWidth:18},
+  tooltip:{trigger:'axis',confine:true,renderMode:'richText'},
+  xAxis:{type:'time',axisLabel:{hideOverlap:true}},
+  yAxis:{type:'value',min:0,axisLabel:{formatter:'{value} '+props.unit}},
   series:props.series.map(([key,name])=>({
    name,type:'line',symbol:'circle',symbolSize:4,showSymbol:props.points.length<20,connectNulls:false,
    data:props.points.flatMap((p,i)=>{
@@ -34,7 +34,7 @@ onMounted(()=>{
  observer.observe(host.value!)
  render()
 })
-watch(()=>[props.points,props.series,props.step],render)
+watch(()=>[props.points,props.series,props.step,props.unit],render)
 onUnmounted(()=>{observer?.disconnect();chart?.dispose()})
 </script>
 <template>

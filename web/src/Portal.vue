@@ -4,7 +4,7 @@ import Icon from "./Icon.vue"
 import AccountMenu from "./AccountMenu.vue"
 import DubheBrand from "./DubheBrand.vue"
 import StudioCopyright from "./StudioCopyright.vue"
-import { centers, legacyPage, pageIcon, shortcuts } from "./centers"
+import { centers, legacyPage, centerLabel, menuLabel, pageIcon, shortcuts } from "./centers"
 import {members,primary,provideActivity,summary,clock} from "./workspaceActivity"
 import {attention} from "./runtime"
 import { pages, roles, type Workbench } from "./research"
@@ -210,15 +210,15 @@ onBeforeUnmount(() => {
        <span class="af-symbol"><Icon :name="group.icon"/></span>
        <span class="af-sequence">{{String(index+1).padStart(2,"0")}}</span>
       </span>
-      <strong>{{group.label}}<Icon name="arrow"/></strong>
+      <strong :title="group.label">{{centerLabel(group)}}<Icon name="arrow"/></strong>
      </a>
      <div class="af-activity-tile">
       <b :class="{warn:tile(group.icon).warn}">{{tile(group.icon).label}}</b>
       <span>{{snapshot?summary(snapshot,group.icon):'等待读取队列'}}</span>
      </div>
      <div class="af-center-pages">
-      <a v-for="[id,name] in group.items.slice(1)" :key="id" :href="'#/'+id">
-       <Icon :name="pageIcon(id)"/>{{name}}<Icon name="right"/>
+      <a v-for="[id,name] in group.items.slice(1)" :key="id" :title="name" :href="'#/'+id">
+       <Icon :name="pageIcon(id)"/>{{menuLabel(id,name)}}<Icon name="right"/>
       </a>
      </div>
     </section>

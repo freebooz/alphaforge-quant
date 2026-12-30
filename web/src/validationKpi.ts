@@ -52,7 +52,7 @@ export interface Snapshot {
   tasks:{id:string; state:string; note:string; elapsed:number; changed:string; sid:string}[]
   recent_failures:{id:string; state:string; note:string; elapsed:number; changed:string; sid:string}[]
   catalog:{code:string;name:string;revision:number;id:string;enabled:boolean;stamp:string}[]
-  alerts:{id:string;env:string;state:string;reason:string;version?:string;day?:string}[]
+  alerts:{id:string;env:string;source_env?:Environment;state:string;reason:string;version?:string;day?:string}[]
   rules:{milestones:number[];periods:number;pair_days:number;minimum_gain:number}
 }
 export const usd=(v:Value)=>v==null?'—':money(v)
@@ -64,7 +64,7 @@ export const progress=(o:Observation)=>o.required?o.sessions+' / '+o.required:
   o.env==='observe'&&o.candidate?o.pair_days+' 日配对':o.sessions+' 日'
 export const basis=(o:Observation)=>historical(o.env)?'全段 · 买入持有':
   o.env==='forward'?'全段 · 等权':o.env==='paper'?'近 30 日':'近 60 日 · 市场'
-export function target(o:Observation){
+export function target(o:Pick<Observation,'env'|'id'|'account'>){
   const id=encodeURIComponent(o.id)
   if(historical(o.env))return '#/strategy?study='+id
   if(o.env==='observe'||o.env==='rehearsal')return '#/portfolio?book='+id

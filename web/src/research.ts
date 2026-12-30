@@ -604,7 +604,7 @@ export type Ops = {
   min_free_mb: N;
   max_seconds: N;
   training_concurrency: N;
-  backup?: { available: boolean; verified_at?: string; runs: N } | null;
+  backup?: { available: boolean; verified_at?: string; runs: N; snapshots?: N; backup_id?: string } | null;
 };
 export type GlobalRisk = { frozen: boolean; version: number; reason: string };
 export type Account = {

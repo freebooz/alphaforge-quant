@@ -17,7 +17,7 @@
 .dq-shell .dq-brand span,.af-portal .dq-brand span {font-size:16px;letter-spacing:0}
 .dq-shell .dq-sidebar .dq-rail-brand {padding-inline:10px}
 .dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-subpages .dq-item {gap:4px;padding-inline:3px}
-.dq-shell .dq-sidebar.dq-slim .dq-subpages .dq-item span {white-space:normal;overflow-wrap:anywhere}
+.dq-shell .dq-sidebar .dq-subpages .dq-item span {white-space:nowrap}
 .dq-shell .dq-sidebar.dq-slim .dq-brand {letter-spacing:0;gap:5px}
 .dq-shell .dq-sidebar.dq-slim .dq-menu-head {margin-inline:3px;white-space:normal}
 .dq-shell .wrap .af-search input:not([type=checkbox]) {border:1px solid var(--dq-border-input);font-size:15px}

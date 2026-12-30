@@ -1,6 +1,6 @@
 :root {
-  --ui-track:var(--dq-bg-modal);
-  --ui-thumb:color-mix(in srgb,var(--dq-scroll) 72%,var(--dq-primary-light));
+  --ui-track:var(--dq-scroll-track);
+  --ui-thumb:var(--dq-scroll);
 }
 html,body,body * {
   scrollbar-width:thin !important;
@@ -15,7 +15,7 @@ html,body,body * {
     background:var(--ui-thumb);border:1px solid var(--ui-track);border-radius:8px;
     min-height:26px;min-width:26px
   }
-  ::-webkit-scrollbar-thumb:hover {background:var(--dq-primary-light)}
+  ::-webkit-scrollbar-thumb:hover {background:var(--dq-scroll-hover)}
   ::-webkit-scrollbar-thumb:active {background:var(--dq-primary)}
 }
 .dq-shell:has(.dq-centers) {--header-h:64px}
@@ -25,10 +25,10 @@ html,body,body * {
   overscroll-behavior-inline:contain;justify-content:flex-start;
 }
 .dq-shell>header .dq-centers :is(button,a) {
-  width:clamp(76px,6vw,104px);height:56px;grid-template-rows:28px 22px;font-size:16px;font-weight:600;align-content:center;
+  width:clamp(76px,6vw,104px);height:56px;grid-template-rows:24px 22px;row-gap:4px;font-size:16px;font-weight:600;align-content:center;
   white-space:nowrap;line-height:1.2;letter-spacing:0;border-radius:7px;
 }
-.dq-shell>header .wrap.top .dq-centers .icon {width:23px;height:23px}
+.dq-shell>header .wrap.top .dq-centers .icon {width:24px;height:24px}
 .dq-shell>header .dq-centers [aria-label]::after {content:none}
 .dq-shell>header .wrap.top .af-search {min-width:0}
 /* A wide sidebar can leave the toolbar narrower than the viewport suggests. */

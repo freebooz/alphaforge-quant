@@ -6,6 +6,21 @@ export const centers = groups.slice(1)
 export const centerPages = new Set<Page>(centers.map(group => group.items[0][0]))
 export const shortcuts = [overview.items[0], pages.find(([id]) => id === "runtime")!] as const
 
+// Keep full business names for headings, tooltips and navigation context.
+const shortNames: Partial<Record<Page,string>> = {
+  browser:"数据浏览", market:"市场证券", prices:"行情事件", sources:"数据采集",
+  quality:"质量治理", snapshots:"快照版本", factors:"因子研究", samples:"样本标签",
+  forecast:"预测核验", strategy:"策略对比", portfolio:"组合进化", profit:"收益验证",
+  admission:"准入回退", plan:"交易计划", signals:"信号委托", journal:"成交对账",
+  resources:"任务资源", audit:"权限审计", settings:"系统设置"
+}
+export function centerLabel(group: typeof groups[number]) {
+  return group.icon === "chart" ? "策略验证中心" : group.label
+}
+export function menuLabel(id: Page, fullName: string) {
+  return centerPages.has(id) ? "中心总览" : shortNames[id] ?? fullName
+}
+
 const icons: Partial<Record<Page,string>> = {
   "data-center":"data",browser:"layers",market:"trend", sources:"drive", prices:"calendar", quality:"check", snapshots:"box",
   factors:"flask", samples:"layers", jobs:"cpu", models:"box", forecast:"trend",

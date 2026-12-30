@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue"
-import { centers, overview, pageIcon } from "./centers"
+import { centers, overview, pageIcon, menuLabel, centerLabel } from "./centers"
 import type { Page } from "./research"
 import Icon from "./Icon.vue"
 import DubheBrand from "./DubheBrand.vue"
@@ -121,13 +121,13 @@ function choose(key: Page){
       <button v-if="compact" aria-label="关闭菜单" title="关闭菜单" @click="close"><Icon name="close"/></button>
     </div>
     <nav class="af-menu" :aria-label="currentCenter.label">
-      <div v-if="!iconsOnly" class="dq-menu-head">{{currentCenter.label}}</div>
+      <div v-if="!iconsOnly" class="dq-menu-head" :title="currentCenter.label">{{centerLabel(currentCenter)}}</div>
       <div v-for="group in [overview,...centers]" :key="group.icon" v-show="group===currentCenter"
         class="dq-subpages" :data-group="group.icon">
         <button v-for="[id,name] in group.items" :key="id" class="dq-item" :data-page="id"
-          :title="iconsOnly || width<206 ? name : undefined" :aria-label="name" :aria-current="current===id?'page':undefined"
+          :title="name" :aria-label="menuLabel(id,name)===name ? name : menuLabel(id,name)+' · '+name" :aria-current="current===id?'page':undefined"
           @click="choose(id)">
-          <Icon :name="pageIcon(id)"/><span v-if="!iconsOnly">{{name===group.label && group!==overview?'中心总览':name}}</span>
+          <Icon :name="pageIcon(id)"/><span v-if="!iconsOnly">{{menuLabel(id,name)}}</span>
         </button>
       </div>
     </nav>

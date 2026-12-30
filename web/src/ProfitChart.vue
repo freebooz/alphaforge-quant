@@ -14,20 +14,19 @@ function draw(){
  chart??=init(box.value,chartTheme())
  chart.resize()
  const scatter=props.kind==='scatter'
- const line={lineStyle:{color:'#214675'}}
- const label={color:'#c3dafa',hideOverlap:true}
+ const label={hideOverlap:true}
  chart.setOption({animation:false,
   tooltip:{trigger:scatter?'item':'axis',confine:true,renderMode:'richText'},
-  legend:{show:Object.keys(props.values).length<6,textStyle:{color:'#c3dafa'}},
+  legend:{type:'scroll',show:Object.keys(props.values).length<6},
   grid:{left:54,top:34,right:20,bottom:35},
-  xAxis:{type:scatter?'value':'category',data:props.axis,axisLabel:label,splitLine:line},
-  yAxis:{type:'value',scale:true,axisLabel:label,splitLine:line},
+  xAxis:{type:scatter?'value':'category',data:props.axis,axisLabel:label,splitLine:{show:true}},
+  yAxis:{type:'value',scale:true,axisLabel:label,splitLine:{show:true}},
   series:Object.entries(props.values).map(([name,data])=>({name,type:props.kind||'line',
-    showSymbol:false,symbolSize:10,data:scatter?[data]:data,barMaxWidth:20}))
+    showSymbol:data.length===1,symbolSize:8,data:scatter?[data]:data,barMaxWidth:20}))
  },true)
 }
 onMounted(()=>{observer=new ResizeObserver(draw);observer.observe(box.value!);draw()})
-watch(()=>[props.values,props.axis],draw)
+watch(()=>[props.values,props.axis,props.kind],draw)
 onBeforeUnmount(()=>{observer?.disconnect();chart?.dispose()})
 </script>
 <template><section class="card"><h2>{{title}}</h2><div ref="box" style="height:245px;min-width:0" role="img" :aria-label="title"></div></section></template>
