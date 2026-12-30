@@ -355,6 +355,12 @@ def claim(db, auth, resources):
                 sha(task["context"]),
             ),
         )
+        if gen > 1 and t["checkpoint"]:
+            prior = json.loads(t["checkpoint"])
+            if sql(db, """SELECT 1 FROM automation_runs WHERE id=? AND task_id=?
+                       AND generation<? AND ended_at IS NOT NULL""", (prior["run"], t["id"], gen)).fetchone():
+                evidence(db, "CONTEXT_RESTORED", dict(run=run, previous_run=prior["run"],
+                    digest=sha(task["context"]), checkpoint=sha(t["checkpoint"])), t["id"])
         event(db, "AUTOMATIC_WAKEUP", run)
         return task
     return None

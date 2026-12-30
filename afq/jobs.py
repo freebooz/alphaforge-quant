@@ -79,6 +79,9 @@ def migrate():
             # SQLite has no read/insert-only roles. Register full trigger bodies
             # separately because the shared migration reader splits on semicolons.
             keys = {
+                "business_events": ("seq", "id", "previous"),
+                "investment_goals": ("revision", "digest"),
+                "investment_reviews": ("revision",),
                 "strategy_sessions": ("portfolio seq", "portfolio day", "seal"),
                 "center_parts": ("id", "stream revision"),
                 "profit_evidence": ("validation_id",),
@@ -507,14 +510,18 @@ def worker():
                     strategy=strategy_jobs.idle, factor=factor_jobs.idle)
     # A dashboard grant can arrive after worker startup. tick() checks it before any I/O.
     threading.Thread(target=event_worker, name="model-events", daemon=True).start()
+    order = list(handlers)
     delay = 2
     while True:
         try:
             worker_state(ROOT)
             with connect() as db:
                 config = runtime_control.read(db)
-            for key in sorted(handlers, key=lambda k: config["settings"][k]["priority"]):
+            for key in sorted(order, key=lambda k: config["settings"][k]["priority"]):
                 if runtime_control.permits(config, key) and handlers[key]():
+                    # Rotate peers without weakening the operator's priority tiers.
+                    order.remove(key)
+                    order.append(key)
                     break
             else:
                 time.sleep(2)

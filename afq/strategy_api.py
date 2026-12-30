@@ -205,6 +205,7 @@ def schedule(body: Policy):
                 "training",
                 "backtest",
                 "validation",
+                "automated",
             )
         if not sql(
             db,

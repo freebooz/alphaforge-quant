@@ -48,7 +48,7 @@ watch(
 <template>
   <template v-if="page === 'resources'">
     <a href="#/runtime?tab=agents" class="link">控制面板 · 双 Agent 调度</a>
-    <AutonomousPanel :api="api" :editable="false" />
+    <AutonomousPanel :api="api" :editable="false" :role="bench.role" />
   </template>
   <section class="card" v-if="page === 'resources'">
     <h2>执行资源 · {{ops?.collector==='rust'?'Rust 采集':'等待有效采样'}}</h2>

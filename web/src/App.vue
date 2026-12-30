@@ -291,7 +291,7 @@ onBeforeUnmount(()=>{
   <RuntimeControl v-if="online&&workbench&&['runtime','account','signals','journal'].includes(page)"
     ref="runtimeBar" :api="api" :role="workbench.role" :page="page" :section="panelSection"
     @trading="trading=$event" @refresh="guard(refresh)" v-slot="{tab,offline:unavailable,runtime}">
-   <AutonomousPanel v-if="tab==='agents'" :api="api" :editable="editable"/>
+   <AutonomousPanel v-if="tab==='agents'" :api="api" :editable="editable" :role="workbench.role"/>
    <CollectionCenter v-if="tab==='collect'" :api="api" :editable="editable" control-panel @ready="selectSnapshot"/>
    <FactorLab v-if="tab==='factors'" :api="api" :editable="editable" control-panel/>
    <StrategyCenter v-if="tab==='strategy'" :api="api" :editable="editable" :seed="selected||report?.snapshot.snapshot||''" :runtime="runtime" :unavailable="unavailable" control-panel/>

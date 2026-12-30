@@ -2,6 +2,7 @@
 import {computed, onBeforeUnmount, onMounted, ref,watch} from 'vue'
 import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
+import BusinessFlow from './BusinessFlow.vue'
 import {groups, money, pct, tone, when, type Api, type GlobalRisk, type Job, type Ops} from './research'
 import {stateNames, tradeNames, type Runtime} from './runtime'
 import './overview.css'
@@ -202,7 +203,8 @@ const cards=computed(()=>modules.map(module=>{
  const stamp=inputs.map(k=>checks.value[k]?.time||'').filter(Boolean).sort()[0]
  const closed=units.filter(c=>!c.enabled)
  const failed=units.find(c=>c.enabled&&c.failed)
- const restricted=units.find(c=>c.enabled&&!c.permitted)
+ const restricted=units.find(c=>c.enabled&&(!c.permitted||c.native===false||['等待数据','等待条件'].includes(c.state)))
+ if(restricted?.state.startsWith('等待')&&restricted.note)concerns.unshift(restricted.note)
  const frozen=module.id==='trading-center'&&risk?.frozen
  let status=running?'运行中':waiting?'排队中':'空闲',level='normal'
  if(failed||frozen){
@@ -214,7 +216,7 @@ const cards=computed(()=>modules.map(module=>{
  }else if(restricted||closed.length||concerns.length){
   status='需关注';level='warning'
   if(closed.length)concerns.unshift(closed.map(c=>c.name).join('、')+'已关闭')
-  if(restricted)concerns.unshift(restricted.name+' · '+restricted.state)
+  if(restricted&&!restricted.state.startsWith('等待'))concerns.unshift(restricted.name+' · '+restricted.state)
  }
  if(failures.length){
   concerns.unshift(failures.map(k=>sources[k][1]).join('、')+'读取失败，等待自动重试')
@@ -234,6 +236,7 @@ const cards=computed(()=>modules.map(module=>{
    <span>系统采样 {{rt?.observed?when(rt.observed):'—'}}</span>
    <small>运行推送 · {{feed.status.value}}</small>
   </div>
+  <BusinessFlow v-if="rt?.pipeline" :flow="rt.pipeline" :offline="feed.status.value!=='已连接'"/>
   <div class="overview-center-grid">
    <article v-for="card in cards" :key="card.id" class="card overview-center" :data-center="card.id" :aria-busy="card.checking" :aria-label="card.name" :class="card.level">
     <header><Icon :name="card.icon"/><h3><a class="wf-nav" :href="'#/'+card.id">{{card.name}} <Icon name="right"/></a></h3><span class="center-state">{{card.status}}</span></header>

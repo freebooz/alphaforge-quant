@@ -53,6 +53,10 @@ def _ledger(db, row, predictions):
     fills, linked, matured, reviewed = set(), set(), set(), set()
     capacity, actions = Counter(), set()
     counts = Counter()
+    filled_orders = set()
+    linked_orders = set()
+    order_signals = set()
+    risk_ratios = []
     chain = ""
     for rec in sql(db, "SELECT * FROM sim_events WHERE account=? ORDER BY seq", (uid,)):
         e = json.loads(rec["body"])
@@ -125,9 +129,19 @@ def _ledger(db, row, predictions):
                     _check(ctx["expected_net"] > 0 and v["delta"] <= ctx["risk"]["allowance"])
                     counts["opportunity"] += 1
                 signals[v["id"]] = v["delta"]
+                if v["delta"] > 0 and ctx["risk"].get("plan_loss") is not None:
+                    nav = (ctx.get("account") or {}).get("nav")
+                    if nav and nav > 0:
+                        risk_ratios.append(ctx["risk"]["plan_loss"] / nav)
         elif k == "CREATED":
             _check(oid and oid not in orders and e["order"]["symbol"] == s)
             orders[oid] = dict(e["order"], phase="CREATED")
+            signal = orders[oid].get("signal")
+            if signal and signal in signals:
+                counts["duplicates"] += int(signal in order_signals)
+                order_signals.add(signal)
+            elif b["mode"] == "auto":
+                counts["unlinked_orders"] += 1
         elif k == "RISK_REJECTED" and oid == "":
             # A locked trading direction or missing subscription can reject an intent
             # at the API boundary, before an order exists.
@@ -181,11 +195,14 @@ def _ledger(db, row, predictions):
             if pid in signals:
                 _check(pid == o["signal"] and signals[pid] == (o["qty"] if n > 0 else -o["qty"]))
                 linked.add(pid)
+                linked_orders.add(oid)
                 counts["linked_fills"] += 1
         elif k == "PARTIALLY_FILLED":
             _check(e["left"] == pending[oid] > 0)
         elif k in ("FILLED", "CANCELLED", "EXPIRED"):
             _check(pending.pop(oid) == e["left"] and (k != "FILLED" or not e["left"]))
+            if k == "FILLED":
+                filled_orders.add(oid)
         elif k == "RENAME":
             holdings[e["new_symbol"]] += holdings.pop(s, 0)
         elif k == "SPLIT":
@@ -249,6 +266,10 @@ def _ledger(db, row, predictions):
         closed=len(reviewed),
         signal_count=len(signals),
         linked_fills=counts["linked_fills"],
+        completed_orders=len(linked_orders & filled_orders),
+        duplicate_orders=counts["duplicates"],
+        unlinked_orders=counts["unlinked_orders"],
+        max_trade_risk=max(risk_ratios) if risk_ratios and len(risk_ratios) == counts["opportunity"] else None,
         matured=len(matured),
         rejected=counts["rejected"],
         opportunities=counts["opportunity"],
@@ -472,6 +493,8 @@ def _score(proofs, failed):
         score=score,
         evidence_coverage=coverage,
         test_pass_rate=sum(i["status"] == "PASSED" for i in tested) / len(tested) if tested else None,
+        critical_test_pass_rate=(sum(i["status"] == "PASSED" for i in items) / len(items)
+                                 if tested else None),
         status="FAILED" if failed else "PENDING" if coverage < 1 else "PASSED",
         items=items,
     )
@@ -542,6 +565,7 @@ def decision(r, thresholds):
             and thresholds["minimum_excess_return"] >= 0
             and 0 < thresholds["maximum_drawdown"] < 1
             and 0 < thresholds["single_trade_risk"] < 1
+            and inv["forward_trading_days"] >= thresholds.get("observation_days", 252)
             and thresholds["benchmark"]
             and thresholds["statistical_test"]
             and _time(thresholds["registered_at"]) < _time(inv["first_prediction"])
@@ -572,7 +596,7 @@ def decision(r, thresholds):
     return "L5", "GOAL_ACHIEVED"
 
 
-def evaluate(db, version: str, dual: dict, cost: dict) -> dict:
+def evaluate(db, version: str, dual: dict, cost: dict, *, defer=False) -> dict:
     """Use the caller's snapshot/transaction. No writes, retries or model/API calls."""
     policy = json.loads((_ROOT / "config/policy.json").read_text(encoding="utf8"))
     now = datetime.now(timezone.utc)
@@ -585,6 +609,12 @@ def evaluate(db, version: str, dual: dict, cost: dict) -> dict:
         **cost,
     }
     invalid, veto, blocked, proofs, failed = [], [], [], {}, {}
+    from .investment_goals import current
+    try:
+        target = current(db) or policy.get("investment_thresholds")
+    except INVALID:
+        invalid.append("投资验收目标摘要或审核记录异常")
+        target = None
     account_rows = list(sql(db, "SELECT * FROM sim_accounts ORDER BY id"))
     accounts = []
     errors = []
@@ -702,17 +732,26 @@ def evaluate(db, version: str, dual: dict, cost: dict) -> dict:
         proofs["agents"] = "dual_agent"
     if all(dual[k] for k in DUAL[7:]):
         proofs["recovery"] = "dual_agent"
+    from . import evolution_evidence
+    try:
+        proofs.update(evolution_evidence.prospective_switches(db))
+        proofs.update(evolution_evidence.shadow_checks(db, cohort))
+    except INVALID:
+        invalid.append("组合前瞻记录或独立压力验证签章不符")
     engineering = _score(proofs, failed)
     pending = [i["name"] for i in engineering["items"] if i["status"] == "PENDING"]
-    if not policy.get("investment_thresholds"):
+    if not target:
         pending.append("投资目标、统计检验及样本阈值尚未预登记")
     if not cohort:
         pending.append("缺少唯一在用版本的真实前瞻记录")
     operation = dict(
         calendar_days=None,
-        trading_days=None,
+        trading_days=cohort["days"] if cohort else None,
         manual_interventions=None,
-        duplicate_orders=None,
+        critical_task_completion_rate=None,
+        duplicate_orders=sum(a["duplicate_orders"] for a in autonomous) if autonomous and not errors else None,
+        uncontrolled_risk_events=(sum(a["unlinked_orders"] + a["duplicate_orders"] for a in autonomous)
+                                  + len(faults) if autonomous and not errors else None),
         accounting_errors=len(errors) if account_rows else None,
         status="FAILED" if errors else "PENDING",
     )
@@ -723,22 +762,43 @@ def evaluate(db, version: str, dual: dict, cost: dict) -> dict:
         )
         if cohort
         else 0,
-        completed_trades=live[0]["linked_fills"] if len(live) == 1 else None,
+        completed_trades=live[0]["completed_orders"] if len(live) == 1 else None,
         net_return=None,
         benchmark_return=None,
         excess_return=None,
         maximum_drawdown=None,
         prediction_metrics=cohort["metrics"] if cohort else _metrics([]),
         sharpe_ratio=None,
+        first_prediction=None,
+        costs_reconciled=None,
+        unseen_data_verified=None,
+        cross_cycle_verified=None,
+        max_trade_risk=None,
         statistical_evidence="INSUFFICIENT",
         status="PENDING",
     )
+    if cohort:
+        earliest = min(p["registered"] for p in predictions.values()
+                       if p["run"] == cohort["run_id"] and p["version"] == cohort["version"])
+        first = datetime.fromtimestamp(earliest / 1000, timezone.utc).isoformat()
+        investment.update(first_prediction=first, unseen_data_verified=not invalid and investment["completed_predictions"] > 0)
+        if len(live) == 1 and not errors:
+            from .forward_metrics import matched_returns
+            a = live[0]
+            investment.update(costs_reconciled=bool(a["reconciliation"]) and a["fills"] == a["linked_fills"],
+                              max_trade_risk=a["max_trade_risk"])
+            try:
+                investment.update(matched_returns(db, a["account"], first, cohort["end"], target))
+            except INVALID:
+                invalid.append("前瞻账户与基准收盘记录无法配对")
+    judged = [m for m in models if m["run_id"] in trials]
     evolution = dict(
         completed_experiments=len(trials),
-        accepted_candidates=None,
-        rejected_candidates=None,
+        accepted_candidates=(sum(m["state"] in ("validated","shadow","paper") for m in judged)
+                             if judged else None),
+        rejected_candidates=sum(m["state"] == "rejected" for m in judged) if judged else None,
         rollback_verified=False,
-        forward_improvement_verified=False,
+        forward_improvement_verified="improvement" in proofs,
         status="PENDING",
     )
     result = dict(
@@ -747,6 +807,7 @@ def evaluate(db, version: str, dual: dict, cost: dict) -> dict:
         evaluated_version=version,
         artifact_digest=None,
         policy_version=policy["version"],
+        investment_thresholds=target,
         evaluation_time=utc(),
         target_level="L5",
         live_trading_enabled=(
@@ -790,7 +851,23 @@ def evaluate(db, version: str, dual: dict, cost: dict) -> dict:
             menu_routes=sum(map(len, REGISTRY["menu_baseline"].values())),
         ),
     )
-    level, action = decision(result, policy.get("investment_thresholds"))
+    return result if defer else finalize(result)
+
+
+def finalize(result):
+    op = result["autonomous_operation"]
+    if (op.get("healthy") and op["calendar_days"] >= 7 and op["critical_task_completion_rate"] == 1
+            and op["manual_interventions"] == op["accounting_errors"] == op["duplicate_orders"] == 0
+            and op["uncontrolled_risk_events"] == 0):
+        items = result["engineering"]["items"]
+        proofs = {i["id"]: i["evidence"] for i in items if i["status"] == "PASSED"}
+        failed = {i["id"]: i["evidence"] for i in items if i["status"] == "FAILED"}
+        proofs["continuity"] = "automation_health/" + op["observed_since"]
+        result["engineering"] = _score(proofs, failed)
+        op["status"] = "PASSED"
+        name = next(i["name"] for i in items if i["id"] == "continuity")
+        result["pending_validation"] = [x for x in result["pending_validation"] if x != name]
+    level, action = decision(result, result.get("investment_thresholds"))
     result.update(
         current_level=level,
         goal_achieved=action == "GOAL_ACHIEVED",

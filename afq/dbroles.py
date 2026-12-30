@@ -33,6 +33,7 @@ def configure(db):
     db.execute("GRANT SELECT,INSERT,UPDATE ON ai_services,ai_requests TO afq_api")
     db.execute("GRANT SELECT,INSERT ON ai_reviews,ai_audit TO afq_api")
     db.execute("GRANT SELECT ON ai_services,ai_requests TO afq_worker")
+    db.execute("GRANT SELECT,INSERT ON business_events TO afq_api")
     db.execute("GRANT SELECT,INSERT ON strategy_versions TO afq_api")
     db.execute("GRANT SELECT,INSERT,UPDATE(enabled,revision) ON strategy_mandates TO afq_api")
     db.execute("GRANT SELECT ON strategy_mandates TO afq_worker")

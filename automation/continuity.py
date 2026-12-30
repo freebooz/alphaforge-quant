@@ -63,6 +63,7 @@ def observe(db, result):
         and not stale
         and not result["veto_issues"]
         and not result["invalid_evidence"]
+        and not result["observations"].get("account_faults")
         and not state["paused"]
     )
     previous = sql(
@@ -70,7 +71,7 @@ def observe(db, result):
     ).fetchone()
     recovery = sql(
         db,
-        """SELECT created_at FROM automation_evidence WHERE kind='RECOVERY'
+        """SELECT created_at FROM automation_evidence WHERE kind IN ('RECOVERY','BASELINE')
                       ORDER BY created_at DESC LIMIT 1""",
     ).fetchone()
     started = (
@@ -105,6 +106,22 @@ def observe(db, result):
             db, "SELECT count(*) AS n FROM automation_health"
         ).fetchone()["n"],
     )
+    op["healthy"] = bool(valid)
+    op["continuous_seconds"] = int(now - started) if valid else 0
+    op["manual_interventions"] = sql(db, """SELECT count(*) AS n FROM automation_controls
+        WHERE created_at>=? AND action IN ('cancel','pause','resume','rollback','start')""",
+        (op["observed_since"],)).fetchone()["n"] if valid else None
+    tasks = list(sql(db, """SELECT status FROM automation_tasks WHERE version=?
+        AND priority IN ('P0','P1') AND updated_at>=?
+        AND status NOT IN ('PENDING','READY','RUNNING','EVALUATING','CLAIMED')""",
+        (state["version"], op["observed_since"])))
+    jobs_done = list(sql(db, """SELECT state FROM jobs WHERE job_key LIKE 'auto-%'
+        AND updated_at>=? AND state IN ('done','failed','cancelled')""", (op["observed_since"],)))
+    total = len(tasks) + len(jobs_done)
+    done = sum(r["status"] in ("COMPLETED", "RELEASED") for r in tasks)
+    done += sum(r["state"] == "done" for r in jobs_done)
+    op.update(critical_tasks=total, completed_tasks=done,
+              critical_task_completion_rate=done/total if total and valid and not stale else None)
     if previous and previous["healthy"] and state["paused"]:
         event(db, "OBSERVATION_PAUSED", "调度已暂停，恢复后重新累计连续健康时长")
     elif previous and previous["healthy"] and not valid:

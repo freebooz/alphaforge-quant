@@ -27,11 +27,17 @@ export type Trading = {
   mode:keyof typeof tradeNames; account:string; version:number; accounts:Account[]
   external:number; stop:{version:number; frozen:boolean; reason:string}; changed:string
 }
+export type BusinessFlow = {
+  stages: {key:string;name:string;page:string;value:string;detail:string;status:'fault'|'ok'|'waiting'|'paused'|'running'}[]
+  blocked:number; faults:number; target:string; updated:string|null; next_collection:string|null
+  continuous_seconds:number|null; health_samples:number|null
+}
 export type Runtime = {
+  pipeline?: BusinessFlow
   state:keyof typeof stateNames; trading:Trading; version:number; centers:Center[]; preset:string; observed:string
   resources:{memory_mb:number|null;free_bytes:number|null;gpu_name:string|null;training_concurrency:number}
   records:{at_utc:string;action:string;job_id:string;note:string}[]
 }
-export const attention=(c:Center)=>c.failed || c.state.endsWith('离线') || c.state==='原调度已停'
+export const attention=(c:Center)=>c.failed || c.state.endsWith('离线') || ['原调度已停','未配置计划','等待数据','等待条件'].includes(c.state)
 export const windowText=(c:Center)=> c.start===0 && c.end===24?'全天':String(c.start).padStart(2,'0')+':00 – '+String(c.end).padStart(2,'0')+':00'
 export const sharedWorker=(c:Center)=>['factor','training','strategy','backtest','profit'].includes(c.key)

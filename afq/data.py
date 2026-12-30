@@ -327,7 +327,8 @@ def snapshot(root, local=None, offline=False, *, feed=None, dataset=None):
         ).encode()
     )[:20]
     if dataset:
-        source = "训练子集 · "+dataset["parent"]
+        source = ("训练子集 · " + dataset["parent"] if dataset.get("parent")
+                  else "研究证据包 · " + " / ".join(dataset["center_sources"]))
         sid = digest((sid+json.dumps(dataset,sort_keys=True)).encode())[:20]
     target = root / "snapshots" / sid
     if not (target / "manifest.json").exists():

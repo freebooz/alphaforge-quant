@@ -83,27 +83,11 @@ def handle_controls(db):
 
 def metrics(db):
     accounts = budget.accounts(db)
-    runs = sql(
-        db,
-        """SELECT r.*,t.parent,t.kind,t.iteration_id FROM automation_runs r JOIN automation_tasks t
-              ON r.task_id=t.id WHERE r.status='COMPLETED' AND r.session_id IS NOT NULL AND t.result_id IS NOT NULL""",
-    ).fetchall()
-    owners = {r["agent_id"] for r in runs}
-    ids = {r["task_id"] for r in runs if r["agent_id"] == A}
-    pair = any(r["parent"] in ids and r["agent_id"] == B for r in runs)
-    dual = dict(
-        agent_a_execution_verified=A in owners,
-        agent_b_execution_verified=B in owners,
-        automatic_wakeup_verified=pair,
-        task_handover_verified=pair,
-        session_isolation_verified=pair
-        and len({r["session_id"] for r in runs}) == len(runs),
-        context_recovery_verified=False,
-        permission_isolation_verified=False,
-        duplicate_prevention_verified=False,
-        anti_cheating_verified=False,
-        budget_control_verified=False,
-    )
+    from .operational_proofs import collect
+    try:
+        dual, evidence = collect(db)
+    except (KeyError, TypeError, AttributeError, ValueError):
+        dual, evidence = {}, dict(invalid=True)
     cost = dict(
         agent_a_cost=accounts[0]["confirmed_usd"],
         agent_b_cost=accounts[1]["confirmed_usd"],
@@ -112,13 +96,23 @@ def metrics(db):
         reserved_cost=sum(r["reserved_usd"] for r in accounts),
         remaining_budget=accounts[0]["remaining_usd"],
     )
-    return dual, cost
+    return dual, cost, evidence
 
 
-def evaluate_now(db, version):
-    from afq.autonomous_evaluation import evaluate
+def evaluate_now(db, version, *, defer=False):
+    from afq.autonomous_evaluation import evaluate, finalize
 
-    result = evaluate(db, version, *metrics(db))
+    dual, cost, artifacts = metrics(db)
+    result = evaluate(db, version, dual, cost, defer=True)
+    if artifacts.get("invalid"):
+        result["invalid_evidence"].append("双 Agent 运行与签章证据不一致")
+    else:
+        # Software gate decisions are never counted as accepted investment strategies.
+        result["observations"]["agent_gates"] = artifacts
+        result["self_evolution"]["rollback_verified"] = bool(artifacts["rollback"])
+        result["evidence_references"].extend(artifacts["rollback"])
+    if not defer:
+        finalize(result)
     result["evaluation_id"] = key("EVAL")
     result["artifact_digest"] = version
     latest = sql(
@@ -230,7 +224,7 @@ def tick():
             if isinstance(db, sqlite3.Connection)
             else "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY"
         )
-        result = evaluate_now(db, version)
+        result = evaluate_now(db, version, defer=True)
         shadow = ledger_shadow.inspect(db)
     with jobs.connect() as db:
         state = lock(db)
@@ -238,6 +232,8 @@ def tick():
             return
         prev = json.loads(state["evaluation"]) if state["evaluation"] else {}
         observe(db, result)
+        from afq.autonomous_evaluation import finalize
+        finalize(result)
         if shadow:
             result["observations"]["ledger_shadow"] = ledger_shadow.schedule(
                 db, version, shadow
@@ -262,6 +258,10 @@ def tick():
                 prev.get(k) != result.get(k)
                 for k in (
                     "engineering",
+                    "current_level",
+                    "recommended_action",
+                    "investment_thresholds",
+                    "self_evolution",
                     "evaluated_version",
                     "iteration_id",
                     "veto_issues",

@@ -617,8 +617,11 @@ def test_system_review_recomputes_evidence_without_publishing(queue):
     assert task["owner"] == B and task["kind"] == "SYSTEM_REVIEW"
     assert task["path"] == gate.REVIEW and task["path"] not in gate.RULES
     checks = verify(task, task["source"], None)
-    assert checks["score"] == 0
     bad = json.loads(task["source"])
+    # Only the signed A -> B handover is demonstrated by these three completed runs.
+    passed = [item for item in bad["items"] if item["status"] == "PASSED"]
+    assert [(i["id"], i["evidence"]) for i in passed] == [("agents", "dual_agent")]
+    assert checks["score"] == 3 and checks["evidence_coverage"] == 0.03
     bad["items"][0]["weight"] += 1
     with pytest.raises(ValueError, match="INVALID_REVIEW"):
         review.verify_snapshot(encode(bad))

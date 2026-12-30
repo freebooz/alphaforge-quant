@@ -260,6 +260,7 @@ def overview(db):
         db, "SELECT paused,heartbeat FROM automation_state WHERE id=1"
     ).fetchone()
     native["evolution"] = not auto["paused"]
+    strategy = sql(db, "SELECT config,version FROM strategy_schedule WHERE id=1").fetchone()
     for key, name in NAMES.items():
         if key == "simulation":
             accounts = trade["accounts"]
@@ -298,7 +299,9 @@ def overview(db):
             or time.time() - datetime.fromisoformat(auto["heartbeat"]).timestamp() > 180
         ):
             state = "调度器离线"
-        elif not native.get(key, True) and key in ("data", "evolution"):
+        elif key == "strategy" and not native[key] and not strategy["version"] and not json.loads(strategy["config"]):
+            state = "未配置计划"
+        elif not native.get(key, True):
             state = "原调度已停"
         elif info["failed"]:
             state = "需检查"
@@ -326,11 +329,14 @@ def overview(db):
         )
     ]
     system.pop("settings")
+    from .business_health import pipeline
+    device = resources.status(jobs.ROOT)
     return dict(
+        pipeline=pipeline(db, rows, trade, device),
         **system,
         centers=rows,
         trading=trade,
         records=records,
-        resources=resources.status(jobs.ROOT),
+        resources=device,
         observed=utc(),
     )

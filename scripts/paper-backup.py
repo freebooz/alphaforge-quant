@@ -8,6 +8,9 @@ import json
 import os
 from pathlib import Path
 import secrets
+import re
+import shutil
+import sys
 import subprocess
 import tempfile
 import time
@@ -26,6 +29,12 @@ def inventory(root):
         key=p.relative_to(root).as_posix()
         if key in ('worker.json','backup-status.json'):
             continue
+        if (p.name.lower() in ('.env','credentials','credentials.json','secrets.json','.netrc')
+                or p.suffix.lower() in ('.pem','.key','.pfx','.p12','.token')):
+            raise ValueError('Sensitive file is not eligible for backup')
+        if key.startswith('inbox/'):
+            # Unverified incoming files are not part of the admitted research archive.
+            continue
         if p.is_symlink() or not (p.is_file() or p.is_dir()):
             raise ValueError('Unexpected research file type')
         if p.is_file():
@@ -42,7 +51,7 @@ root=Path('/var/lib/afq')
 with tarfile.open(fileobj=sys.stdout.buffer,mode='w|') as f:
     for p in root.rglob('*'):
         key=p.relative_to(root).as_posix()
-        if key not in ('worker.json','backup-status.json'):
+        if key not in ('worker.json','backup-status.json') and not key.startswith('inbox/'):
             if p.is_symlink() or not (p.is_dir() or p.is_file()):
                 raise ValueError('Unexpected research file type')
             f.add(p,arcname=key,recursive=False)
@@ -69,7 +78,14 @@ print(json.dumps(dict(snapshots=snapshots,runs=len(args['seals']))))
 REGISTER = """
 from afq import data,jobs
 import json,sys
-data.save(jobs.ROOT/'backup-status.json', json.load(sys.stdin))
+receipt=json.load(sys.stdin)
+path=jobs.ROOT/'backup-status.json'
+if receipt.get('failure') and path.exists():
+    receipt={**data.load(path),**receipt}
+data.save(path, receipt)
+with jobs.connect() as db:
+    jobs.audit(db,receipt.get('backup_id','paper'),'backup-failed' if receipt.get('failure') else 'backup-verified',
+               receipt.get('failure') or receipt['verified_at'])
 """
 
 
@@ -134,7 +150,10 @@ def source():
 def capture(folder, current):
     before = research_hash()
     with (folder / "ledger.dump").open("xb") as f:
-        service("db", "pg_dump", "-U", "afq", "-Fc", "afq", stdout=f)
+        # No service credentials or usable account permissions in a restored database.
+        service("db", "pg_dump", "-U", "afq", "-Fc", "--no-owner", "--no-acl",
+                "--exclude-table-data=public.ai_services", "--exclude-table-data=public.runtime_trade",
+                "afq", stdout=f)
     with (folder / "research.tar").open("xb") as f:
         service("api", "python", "-c", PACK, stdout=f)
     if before != research_hash() or current != source():
@@ -155,10 +174,39 @@ def capture(folder, current):
     return result, hashes, before
 
 
-def main():
+def retain(folder, limit=14):
+    """Only remove old, complete, scheduled snapshots created by this script."""
+    parent = folder.parent
+    if parent.resolve() != ROOT.resolve() / ".dev" / "backups" / "scheduled":
+        raise ValueError("Invalid scheduled backup destination")
+    managed = []
+    for item in parent.iterdir():
+        if (not re.fullmatch(r"paper-[0-9]{8}T[0-9]{6}Z-[a-f0-9]{8}", item.name)
+                or not item.is_dir() or item.resolve() != parent.resolve() / item.name):
+            continue
+        paths = list(item.iterdir())
+        if ({p.name for p in paths} != {"ledger.dump", "research.tar", "verification.json"}
+                or not all(p.is_file() and not p.is_symlink() for p in paths)):
+            continue
+        info = json.loads((item/"verification.json").read_text(encoding="utf8"))
+        if info.get("scheduled") is True and info.get("backup_id") == item.name:
+            managed.append(item)
+    for old in sorted(managed,reverse=True)[limit:]:
+        if old != folder:
+            for name in ("ledger.dump", "research.tar", "verification.json"):
+                (old / name).unlink()
+            old.rmdir()
+
+
+def main(scheduled=False):
     current = source()
+    if shutil.disk_usage(ROOT).free < 5 * 1024**3:
+        raise RuntimeError("Backup disk reserve below 5 GiB")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    folder = ROOT / ".dev" / "backups" / ("paper-" + stamp + "-" + uuid4().hex[:8])
+    base = ROOT / ".dev" / "backups"
+    if scheduled:
+        base = base / "scheduled"
+    folder = base / ("paper-" + stamp + "-" + uuid4().hex[:8])
     folder.parent.mkdir(parents=True, exist_ok=True)
     print("Backup directory", folder, flush=True)
     with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".staging-") as stage:
@@ -166,12 +214,23 @@ def main():
         work.mkdir()
         result, hashes, before = capture(work, current)
         work.rename(folder)
-    receipt = dict(result, backup_id=folder.name, verified_at=datetime.now(timezone.utc).isoformat())
+    receipt = dict(result, backup_id=folder.name, scheduled=scheduled,
+                   verified_at=datetime.now(timezone.utc).isoformat())
     with (folder / "verification.json").open("x", encoding="utf8") as out:
         json.dump(dict(receipt, checksums=hashes, tree=before, image=current[2]), out, indent=2)
     service("api", "python", "-c", REGISTER, input=json.dumps(receipt).encode())
+    if scheduled:
+        retain(folder)
     print("Verified", receipt)
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main("--scheduled" in sys.argv)
+    except Exception as exc:
+        failure = dict(failed_at=datetime.now(timezone.utc).isoformat(), failure=type(exc).__name__)
+        try:
+            service("api", "python", "-c", REGISTER, input=json.dumps(failure).encode())
+        except (OSError, subprocess.SubprocessError):
+            pass
+        raise

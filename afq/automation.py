@@ -479,8 +479,16 @@ async def serve(stop):
     while not stop.is_set():
         try:
             await asyncio.to_thread(tick)
+            from .research_flow import sync
+            await asyncio.to_thread(sync)
         except Exception:
             LOG.exception("automation unavailable")
+        try:
+            from .business_events import record
+            if os.getenv("AFQ_MODE", "paper") == "paper":
+                await asyncio.to_thread(record)
+        except Exception:
+            LOG.exception("business event observation failed")
         try:
             await asyncio.wait_for(stop.wait(), timeout=INTERVAL)
         except TimeoutError:

@@ -2,6 +2,7 @@
 import {onKpi} from "./workspaceActivity"
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Drawer from './Drawer.vue'
+import InvestmentGoals from './InvestmentGoals.vue'
 import Grid from './ProfitTable.vue'
 import { type Api, money, pct, when } from './research'
 
@@ -20,7 +21,7 @@ type Evaluation = {
   current_level: string; target_level: string; goal_achieved: boolean
   evaluation_time: Stamp; evaluated_version: string; recommended_action: string; next_trigger: unknown
   engineering: {
-    score: Amount; evidence_coverage: Amount; test_pass_rate: Amount; status: string
+    score: Amount; evidence_coverage: Amount; test_pass_rate: Amount; critical_test_pass_rate?: Amount; status: string
     items: { id: string; name: string; group: string; weight: number; status: string; evidence: string | null }[]
   }
   observations?: {
@@ -61,7 +62,7 @@ type Snapshot = {
   resources: { cpu_percent: Amount; gpu_percent: Amount; memory_free_mb: Amount; disk_free_mb: Amount }
 }
 
-const props = defineProps<{ api: Api; editable: boolean }>()
+const props = defineProps<{ api: Api; editable: boolean; role?:string }>()
 const labels: Record<string, string> = {
   AGENT_A: 'Agent A · 开发', AGENT_B: 'Agent B · 独立评估', INVESTMENT_AI: '投资分析 AI',
   PENDING: '待处理', READY: '就绪', CLAIMED: '已领取', RUNNING: '运行中', CHECKPOINTED: '已保存进度',
@@ -210,6 +211,7 @@ onKpi(['evolution'],()=>{if(!busy.value&&!loading.value)return refresh()})
     <p v-if="error || controlError" role="alert" class="alert">{{ error || controlError }}</p>
     <p v-else-if="message" role="status" class="notice">{{ message }}</p>
     <p v-else-if="!state" role="status">正在读取调度器和任务状态…</p>
+    <InvestmentGoals :api="api" :role="role"/>
     <template v-if="state">
       <div class="facts">
         <span>能力等级<b>{{ label(report?.current_level) }} / {{ report?.target_level ?? 'L5' }}</b></span>
@@ -299,7 +301,7 @@ onKpi(['evolution'],()=>{if(!busy.value&&!loading.value)return refresh()})
               :rows="observations.accounts.map(a=>[a.account,label(a.mode),label(a.status),cents(a.cash_cents),cents(a.pnl_cents),a.fills,a.linked_fills,a.rejected,a.model,a.version,a.strategy])"/>
           </template>
           <template v-if="report.engineering.items?.length">
-            <h3>工程验收 · 已验证项目通过率 {{ pct(report.engineering.test_pass_rate) }}</h3>
+            <h3>工程验收 · 已验证项通过率 {{ pct(report.engineering.test_pass_rate) }} · 全部必验项通过率 {{ pct(report.engineering.critical_test_pass_rate??null) }}</h3>
             <Grid :headers="['能力','验收项','权重','结论','证据或失败原因']"
               :rows="report.engineering.items.map(i=>[i.group,i.name,i.weight,verdict(i.status),i.evidence])"/>
           </template>

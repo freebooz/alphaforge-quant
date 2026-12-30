@@ -13,7 +13,10 @@ from automation import budget
 from automation.contracts import A, B, CFG
 from automation.workflow import proof, key
 
+from .investment_goals import router as targets_router
+
 router = APIRouter(prefix="/autonomous")
+router.include_router(targets_router)
 
 
 class Control(BaseModel):
@@ -109,6 +112,16 @@ def snapshot():
                 CASE WHEN count(confirmed_micros)=count(*) THEN SUM(confirmed_micros)/1000000.0 END AS confirmed_usd
                 FROM automation_usage GROUP BY day,account ORDER BY day DESC LIMIT 90"""),
         )
+
+
+@router.get("/pipeline-events")
+def pipeline_events(after: int = 0):
+    from .business_events import replay
+    with jobs.connect() as db:
+        try:
+            return replay(db, after)
+        except ValueError as exc:
+            raise HTTPException(409, "事件游标或摘要不一致") from exc
 
 
 @router.get("/evidence/{uid}")

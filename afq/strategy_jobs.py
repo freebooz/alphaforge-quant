@@ -111,6 +111,8 @@ def submit(db, plan, automatic=False, *, predecessor=None, evolution=None):
     from . import center_rights
 
     center_rights.snapshot(meta, "factor", "training", "backtest", "validation")
+    if automatic and not evolution:
+        center_rights.snapshot(meta, "automated")
     if not meta.get("point_in_time") or meta["snapshot"] != sid:
         raise ValueError("需要有逐日成分约束的研究快照")
     if meta["rows"] > 150000:
@@ -451,6 +453,7 @@ def process():
             "training",
             "backtest",
             "validation",
+            *(("automated",) if cfg.get("automatic") and not cfg.get("evolution") else ()),
         )
 
         if any(
@@ -486,6 +489,10 @@ def process():
     return True
 
 
+class ScheduleBlocked(Exception):
+    pass
+
+
 def idle():
     from .runtime_control import active
 
@@ -503,7 +510,20 @@ def idle():
             except Exception:
                 traceback.print_exc()
             with jobs.connect() as db:
-                schedule(db)
+                try:
+                    schedule(db)
+                except (ValueError, OSError, KeyError) as exc:
+                    # Do not starve unrelated queued manual work on a blocked schedule.
+                    raise ScheduleBlocked from exc
+        return process()
+    except ScheduleBlocked as exc:
+        with jobs.connect() as db:
+            issue = str(exc.__cause__)[:150] if type(exc.__cause__) is ValueError else "研究快照或配置尚未就绪"
+            last = sql(db, """SELECT note FROM audit WHERE (job_id='strategy' AND action IN ('schedule','schedule-blocked'))
+                OR action='strategy-submit'
+                ORDER BY at_utc DESC LIMIT 1""").fetchone()
+            if not last or last["note"] != issue:
+                jobs.audit(db, "strategy", "schedule-blocked", issue)
         return process()
     except Exception:
         traceback.print_exc()

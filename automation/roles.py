@@ -14,6 +14,7 @@ def grant_scheduler(db):
         "GRANT SELECT ON automation_state,automation_evidence,automation_releases TO afq_worker"
     )
     db.execute("GRANT INSERT ON automation_controls TO afq_api")
+    db.execute("GRANT SELECT,INSERT ON investment_goals,investment_reviews TO afq_api")
     password = os.getenv("AFQ_SCHEDULER_PASSWORD")
     if not password:
         return
@@ -37,7 +38,9 @@ def grant_scheduler(db):
     db.execute("""GRANT SELECT ON sim_accounts,sim_events,sim_faults,paper_stop,paper_forecasts,paper_actuals,
                 paper_days,model_registry,trial_attempts,trial_registry,run_seals,profit_evidence,profit_watch,
                 validation_reviews,historical_evidence,
-                strategy_versions,strategy_evidence,forward_plans,forward_slots,jobs,feed_choices,feed_candidates
+                strategy_versions,strategy_evidence,forward_plans,forward_slots,jobs,feed_choices,feed_candidates,
+                investment_goals,investment_reviews,forward_verdicts,validation_shadow,
+                strategy_mandates,strategy_sessions,strategy_books
                 TO afq_scheduler""")
     db.execute("GRANT INSERT ON automation_evidence,automation_events TO afq_scheduler")
     db.execute(
