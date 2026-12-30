@@ -282,7 +282,10 @@ def workbench(request: Request):
     from automation.gate import age as worker_age, current_rule
     with jobs.connect() as db:
         try:
-            age = worker_age(current_rule(db), time.time(), load(jobs.ROOT / "worker.json")["time"])
+            stamp = load(jobs.ROOT / "worker.json")["time"]
+            now = time.time()
+            age = (worker_age(current_rule(db), now, stamp)
+                   if type(stamp) in (int, float) and 0 < stamp <= now else None)
         except (OSError, ValueError, TypeError, KeyError, OverflowError, SyntaxError):
             age = None
         active = jobs.sql(

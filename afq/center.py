@@ -295,6 +295,21 @@ def historical(
     return added
 
 
+def repair_windows(first, last, gap_start, gap_end):
+    """Isolate recent gaps so a long outage cannot bury the ten-year window."""
+    start = max(date.fromisoformat(first), gap_start)
+    end = min(last, gap_end)
+    recent = (pd.Timestamp(last) - pd.DateOffset(years=10)).date()
+    # Keep existing task identifiers stable across daily scans. Only the priority
+    # changes at the rolling boundary; never split an already queued request.
+    windows = []
+    while start <= end:
+        through = min(end, start + timedelta(days=1460))
+        windows.append((str(start), str(through), through < recent))
+        start = through + timedelta(days=1)
+    yield from reversed(windows)
+
+
 def expand(db, cfg, p):
     first, today = dates(cfg["maximum"])
     from .sim_runtime import coverage
@@ -303,6 +318,7 @@ def expand(db, cfg, p):
     instruments = set(tracking["selected"] + tracking["uncovered"])
     exits = set()
     priority_gaps = {}
+    archive_revision = None
     focus_names = set(instruments)
     for stream in (
         "directory",
@@ -320,6 +336,7 @@ def expand(db, cfg, p):
             jobs.ROOT / "center", m, "coverage" if stream == "archive" else "data", True
         )
         if stream == "archive":
+            archive_revision = m["id"]
             gaps = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, "gaps", True))
             for symbol, group in gaps.groupby("ticker"):
                 priority_gaps[symbol] = group
@@ -346,7 +363,7 @@ def expand(db, cfg, p):
     names = sorted(instruments, key=lambda x: (order.get(x, len(order)), x))
     # Bounded transactions. Restart a scan if the directory or priority set changed.
     fingerprint = digest(
-        json.dumps([names, str(end), first, sorted(vendors.allowed())]).encode()
+        json.dumps([names, str(end), first, sorted(vendors.allowed()), archive_revision]).encode()
     )
     position = p.get("position", 0) if p.get("fingerprint") == fingerprint else 0
     batch = names[position : position + 128]
@@ -359,12 +376,9 @@ def expand(db, cfg, p):
         if name in priority_gaps:
             # Auxiliary observations cannot establish identity or replace the archive.
             for gap in priority_gaps[name].itertuples():
-                a = max(first, str(gap.start_day.date()))
-                b = str(gap.end_day.date())
-                while a <= b:
-                    through = min(b, str(date.fromisoformat(a) + timedelta(days=1460)))
-                    historical(db, name, a, through, 5 if name in focused else 9, mode="repair")
-                    a = str(date.fromisoformat(through) + timedelta(days=1))
+                for a, through, old in repair_windows(first, end, gap.start_day.date(), gap.end_day.date()):
+                    priority = (7 if old else 4) if name in focused else (9 if old else 6)
+                    historical(db, name, a, through, priority, mode="repair")
         if name in focused:
             historical(db, name, str(end), str(end), 2, "1Min")
             historical(db, name, str(end - timedelta(days=30)), str(end), 4, "1Hour")

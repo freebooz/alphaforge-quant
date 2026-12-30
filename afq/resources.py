@@ -115,7 +115,7 @@ def status(root):
         ),
     )
     stamp = state["time"]
-    if not isinstance(stamp, (int, float)) or not 0 < stamp <= time.time() + 5:
+    if type(stamp) not in (int, float) or not 0 < stamp <= time.time():
         state["time"] = None
     if state["collector"] != "rust" or not state["time"] or time.time() - stamp > 90:
         state.update(dict.fromkeys(readings))

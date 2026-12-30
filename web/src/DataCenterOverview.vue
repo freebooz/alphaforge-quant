@@ -3,8 +3,10 @@ import {computed,ref,shallowRef,onMounted,onUnmounted,watch} from 'vue'
 import {groups, type Api} from './research'
 import Grid from './ProfitTable.vue'
 import AssetInventory from './AssetInventory.vue'
+import AdmissionPanel from './AdmissionPanel.vue'
 import DataTrend from './DataTrend.vue'
 import './data-center.css'
+const admission=ref<InstanceType<typeof AdmissionPanel>>()
 
 import {issueText,sections,tabName} from './dataNav'
 const props=defineProps<{api:Api;openEvents:(signal:AbortSignal)=>Promise<Response>;refreshKey?:number}>()
@@ -15,7 +17,7 @@ type Snapshot={
  feed:RecordRow;providers:RecordRow[];incidents:RecordRow;open:number|null;stock:RecordRow
  valid:number|null;total:number|null;checked:number;last_commit:string|null;quarantined:number|null
  supply?:{sources:RecordRow[];push_blockers:string[];archive_download:boolean;repair_sources:string[]};archive:RecordRow|null;windows:RecordRow[];quality:RecordRow|null;weights:Record<string,number>
- uses:RecordRow[];readiness:number|null;metrics:Record<string,RecordRow>;scheduled:boolean;admitted:number;partitions:RecordRow[]
+ uses:InstanceType<typeof AdmissionPanel>['$props']['uses'];readiness:number|null;metrics:Record<string,RecordRow>;scheduled:boolean;admitted:number;partitions:RecordRow[]
 }
 const state=shallowRef<Snapshot>(),busy=ref(false),error=ref(''),trendError=ref(''),push=ref(false)
 const periods=[['15m','15分钟'],['1h','1小时'],['24h','24小时'],['7d','7天'],['30d','30天']]
@@ -256,7 +258,7 @@ onUnmounted(()=>{
    <span>有效行情 {{time(state.feed.last_valid)}} · 入库 {{time(state.last_commit)}}</span>
   </div>
   <div class="dc-gates" aria-label="业务准入">
-   <button v-for="u in state.uses" :key="u.key" class="dc-gate" :title="u.reasons.join(' · ')||'已满足当前数据要求'" @click="jump('uses')">
+   <button v-for="u in state.uses" :key="u.key" class="dc-gate" :title="u.reasons.join(' · ')||'已满足当前数据要求'" @click="admission?.openUse(u.key);jump('uses')">
     <span>{{label(u.key)}} <strong :data-state="error?'待核验':u.status">{{error?'已过期':u.status}}</strong></span>
     <small>评分 <b>{{pair(u.score,u.minimum)}}</b></small>
     <small><span>需求 {{pair(u.ok,u.required)}}</span><span>否决 {{fmt(u.veto_count)}}</span></small>
@@ -373,8 +375,8 @@ onUnmounted(()=>{
     :rows="state.partitions.map(r=>[r.stream,r.status,...['leakage','contaminated','identity_conflict','unresolved_conflicts','invalid_adjustment','unusual','invalid_actions','invalid_price','invalid_volume','duplicates','rejected','gaps'].map(k=>fmt(r.checks?.[k])),r.first,r.last,r.part_id])"/>
   </section>
   <section id="dc-uses" class="card" tabindex="-1">
-   <header><h2>业务准入与数据需求</h2><a href="#/quality?tab=uses">按用途核验 ›</a><strong>{{pct(state.readiness)}}</strong></header>
-   <Grid :headers="['业务用途','数据准入','评分','门槛','满足 / 已登记','否决项','受限原因','最近核验','数据版本','恢复条件']" :rows="state.uses.map(u=>[label(u.key),error?'已过期':u.status,fmt(u.score),u.minimum,u.required?pair(u.ok,u.required):'待核验',u.veto_count,u.reasons.join('、')||'—',time(u.checked_at),u.part_id||'待核验',u.status==='可用'?'持续满足门槛':(['risk','paper'].includes(u.key)?'确认订阅、行情有效且用途复验通过':'消除阻塞、授权及版本复验通过')])"/>
+   <header><h2>业务准入与数据需求</h2><a href="#/quality?tab=uses">按用途核验 ›</a><strong>需求满足率 {{error?'待核验':pct(state.readiness)}}</strong></header>
+   <AdmissionPanel ref="admission" :api="api" :uses="state.uses" :version="state.archive?.id" :stale="!!error" />
    <details v-if="state.supply">
     <summary>来源授权与恢复条件 · {{state.supply.repair_sources.length}} 个可补采来源</summary>
     <p>历史归档需同时满足 local 和 yahoo 的用途授权。自动下载{{state.supply.archive_download?'已就绪':'受限'}}。补采来源 {{state.supply.repair_sources.join('、')||'暂无'}}，补采结果须完成身份核对和独立复验。</p>

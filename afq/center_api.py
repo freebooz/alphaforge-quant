@@ -141,6 +141,25 @@ def audit():
     return {"checked": data.utc()}
 
 
+@router.get("/member-gaps")
+def member_gaps(version: str = Query(min_length=1, max_length=128),
+                symbol: str = Query("", max_length=24, pattern=r"^[A-Za-z0-9.\-]*$"),
+                page: int = Query(0, ge=0, le=100000)):
+    """Read-only evidence for the selected version, never a source of trade prices."""
+    from . import archive_diagnostics as diagnostics
+    import duckdb
+
+    with jobs.connect() as db:
+        part = lake.latest(db, "archive")
+    if not part or part["id"] != version:
+        raise HTTPException(409, "历史分区已变更，请刷新数据总览")
+    try:
+        report = diagnostics.inspect_archive(part)
+    except (OSError, ValueError, KeyError, TypeError, duckdb.Error) as exc:
+        raise HTTPException(503, "成分与交易日证据未通过核验，请检查归档") from exc
+    return diagnostics.page(report, symbol, page * 25)
+
+
 @router.get("/checks")
 def checks():
     with jobs.connect() as db:
