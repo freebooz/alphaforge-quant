@@ -8,8 +8,10 @@
  {
   "id": "centers",
   "group": "portal",
-  "name": "工作区选择",
-  "file": "Portal.vue"
+  "name": "工作区选择兼容入口",
+  "file": "Portal.vue",
+  "alias": true,
+  "redirect": "overview"
  },
  {
   "id": "overview",

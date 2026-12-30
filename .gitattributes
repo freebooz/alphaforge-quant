@@ -3,3 +3,4 @@
 *.rs text eol=lf
 *.py text eol=lf
 Dockerfile text eol=lf
+backups/*.tar.gpg filter=lfs diff=lfs merge=lfs -text
