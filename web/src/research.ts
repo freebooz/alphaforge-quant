@@ -166,6 +166,7 @@ export type Trace = {
 };
 export type Archive = {
   available: boolean;
+  training_restriction?: string | null;
   expected_sessions: number;
   index: { start: string; end: string; rows: number };
   members: {
@@ -202,6 +203,7 @@ export const states: Record<string, string> = {
   paused: "已暂停",
 };
 export type Snapshot = {
+  training_restriction?: string | null;
   created?: string;
   snapshot: string;
   schema?: number;

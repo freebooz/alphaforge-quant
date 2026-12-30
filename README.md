@@ -50,11 +50,11 @@ docker compose -f compose.yaml -f compose.gpu.yaml exec -T worker python -m afq.
 
 双击根目录的 [deploy.cmd](deploy.cmd)。脚本连接 Docker Desktop 的 Linux 引擎，构建镜像，执行数据库迁移，核验发布文件后打开 [量化研究总览](http://127.0.0.1:8888/)。网页和 API 共用唯一入口。训练进程、PostgreSQL 均留在容器网络。宿主机无需启动 Python 服务。
 
-通过右上角“全部页面”进入 6 个分组下的 24 个页面。可在“数据快照”选用已授权的输入，在“训练任务”设置参数，在“历史回测”切换历史模拟并追溯成交。独立的自动计划按页面标出的绑定实验运行。参见[分模块界面设计稿](docs/ui-review/v1.1/README.md)。
+登录后先选择业务中心。通过侧栏「展开全部」访问五个中心与运行总览，共 31 个页面。按 Ctrl+K 检索证券。可在「市场与证券」查询历史日线，在「行情与事件」核对分市场样本，在「数据快照」核对来源和训练限制。训练参数位于「控制面板」的模型训练栏。参见[页面清单](docs/ui/PAGE_INVENTORY.md)及[本机数据审查](docs/项目与数据审查.md)。
 
 - 本机配置 `AFQ_DEV_MODE=1` 允许本机用户无需登录查看、提交和取消研究任务。请勿将开发服务转发到外部网络。
 - 需要鉴权时使用 `AFQ_DEV_MODE=0` 与独立的 `AFQ_TOKEN`。令牌只保存在服务环境与当次网页内存。保管好 `.env`，其中还记录数据库凭据和持久卷配置。
-- 当前 Windows 会话会保持一个后台文件监听进程。源码、测试、Docker 构建输入及 Compose 配置变化稳定后自动重建。训练任务尚未结束时延后替换。构建失败保留正在使用的容器，错误写入 `.dev/release-build.log.err`。文档、构建输出、研究数据与日志的变化不触发构建。登录 Windows 后可再次双击一键部署启用监听。
+- 启用发布监听后，源码、测试、Docker 构建输入及 Compose 配置变化稳定后自动重建。运行 `.\scripts\watch.ps1 -Status` 可核对当前状态。训练任务尚未结束时延后替换。构建失败保留正在使用的容器，错误写入 `.dev/release-build.log.err`。文档、构建输出、研究数据与日志的变化不触发构建。
 
 ## 数据和复现
 
@@ -73,7 +73,7 @@ $py = '.\.venv\Scripts\python.exe'
 
 首次下载或更新时指定新的截止日并去掉 `--offline`。服务器每日发布的文件可能变化，原始文件按请求日期缓存，同一日期不会覆盖旧缓存。相同数据清单可离线复算。`history` 成功后会更新本机 `history/latest.json`。已完成的运行继续引用旧快照。使用 `--local` 可导入自备的合规 CSV 或 Parquet，不能与 `--archive` 同用。不选归档子集且不指定文件时，使用固定版本的 LEAN 小样本。
 
-完整行情、模型和生成的研究记录保存在本机，不进入 Git 或 Docker 构建上下文。关键产物包括 [50 年覆盖报告](afq-data/audits/90aebdc6efb550d21a4a/coverage.md)、[校验清单](afq-data/history/90aebdc6efb550d21a4a/manifest.json)、[实验报告](afq-data/runs/27edee3b1ad248898c1edea6b72cd738/report.md) 与 [测试记录](docs/progress.md)。
+完整行情、模型和生成的研究记录保存在本机。Compose 使用研究卷，宿主机的 `afq-data` 可能是另一套工作区。历史登记从研究卷的 `history/latest.json` 读取。上面的固定日期仅供复现实例使用，实际可用日期以对应缓存为准。归档可浏览不代表已经取得训练或回测授权。使用[只读核验脚本](scripts/audit-workspace-data.py)复查当前服务的数据量、来源和准入限制。
 
 ## 研究结果与后续行情
 

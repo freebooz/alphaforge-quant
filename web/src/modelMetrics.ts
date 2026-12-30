@@ -1,4 +1,5 @@
-import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
+import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
+import { changes } from "./workspaceActivity"
 import type { Api } from "./research"
 
 export type Cohort = {run_id:string;version:number;start:string;end:string;days:number;total:number;today:number;samples:number;mature_days:number}
@@ -27,9 +28,9 @@ export function duration(seconds?:number|null){
 }
 
 // A single in-flight request per feed. Keep the last valid observation on outages.
-export function useModelFeed<T>(api:Api,path:string,interval:(v?:T)=>number,stream?:(v?:T)=>string|undefined){
+export function useModelFeed<T>(api:Api,path:string,stream?:(v?:T)=>string|undefined){
   const value=shallowRef<T>(),error=ref("")
-  let timer=0, failures=0, stopped=false, request:AbortController|undefined, retryStream=0
+  let timer=0, failures=0, stopped=false, request:AbortController|undefined, queued=false
   async function subscribe(url:string,signal:AbortSignal,onEvent:()=>void){
     const response=await api<Response>(url,{signal,headers:{Accept:"text/event-stream"}})
     if(!response.body||!response.headers.get("content-type")?.includes("text/event-stream"))throw Error("训练推送暂不可用")
@@ -38,7 +39,7 @@ export function useModelFeed<T>(api:Api,path:string,interval:(v?:T)=>number,stre
     try{
       while(!signal.aborted){
         const part=await reader.read()
-        if(part.done)break
+        if(part.done||signal.aborted)break
         buffer+=part.value
         const messages=buffer.replaceAll("\r\n","\n").split("\n\n")
         buffer=messages.pop()||""
@@ -53,30 +54,39 @@ export function useModelFeed<T>(api:Api,path:string,interval:(v?:T)=>number,stre
     }finally{reader.cancel().catch(()=>{})}
   }
   async function refresh(){
-    if(request||stopped||document.hidden)return
+    if(stopped||document.hidden)return
+    if(request){queued=true;return}
+    queued=false
     window.clearTimeout(timer)
     request=new AbortController()
     let timeout=window.setTimeout(()=>request?.abort(),20000)
-    const url=Date.now()>=retryStream?stream?.(value.value):undefined
+    const url=stream?.(value.value)
     try{
       if(url)await subscribe(url,request.signal,()=>{
         window.clearTimeout(timeout)
         timeout=window.setTimeout(()=>request?.abort(),12000)
       })
-      else value.value=await api<T>(path,{signal:request.signal})
+      else {
+        const next=await api<T>(path,{signal:request.signal})
+        if(request.signal.aborted)return
+        value.value=next
+      }
       error.value=""; failures=0
     }catch(e){
       if(document.hidden||stopped)return
-      if(url)retryStream=Date.now()+60000
-      error.value=(value.value?"上次数据已过期 · ":"")+(url?"训练推送中断，已切换为轮询":e instanceof Error?e.message:"状态暂不可用")
-      if(!url)failures++
+      error.value=(value.value?"上次数据已过期 · ":"")+(url?"训练推送中断，正在重连":e instanceof Error?e.message:"状态暂不可用")
+      failures++
     }finally{
       request=undefined
       window.clearTimeout(timeout)
-      if(!stopped)timer=window.setTimeout(refresh,Math.min(60000,interval(value.value)*2**Math.min(failures,4)))
+      if(!stopped&&!document.hidden){
+        if(stream?.(value.value))timer=window.setTimeout(refresh,url?Math.min(30000,1000*2**Math.min(failures,5)):0)
+        else if(queued)void refresh()
+      }
     }
   }
   function visibility(){if(document.hidden){window.clearTimeout(timer);request?.abort()}else refresh()}
+  watch(changes("training","factor","data"),next=>{if(next)void refresh()})
   onMounted(()=>{refresh();document.addEventListener("visibilitychange",visibility)})
   onBeforeUnmount(()=>{stopped=true;window.clearTimeout(timer);request?.abort();document.removeEventListener("visibilitychange",visibility)})
   return {value,error,refresh}

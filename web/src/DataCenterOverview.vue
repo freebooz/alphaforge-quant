@@ -57,14 +57,14 @@ const cards=computed(()=>{
  if(!s)return []
  const f=s.feed,a=overall.value,q=s.quality,w=s.stock
  return [
-  {name:'有效覆盖证券',key:'covered',target:'assets',value:fmt(w.covered),hint:'至少1根完整日线 · 归档 '+fmt(w.target)+' 个代码'},
-  {name:'有效数据总量',key:'valid',target:'volume',value:fmt(s.valid),hint:'最新分区 · 今日新增 '+fmt(s.flow.added)},
+  {name:'归档有效覆盖证券',key:'covered',target:'assets',value:fmt(w.covered),hint:'至少 1 条完整日线 · 共 '+fmt(w.target)+' 个代码'},
+  {name:'采集分区有效记录',key:'valid',target:'volume',value:fmt(s.valid),hint:'不含独立浏览库 · 今日新增 '+fmt(s.flow.added)},
   {name:'实时采集速度',key:'rate',target:'flow',value:s.flow.rate==null?'暂无样本':fmt(s.flow.rate)+' 条/s',hint:'近60秒 · 接收 '+fmt(s.flow.rx)+' 条/s'},
   {name:'实时行情状态',key:'fresh',target:'live',value:f.status,hint:'有效 '+pct(f.ratio)+' · P95 '+ms(f.latency[1]),warn:f.alert},
   {name:'历史数据完整率',key:'complete',target:'history',value:pct(ratio(a?.observed,a?.expected)),hint:'50年成分 OHLCV · 未知 '+fmt(a?.unknown_days)+' 天',warn:a&&a.observed<a.expected},
   {name:'数据质量评分',key:'score',target:'quality',value:q?fmt(q.score)+' 分 · '+q.grade:'待核验',hint:'归档回测 · 否决 '+fmt(q?.veto.length)+' 项',warn:q&&!q.admitted},
   {name:'业务数据可用率',key:'readiness',target:'uses',value:pct(s.readiness),hint:'完全可用 '+s.uses.filter(r=>r.status==='可用').length+' / 6 个用途',warn:s.readiness!=null&&s.readiness<1},
-  {name:'待处理异常',key:'issues',target:'issues',value:fmt(s.open),hint:'任务阻塞 '+fmt(s.tasks.blocked)+' · 今日恢复 '+fmt(s.incidents.recovered),warn:!!s.open}
+  {name:'待处理事项',key:'issues',target:'issues',value:fmt(s.open),hint:'等额度 '+fmt(s.tasks.states?.quota??0)+' · 授权受限 '+fmt(s.tasks.states?.locked??0)+' · 其他 '+fmt(s.open==null?null:s.open-(s.tasks.states?.quota??0)-(s.tasks.states?.locked??0)),warn:!!s.open}
  ]
 })
 function line(key:string){
@@ -81,10 +81,13 @@ function delta(key:string){
  return (v>0?'↑ ':'↓ ')+(['fresh','complete','readiness'].includes(key)?fmt(Math.abs(v)*100)+' 个百分点':fmt(Math.abs(v)))
 }
 let controller:AbortController|undefined,alerts:AbortController|undefined,historyRequest:AbortController|undefined
-let timer=0,trendTimer=0,retry=0,destroyed=false
+import {changes} from './workspaceActivity'
+let queued=false,retry=0,destroyed=false
 const notice=ref(''),lastAlert=ref('')
 async function refresh(){
- if(busy.value||destroyed||document.hidden)return
+ if(destroyed||document.hidden)return
+ if(busy.value){queued=true;return}
+ queued=false
  busy.value=true
  controller=new AbortController()
  const timeout=window.setTimeout(()=>controller?.abort(),18000)
@@ -96,7 +99,7 @@ async function refresh(){
   state.value=d
   error.value=''
  }catch{if(!destroyed)error.value=state.value?'指标更新失败，当前显示上次有效结果，数据已过期。':'暂时无法读取监控指标，请重试。'}
- finally{clearTimeout(timeout);busy.value=false}
+ finally{clearTimeout(timeout);busy.value=false;if(queued)void refresh()}
 }
 async function trends(){
  if(destroyed||document.hidden)return
@@ -126,7 +129,7 @@ async function listen(){
     buffer=buffer.slice(buffer.lastIndexOf('\n\n')+2)
    }
   }
- }catch{/* The periodic snapshot remains active during reconnection. */}
+ }catch{/* The workspace feed still delivers collector changes during reconnection. */}
  finally{
   if(alerts===request){alerts=undefined;push.value=false}
   if(!destroyed&&!document.hidden&&!request.signal.aborted)retry=window.setTimeout(listen,12000)
@@ -140,12 +143,13 @@ function visibility(){
 }
 watch(period,()=>{points.value=[];void trends()})
 watch(()=>props.refreshKey,sync)
+watch(changes('data'),next=>{if(next)sync()})
 onMounted(()=>{
- visibility();timer=window.setInterval(refresh,5000);trendTimer=window.setInterval(trends,30000)
+ visibility()
  document.addEventListener('visibilitychange',visibility)
 })
 onUnmounted(()=>{
- destroyed=true;clearInterval(timer);clearInterval(trendTimer);clearTimeout(retry)
+ destroyed=true;clearTimeout(retry)
  document.removeEventListener('visibilitychange',visibility)
  controller?.abort();alerts?.abort();historyRequest?.abort()
 })
@@ -157,7 +161,7 @@ onUnmounted(()=>{
   <div><h1>数据管理中心</h1><small>美股 · 研究与模拟　{{state?.feed.regular?'正常交易时段':state?'非正常交易时段':'市场时段待核验'}}</small></div>
   <div class="dc-tools">
    <span v-if="state" class="dc-pill" :class="{positive:state.enabled&&!error}">{{error?'状态过期':state.enabled?'采集已启用':state.configured?'调度受限':'采集已暂停'}}</span>
-   <small>{{push?'事件推送':'定时刷新'}} · {{time(state?.as_of)}}</small>
+   <small>{{push?'事件推送':'告警推送待连接'}} · {{time(state?.as_of)}}</small>
    <button class="plain" :disabled="busy" @click="sync">{{busy?'更新中…':'刷新'}}</button>
   </div>
  </header>
@@ -220,7 +224,12 @@ onUnmounted(()=>{
   <div class="dc-split">
    <section id="dc-assets" class="card" tabindex="-1">
     <header><h2>证券与数据资产</h2><a href="#/market">市场与证券 ›</a></header>
-    <p>当前名录 {{fmt(state.stock.listed)}}　其中 ETF {{fmt(state.stock.etfs)}}　历史代码 {{fmt(state.stock.target)}}</p>
+    <p>当前名录 {{fmt(state.stock.listed)}}　其中 ETF {{fmt(state.stock.etfs)}}　归档代码 {{fmt(state.stock.target)}}</p>
+    <p v-if="state.stock.browse?.error" role="alert">{{state.stock.browse.error}}</p>
+    <template v-else-if="state.stock.browse">
+     <p>美股历史浏览库　<strong>{{fmt(state.stock.browse.instruments)}}</strong> 个代码 · {{fmt(state.stock.browse.rows)}} 条日线</p>
+     <small>截至 {{state.stock.browse.last}}。仅供查询，与研究归档重叠，未合并计数。</small>
+    </template>
     <label v-if="state.stock.pools.length">证券池　<select v-model="pool"><option v-for="p in state.stock.pools" :key="p.name">{{p.name}}</option></select></label>
     <p v-if="poolView">有完整日线的代码 {{pair(poolView.covered,poolView.target)}}　未匹配 {{fmt(poolView.unknown)}}　区间完整率 {{pct(ratio(poolView.full,poolView.expected))}}</p>
     <small>按代码在归档首尾观测区间统计，跨期身份和授权另行核验。</small>
@@ -256,7 +265,7 @@ onUnmounted(()=>{
     <progress v-if="state.tasks.backfill.planned" :max="state.tasks.backfill.planned" :value="state.tasks.backfill.done"/>
     <small>剩余时间 {{state.tasks.backfill.eta_s==null?'暂不可估算':duration(state.tasks.backfill.eta_s)}} · 近15分钟速度估算</small>
    </div>
-   <Grid :headers="['采集任务','状态','尝试','说明','最近检查','下次调度']" :rows="state.tasks.problems.map((t:RecordRow)=>[t.key_id,label(t.state),t.attempts,t.message||'—',time(t.checked),t.due?time(t.due*1000):'—'])"/>
+   <Grid :headers="['采集任务','状态','尝试','说明','最近检查','下次调度']" :rows="state.tasks.problems.map((t:RecordRow)=>[t.key_id,label(t.state),t.attempts,t.state==='quota'?'等待额度恢复后自动调度':t.message||'—',time(t.checked),t.due?time(t.due*1000):'—'])"/>
   </section>
   <section class="card" id="dc-providers" tabindex="-1">
    <header><h2>数据源健康与额度</h2><small>本地预算 · 每日 UTC 重置 · 供应商实际余额未知</small></header>

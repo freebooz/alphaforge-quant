@@ -185,6 +185,12 @@ def change(db, actor, version, action, key="", settings=None, preset=""):
     finish_drain(db)
 
 
+def collection_note(task, message):
+    if task == "archive" and message == "FileNotFoundError":
+        return "本地缺少历史归档，等待检查下载配置与授权"
+    return message
+
+
 def queue_info(db, key):
     now = time.time()
     if key == "data":
@@ -218,7 +224,8 @@ def queue_info(db, key):
     ).fetchone()
     return dict(counts) | dict(
         task=last["id"] if last else "",
-        note=last["note"] if last else "",
+        task_state=last["state"] if last else "",
+        note=collection_note(last["id"], last["note"]) if last and key == "data" else last["note"] if last else "",
         progress=last["progress"] if last else None,
         stamp=last["stamp"] if last else "",
         failed=bool(

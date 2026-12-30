@@ -1,0 +1,345 @@
+{
+  "as_of": "2026-12-29T16:24:51.871754+00:00",
+  "mode": "paper",
+  "tables": {
+    "market_partitions": 0,
+    "center_parts": 17,
+    "center_reviews": 17,
+    "center_tasks": 48,
+    "jobs": 0,
+    "model_registry": 0,
+    "factor_studies": 0,
+    "strategy_runs": 0,
+    "historical_runs": 0,
+    "validation_reviews": 0,
+    "sim_accounts": 0,
+    "paper_accounts": 0,
+    "automation_runs": 0
+  },
+  "tasks": [
+    {
+      "provider": "bls",
+      "state": "ok",
+      "n": 4
+    },
+    {
+      "provider": "cboe",
+      "state": "locked",
+      "n": 2
+    },
+    {
+      "provider": "fed",
+      "state": "locked",
+      "n": 1
+    },
+    {
+      "provider": "local",
+      "state": "ok",
+      "n": 1
+    },
+    {
+      "provider": "nasdaq",
+      "state": "locked",
+      "n": 2
+    },
+    {
+      "provider": "sec",
+      "state": "locked",
+      "n": 1
+    },
+    {
+      "provider": "treasury",
+      "state": "ok",
+      "n": 11
+    },
+    {
+      "provider": "treasury",
+      "state": "quota",
+      "n": 26
+    }
+  ],
+  "incidents": [
+    {
+      "state": "repair",
+      "reason": "历史缺口",
+      "n": 1
+    }
+  ],
+  "current": {
+    "streams": 17,
+    "unverified": [],
+    "rows": 10607374
+  },
+  "providers": [
+    "bls",
+    "treasury"
+  ],
+  "history": {
+    "snapshot": "1aff71116a6e847bbc63",
+    "sessions": 12604,
+    "members": {
+      "tickers": 1607,
+      "observed": 6312671,
+      "end": "2026-12-24",
+      "full_ohlcv": 3407740,
+      "excluded": 1611,
+      "missing": 148
+    },
+    "windows": [
+      {
+        "years": 1,
+        "first": "2025-12-29",
+        "last_complete": "2026-12-24",
+        "days": 251,
+        "complete": 240,
+        "unknown_days": 1,
+        "expected": 125755,
+        "records": 125746,
+        "priced": 125746,
+        "latest": "2026-12-24",
+        "observed": 125745,
+        "scope": "历史指数成分 · 非全市场"
+      },
+      {
+        "years": 5,
+        "first": "2021-12-29",
+        "last_complete": "2026-12-24",
+        "days": 1254,
+        "complete": 1216,
+        "unknown_days": 1,
+        "expected": 630467,
+        "records": 630433,
+        "priced": 630431,
+        "latest": "2026-12-24",
+        "observed": 630430,
+        "scope": "历史指数成分 · 非全市场"
+      },
+      {
+        "years": 10,
+        "first": "2016-12-29",
+        "last_complete": "2026-12-24",
+        "days": 2512,
+        "complete": 2421,
+        "unknown_days": 1,
+        "expected": 1265771,
+        "records": 1265683,
+        "priced": 1265681,
+        "latest": "2026-12-24",
+        "observed": 1265677,
+        "scope": "历史指数成分 · 非全市场"
+      },
+      {
+        "years": 20,
+        "first": "2006-12-29",
+        "last_complete": "2026-12-24",
+        "days": 5029,
+        "complete": 2465,
+        "unknown_days": 1,
+        "expected": 2526432,
+        "records": 2526292,
+        "priced": 2526290,
+        "latest": "2026-12-24",
+        "observed": 2473285,
+        "scope": "历史指数成分 · 非全市场"
+      },
+      {
+        "years": 30,
+        "first": "1996-12-29",
+        "last_complete": "2026-12-24",
+        "days": 7546,
+        "complete": 2465,
+        "unknown_days": 1,
+        "expected": 3784930,
+        "records": 3784782,
+        "priced": 3784750,
+        "latest": "2026-12-24",
+        "observed": 3294235,
+        "scope": "历史指数成分 · 非全市场"
+      },
+      {
+        "years": 50,
+        "first": "1976-12-29",
+        "last_complete": "2026-12-24",
+        "days": 12603,
+        "complete": 2465,
+        "unknown_days": 1,
+        "expected": 6313430,
+        "records": 6313282,
+        "priced": 6311671,
+        "latest": "2026-12-24",
+        "observed": 3407740,
+        "scope": "历史指数成分 · 非全市场"
+      }
+    ]
+  },
+  "archive": {
+    "first": "1976-12-29",
+    "last": "2026-12-24",
+    "rows": 10570710,
+    "securities": 1850,
+    "zero": 828,
+    "full": 6175134,
+    "expected": 10587622,
+    "missing": 4412488,
+    "gaps": 13563
+  },
+  "admission": {
+    "factor": {
+      "admitted": false,
+      "veto": [
+        "用途未授权",
+        "日线缺口待补采",
+        "证券身份待核验"
+      ],
+      "score": 21.6648,
+      "minimum": 90
+    },
+    "training": {
+      "admitted": false,
+      "veto": [
+        "用途未授权",
+        "日线缺口待补采",
+        "证券身份待核验"
+      ],
+      "score": 21.6648,
+      "minimum": 95
+    },
+    "backtest": {
+      "admitted": false,
+      "veto": [
+        "用途未授权",
+        "日线缺口待补采",
+        "证券身份待核验"
+      ],
+      "score": 21.6648,
+      "minimum": 95
+    },
+    "validation": {
+      "admitted": false,
+      "veto": [
+        "用途未授权",
+        "日线缺口待补采",
+        "证券身份待核验"
+      ],
+      "score": 21.6648,
+      "minimum": 95
+    },
+    "paper": {
+      "admitted": false,
+      "veto": [
+        "用途未授权",
+        "日线缺口待补采",
+        "证券身份待核验",
+        "无可用实时证据"
+      ],
+      "score": 21.6648,
+      "minimum": 98
+    },
+    "risk": {
+      "admitted": false,
+      "veto": [
+        "用途未授权",
+        "日线缺口待补采",
+        "证券身份待核验",
+        "无可用实时证据"
+      ],
+      "score": 21.6648,
+      "minimum": 98
+    }
+  },
+  "snapshots": [
+    {
+      "snapshot": "277f3eaacba39d1b16c8",
+      "start": "2010-01-04",
+      "end": "2026-12-24",
+      "rows": 21355,
+      "forward_eligible": false,
+      "received_verified": false
+    }
+  ],
+  "browse": {
+    "snapshot": "259e7a12b19dc536f034",
+    "imported": "2026-12-29T15:45:08.670475+00:00",
+    "instruments": 11230,
+    "first": "1962-01-02",
+    "last": "2026-12-24",
+    "rows": 42931980,
+    "full": 37314680,
+    "gaps": 1708718,
+    "partitions": 17283,
+    "training_eligible": false,
+    "historical_evidence": false
+  },
+  "samples": [
+    {
+      "basis": "raw",
+      "count": 243,
+      "feed": "bao",
+      "first": "2025-12-25",
+      "freq": "1d",
+      "last": "2026-12-25",
+      "market": "CN",
+      "symbol": "000001.SZ"
+    },
+    {
+      "basis": "qfq",
+      "count": 48,
+      "feed": "bao",
+      "first": "2026-12-25 09:35",
+      "freq": "5m",
+      "last": "2026-12-25 15:00",
+      "market": "CN",
+      "symbol": "000001.SZ"
+    },
+    {
+      "basis": "raw",
+      "count": 243,
+      "feed": "bao",
+      "first": "2025-12-25",
+      "freq": "1d",
+      "last": "2026-12-25",
+      "market": "CN",
+      "symbol": "600519.SH"
+    },
+    {
+      "basis": "raw",
+      "count": 714,
+      "feed": "sina",
+      "first": "2026-12-23 09:31",
+      "freq": "1m",
+      "last": "2026-12-25 15:00",
+      "market": "CN",
+      "symbol": "600519.SH"
+    },
+    {
+      "basis": "raw",
+      "count": 243,
+      "feed": "sina",
+      "first": "2025-12-25",
+      "freq": "1d",
+      "last": "2026-12-25",
+      "market": "CN",
+      "symbol": "920001.BJ"
+    },
+    {
+      "basis": "raw",
+      "count": 41,
+      "feed": "sina",
+      "first": "2026-12-25 09:35",
+      "freq": "5m",
+      "last": "2026-12-25 15:00",
+      "market": "CN",
+      "symbol": "920001.BJ"
+    },
+    {
+      "basis": "vendor",
+      "count": 600,
+      "feed": "trial",
+      "first": "2026-12-23 09:30",
+      "freq": "1m",
+      "last": "2026-12-24 12:59",
+      "market": "US",
+      "symbol": "AAPL"
+    }
+  ]
+}

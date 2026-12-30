@@ -120,6 +120,12 @@ html,body,#app {width:100%;height:100%;margin:0;overflow:hidden}
 .af-tiles {
   display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(12px,1.15vw,22px);
 }
+.af-activity,.af-activity-tile{display:flex;align-items:center;gap:8px;color:var(--dq-text-secondary);font-size:var(--dq-small);font-variant-numeric:tabular-nums}
+.af-activity{margin:0 0 12px;color:var(--dq-text-link)}
+.af-activity span{color:var(--dq-text-tertiary);margin-left:8px}
+.af-activity-tile{flex-wrap:wrap;border-block:1px solid var(--dq-border-card);margin:0 var(--inset) 6px;padding:10px 0;justify-content:space-between}
+.af-activity-tile b{color:var(--dq-success)}
+.af-activity-tile b.warn{color:var(--dq-warning)}
 .af-center {
   --inset:clamp(16px,1.45vw,28px);
   position:relative;min-width:0;

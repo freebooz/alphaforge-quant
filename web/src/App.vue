@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { provideNumbers, timeNo } from "./display"
-import {computed, ref, onMounted, onBeforeUnmount} from 'vue'
+import {computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
+import CenterActivity from './CenterActivity.vue'
+import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
 import ModuleCenter from './ModuleCenter.vue'
 import DataCenterOverview from './DataCenterOverview.vue'
@@ -51,6 +53,14 @@ const emit=defineEmits<{home:[];logout:[];expired:[]}>()
 const workspaceMenu=ref<InstanceType<typeof WorkspaceMenu>>()
 const contentArea=ref<HTMLElement>()
 const online=ref(false),busy=ref(false),error=ref("")
+const {status:feedStatus,snapshot:live}=useActivity()
+const liveOps=computed(()=>live.value?.resources||ops.value)
+watch(changes('training'),next=>{
+ if(next&&online.value&&!standalone.value)requestRefresh()
+})
+watch(()=>live.value?.trading.stop,stop=>{
+ if(stop&&(!risk.value||stop.version>=risk.value.version))risk.value=stop
+})
 const lifetime=new AbortController()
 function authHeaders(): Record<string,string> {
  return props.token ? {Authorization:"Bearer "+props.token} : {}
@@ -201,7 +211,7 @@ async function fullscreen(){
 }
 function onFullscreen(){wall.value=!!document.fullscreenElement}
 function resume(){
- if(!document.hidden && online.value)guard(refresh)
+ if(!document.hidden && online.value)requestRefresh()
 }
 onMounted(()=>{
  route()
@@ -225,6 +235,7 @@ onBeforeUnmount(()=>{
     @fullscreen="guard(fullscreen)"/>
   <main class="dq-workspace terminal" ref="contentArea" tabindex="0" aria-label="中心内容"
     :class="{wall,overview:page==='overview'}">
+  <CenterActivity v-if="online" :key="group.icon" :icon="page==='runtime'?'grid':group.icon"/>
   <RuntimeControl v-if="online&&workbench&&['runtime','account','signals','journal'].includes(page)"
     ref="runtimeBar" :api="api" :role="workbench.role" :page="page" :section="panelSection"
     @trading="trading=$event" @refresh="guard(refresh)" v-slot="{tab,offline:unavailable,runtime}">
@@ -253,10 +264,11 @@ onBeforeUnmount(()=>{
       <label>年度运营费（美元） <input aria-label="年度增量运营费" v-model="annualCost" inputmode="numeric" placeholder="未登记" size="9" maxlength="9" pattern="[0-9]{1,9}"/></label>
       <label v-if="!selected&&history?.available"><input type="checkbox" v-model="useArchive"/> 归档子集</label>
       <label v-if="!selected&&(!history?.available||!useArchive)"><input type="checkbox" v-model="offline"/> 仅用缓存</label>
-      <button :disabled="busy||!!active||!!cost&&cost>100000000" :title="active?'已有训练任务进行中':busy?'正在处理请求':cost!=null&&cost>100000000?'年度增量运营费超出允许范围':'启动实验'">启动实验</button>
+      <button :disabled="busy||!!active||!!cost&&cost>100000000||!!(!selected&&useArchive&&history?.training_restriction)" :title="active?'已有训练任务进行中':busy?'正在处理请求':cost!=null&&cost>100000000?'年度增量运营费超出允许范围':'启动实验'">启动实验</button>
      </form>
      <p v-else>需要研究权限才能提交新任务。</p>
-     <p v-if="!selected"><small>{{history?.available&&useArchive?'使用历史归档的预选研究池。':'使用 LEAN（引擎示例）样本。'}} 启动时冻结参数，已有结果不受影响。</small></p>
+     <p v-if="!selected&&useArchive&&history?.training_restriction" class="notice">归档仅供浏览，{{history.training_restriction}}。<a href="#/sources" class="link">核对数据来源</a></p>
+     <p v-else-if="!selected"><small>{{history?.available&&useArchive?'使用历史归档的预选研究池。':'使用 LEAN（引擎示例）样本。'}} 启动时冻结参数，已有结果不受影响。</small></p>
     </section>
     <section class="card training-form"><h2>实验队列</h2><div v-if="active" class="row"><strong>{{states[active.state]}} · {{active.note}}</strong><button v-if="editable" class="plain" :disabled="busy" @click="guard(()=>stop(active!.id))">取消任务</button></div>
      <p>{{network?'V5 核验 1、3、5、10、20、60、120、250 日预测，至少需要 2100 个交易日。相同快照与配置复用已登记任务。':'兼容训练核验 1、3、5、10、20、60 日预测，至少需要 1437 个交易日。'}} 恢复前会核验最近完整轮次的检查点。</p>
@@ -295,9 +307,9 @@ onBeforeUnmount(()=>{
     <DataCenterOverview v-if="page==='data-center'" :api="api" :open-events="openDataEvents"/>
     <SimulationCenter v-else-if="page==='trading-center'" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>
     <ValidationDashboard v-else-if="page==='validation-center'" :api="api"/>
-    <ModuleCenter v-else-if="centerPages.has(page)&&page!=='model-center'" :group="group" :jobs="jobs" :report="report" :ops="ops" :risk="risk"/>
+    <ModuleCenter v-else-if="centerPages.has(page)&&page!=='model-center'" :group="group" :jobs="jobs" :report="report" :ops="liveOps" :risk="risk"/>
     <IndependentCenter v-if="page==='validation-center'" :api="api"/>
-    <ModelCenterV5 v-if="page==='model-center'" :key="report?.run_id" :report="report" :api="api" :ops="ops" :completed="success" @open="id=>guard(()=>openReport(id))"/>
+    <ModelCenterV5 v-if="page==='model-center'" :key="report?.run_id" :report="report" :api="api" :ops="liveOps" :completed="success" @open="id=>guard(()=>openReport(id))"/>
     <StrategyCenter v-if="page==='strategy'" :key="studyId+panelSection" :api="api" :editable="editable" :seed="selected" :initial-study="studyId" :section="panelSection"/>
     <StrategyContinuous v-if="page==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable"/>
     <ModelTrainingLive v-if="page==='jobs'" :api="api" compact/>
@@ -306,7 +318,7 @@ onBeforeUnmount(()=>{
      <JobsTable :jobs="jobs" :rid="report?.run_id" @open="id=>guard(()=>inspect(id))"/>
     </section>
     <DataWorkbench v-if="group.icon==='data'&&!centerPages.has(page)" :key="page" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
-    <Operations v-else-if="group.icon==='panel'&&!centerPages.has(page)" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="ops" @open="id=>guard(()=>inspect(id))"/>
+    <Operations v-else-if="group.icon==='panel'&&!centerPages.has(page)" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="liveOps" @open="id=>guard(()=>inspect(id))"/>
     <FactorLab v-else-if="page==='factors'" :api="api" :editable="editable"/>
     <ProfitCenter v-else-if="page==='profit'" :api="api" :editable="editable"/>
     <template v-else-if="page==='plan'">
@@ -350,7 +362,7 @@ onBeforeUnmount(()=>{
   </div>
   </main>
   <footer class="wrap dq-footer">
-    <span class="dq-feed" role="status" :class="{subscribed:online&&!error}">{{error?'请求异常':busy?'正在更新':online?'已连接':'正在连接'}}</span>
+    <span class="dq-feed" role="status" :class="{subscribed:online&&!error&&feedStatus==='已连接'}">{{error?'请求异常':busy?'正在更新':online?feedStatus:'正在连接'}}</span>
     <span class="dq-clock">美股交易日 · 纽约时间</span>
     <span class="dq-mode"><Icon name="lock"/>{{environment==='paper'?'模拟环境':'研究环境'}} · 实盘关闭</span>
     <StudioCopyright class="dq-copyright"/>

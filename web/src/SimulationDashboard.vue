@@ -68,7 +68,7 @@ const rows=computed(()=>props.live.limits.filter((_,i)=>expanded.value||[0,1,4,5
 const flow=computed(()=>[['预测信号', 'predicted'],['调仓机会','opportunities'],['风控通过','approved'],['已受理','submitted'],['已成交','filled']])
 const risks=computed(()=>Object.entries(props.live.positions).filter(([,p])=>p.floor>0&&p.mark<=p.floor*1.03).map(([s])=>s))
 const streams=computed(()=>Object.entries(analysis.value?.streams??{}).map(([key,v])=>key.toUpperCase()+(v.connected?' 已连接':' 断开')).join(' · '))
-let timer=0,gen=0
+let gen=0
 let current:AbortController|undefined
 async function refresh(clear=false){
  const id=++gen
@@ -85,8 +85,8 @@ async function refresh(clear=false){
 }
 watch([period,start,end],()=>refresh(true))
 watch(()=>[props.refreshKey,props.live.day,props.live.last_review,props.live.latest_mark?.at,props.live.closed,props.live.funnel.pending].join('/'),()=>refresh())
-onMounted(()=>{refresh();timer=window.setInterval(()=>{if(!document.hidden)refresh()},30000)})
-onBeforeUnmount(()=>{gen++;current?.abort();clearInterval(timer)})
+onMounted(()=>refresh())
+onBeforeUnmount(()=>{gen++;current?.abort()})
 </script>
 <template>
 <div class="sim-dashboard" :class="{offline:stale}">

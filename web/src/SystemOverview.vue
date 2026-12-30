@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {computed, onBeforeUnmount, onMounted, ref} from 'vue'
+import {computed, onBeforeUnmount, onMounted, ref,watch} from 'vue'
+import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
 import {groups, money, pct, tone, when, type Api, type GlobalRisk, type Job, type Ops} from './research'
 import {stateNames, tradeNames, type Runtime} from './runtime'
@@ -51,7 +52,8 @@ const keys=Object.keys(sources) as Key[]
 const readings=ref<Partial<Source>>({})
 const checks=ref<Partial<Record<Key,{busy:boolean;failed:boolean;time?:string}>>>({})
 const lifecycle=new AbortController()
-let timer:number
+const feed=useActivity()
+const pending=new Set<Key>()
 // Each source owns its request and timeout. A slow account must not hold up the other centers.
 async function accounts(signal:AbortSignal){
  const directory=await props.api<{accounts:Account[]}>('simulation',{signal})
@@ -65,30 +67,40 @@ async function accounts(signal:AbortSignal){
 }
 async function sample(key:Key){
  const previous=checks.value[key]
- if(previous?.busy)return
+ if(previous?.busy){pending.add(key);return}
  checks.value[key]={failed:false,...previous,busy:true}
  const signal=AbortSignal.any([lifecycle.signal,AbortSignal.timeout(9000)])
  let failed=false
  try{
   const value=key==='simulation'?await accounts(signal):await props.api<Source[Key]>(sources[key][0],{signal})
   if(value==null)throw Error('empty response')
-  if(!lifecycle.signal.aborted)readings.value={...readings.value,[key]:value}
+  if(!lifecycle.signal.aborted && !(key==='runtime'&&feed.snapshot.value))readings.value={...readings.value,[key]:value}
  }catch{
   failed=true
-  delete readings.value[key]
+  if(key!=='runtime'||!feed.snapshot.value)delete readings.value[key]
  }finally{
-  checks.value[key]={busy:false,failed,time:new Date().toISOString()}
+  if(key!=='runtime'||!feed.snapshot.value)checks.value[key]={busy:false,failed,time:new Date().toISOString()}
+  if(pending.delete(key)&&!lifecycle.signal.aborted&&!document.hidden)void sample(key)
  }
 }
-function refresh(){if(!document.hidden)keys.forEach(sample)}
+function refresh(){if(!document.hidden)keys.filter(k=>k!=='runtime'||!feed.snapshot.value).forEach(sample)}
+watch([feed.snapshot,feed.status],([value,state])=>{
+ if(value){
+  readings.value.runtime=value
+  checks.value.runtime={busy:false,failed:state!=='已连接',time:value.observed}
+ }
+},{immediate:true})
+for(const group of modules){
+ watch(changes(...group.units),value=>{
+  if(value&&!document.hidden)group.sources.forEach(sample)
+ })
+}
 onMounted(()=>{
  refresh()
- timer=window.setInterval(refresh,10000)
  document.addEventListener('visibilitychange',refresh)
 })
 onBeforeUnmount(()=>{
  lifecycle.abort()
- clearInterval(timer)
  document.removeEventListener('visibilitychange',refresh)
 })
 const label:Record<string,string>={
@@ -130,6 +142,7 @@ const cards=computed(()=>modules.map(module=>{
  const running=units.some(c=>c.running>0)
  const waiting=units.some(c=>c.waiting>0)
  const concerns:string[]=[]
+ for(const c of units)if(c.state.endsWith('离线')||c.state==='原调度已停')concerns.push(c.name+' · '+c.state)
  const metrics:[string,string][]=[]
  switch(module.id){
   case 'data-center':{
@@ -211,7 +224,7 @@ const cards=computed(()=>modules.map(module=>{
    <span>{{props.environment==='paper'?'模拟环境':props.environment==='research'?'研究环境':'环境待核验'}}</span>
    <span>运行 {{count(rt?.centers.reduce((n,c)=>n+c.running,0))}} · 排队 {{count(rt?.centers.reduce((n,c)=>n+c.waiting,0))}}</span>
    <span>系统采样 {{rt?.observed?when(rt.observed):'—'}}</span>
-   <small>每 10 秒自动更新</small>
+   <small>运行推送 · {{feed.status.value}}</small>
   </div>
   <div class="overview-center-grid">
    <article v-for="card in cards" :key="card.id" class="card overview-center" :data-center="card.id" :aria-busy="card.checking" :aria-label="card.name" :class="card.level">

@@ -347,12 +347,27 @@ def dynamic_day(day: str, as_of: str, size: int | None = None):
         raise HTTPException(409, "动态样本不可用，请核对日期、股票池或摘要") from None
 
 
+def training_restriction(meta=None):
+    """Explain known source restrictions. Submission still checks all lineage and quality."""
+    from . import center_rights
+
+    try:
+        purposes = ("training", "factor", "validation")
+        if meta is None:
+            center_rights.archive(*purposes)
+        else:
+            center_rights.check_manifest(meta, *purposes)
+    except (ValueError, TypeError, KeyError, AttributeError):
+        return "训练、因子或验证用途未获完整授权"
+    return None
+
+
 @api.get("/history")
 def history():
     path = jobs.ROOT / "history" / "latest.json"
     if not path.is_file():
         return {"available": False}
-    return dict(available=True, **load(path))
+    return dict(load(path), available=True, training_restriction=training_restriction())
 
 
 @api.get("/quality-issues")
@@ -683,6 +698,7 @@ def snapshots():
                 "quality",
             )
         }
+        | {"training_restriction": training_restriction(m)}
         for m in map(load, manifests[:50])
     ]
 

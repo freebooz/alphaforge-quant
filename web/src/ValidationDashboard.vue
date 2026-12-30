@@ -37,13 +37,12 @@ const visible=computed(()=>rows.value.slice((currentPage.value-1)*pageSize,curre
 watch([search,filter,state,onlyAlerts],()=>currentPage.value=1)
 watch(pages,n=>currentPage.value=Math.min(n,currentPage.value))
 
-let timer:number, pending:AbortController|undefined
-function schedule(){
-  clearTimeout(timer)
-  timer=window.setTimeout(()=>refresh(true),data.value?.summary.running?5000:15000)
-}
-async function refresh(poll=false){
-  if(poll&&(document.hidden||loading.value)){schedule();return}
+import {changes} from './workspaceActivity'
+let pending:AbortController|undefined, queued=false
+async function refresh(background=false){
+  if(background&&document.hidden)return
+  if(background&&loading.value){queued=true;return}
+  queued=false
   pending?.abort()
   const request=new AbortController()
   pending=request
@@ -74,7 +73,7 @@ async function refresh(poll=false){
     }
   }finally{
     clearTimeout(deadline)
-    if(request===pending){loading.value=false;schedule()}
+    if(request===pending){loading.value=false;if(queued)void refresh(true)}
   }
 }
 function change(scope:'env'|'source'|'key'|'window'){
@@ -95,10 +94,10 @@ function focus(o:Observation){
   change('key')
   document.getElementById('validation-summary')?.scrollIntoView({block:'start'})
 }
-function visibility(){if(!document.hidden)refresh(true)}
+watch(changes('strategy','backtest','profit','simulation','training'),next=>{if(next)void refresh(true)})
 watch(()=>props.refreshKey,()=>refresh())
-onMounted(()=>{refresh();document.addEventListener('visibilitychange',visibility)})
-onBeforeUnmount(()=>{const prev=pending;pending=undefined;prev?.abort();clearTimeout(timer);document.removeEventListener('visibilitychange',visibility)})
+onMounted(()=>refresh())
+onBeforeUnmount(()=>{const prev=pending;pending=undefined;prev?.abort()})
 
 const cards=computed(()=>{
   const s=data.value

@@ -2,8 +2,10 @@
 import {onBeforeUnmount,onMounted,ref,watch} from "vue"
 import type {Api} from "./research"
 import Drawer from "./Drawer.vue"
+import EquityHistory from "./EquityHistory.vue"
+import { securityName, venue, type EquityList, type EquitySelection } from "./equities"
 
-type Security={code:string;name?:string;exchange?:string;identity_status:string;first_day?:string;last_day?:string;priced_days?:number}
+type Security={code:string;name?:string;exchange?:string;identity_status:string;first_day?:string;last_day?:string;priced_days?:number;history?:EquitySelection}
 type Detail={membership:unknown[];events:unknown[];gaps:{start_day:string;end_day:string;missing:number}[]}
 const props=defineProps<{api:Api}>()
 const input=ref<HTMLInputElement>()
@@ -32,8 +34,21 @@ watch([term,open], async ([query,visible],_,cleanup)=>{
  cleanup(()=>req.abort())
  busy.value=true
  try{
-  const data=await props.api<{items:Security[]}>("center/coverage?q="+encodeURIComponent(query)+"&page=0",{signal:req.signal})
-  if(!req.signal.aborted)matches.value=data.items
+  const q=encodeURIComponent(query)
+  const [coverage,history]=await Promise.allSettled([
+   props.api<{items:Security[]}>("center/coverage?q="+q+"&page=0",{signal:req.signal}),
+   props.api<EquityList>("center/equities?q="+q+"&size=8",{signal:req.signal})
+  ])
+  if(req.signal.aborted)return
+  const rows=coverage.status==="fulfilled"?coverage.value.items:[]
+  if(history.status==="fulfilled"&&history.value.summary){
+   const snapshot=history.value.summary.snapshot
+   const archived=history.value.items.map(item=>({
+    code:item.code,name:securityName(item),exchange:venue(item.exchange),identity_status:"历史日线 · "+item.last,history:{item,snapshot}
+   }))
+   matches.value=[...archived,...rows].sort((a,b)=>Number(b.code===query.toUpperCase())-Number(a.code===query.toUpperCase()))
+  }else matches.value=rows
+  if(coverage.status==="rejected"||history.status==="rejected")error.value="部分来源暂不可用，请稍后重试"
  }catch{
   if(!req.signal.aborted) error.value="证券查询失败，请重试"
  }finally{
@@ -51,6 +66,7 @@ async function choose(row:Security){
  error.value=""
  detail.value=undefined
  detailsRequest?.abort()
+ if(row.history)return
  const req=detailsRequest=new AbortController()
  try{
   const result=await props.api<Detail>("center/detail?symbol="+encodeURIComponent(row.code),{signal:req.signal})
@@ -78,15 +94,17 @@ function step(by:number){
     <kbd>Ctrl K</kbd>
     <div v-if="open" class="af-pop" id="af-matches" role="listbox">
       <small v-if="!term">输入证券代码或名称检索</small>
-      <small v-else-if="busy">检索中…</small><small v-else-if="error">{{error}}</small>
-      <small v-else-if="!matches.length">未找到证券</small>
+      <small v-else-if="busy">检索中…</small>
+      <small v-else-if="!matches.length&&!error">未找到证券</small>
+      <small v-if="error">{{error}}</small>
       <button v-for="(r,i) in matches" :key="i" :id="'af-opt-'+i" class="af-result" role="option"
         :aria-selected="index===i" @mousedown.prevent @click="choose(r)">
         <strong>{{r.code}}　{{r.name}}</strong><small>{{r.exchange}} {{r.identity_status}}</small>
       </button>
     </div>
   </div>
-  <Drawer v-if="chosen" :title="chosen.code+' · 证券详情'" @close="closeDetail">
+  <EquityHistory v-if="chosen?.history" :api="api" :selection="chosen.history" @close="closeDetail"/>
+  <Drawer v-else-if="chosen" :title="chosen.code+' · 证券详情'" @close="closeDetail">
     <h3>{{chosen.name || chosen.code}}</h3>
     <p>{{chosen.exchange}}　{{chosen.identity_status}}</p>
     <p v-if="chosen.first_day">{{chosen.first_day.slice(0,10)}} 至 {{chosen.last_day?.slice(0,10)}} · {{chosen.priced_days}} 个交易日</p>

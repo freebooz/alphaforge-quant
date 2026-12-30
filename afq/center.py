@@ -105,6 +105,16 @@ def plan(db, cfg):
                 (today.year - year) * 60,
             )
     queue(db, "archive", "local", dict(start=first), 3, DAY)
+    # Wake only a previously missing local input. Never bypass quota or a lease.
+    if (jobs.ROOT / "history/latest.json").is_file():
+        jobs.sql(
+            db,
+            """UPDATE center_tasks SET state='queued',due=?,message=''
+               WHERE key_id='archive' AND provider='local' AND owner='' AND lease=0
+               AND ((state='retry' AND message='FileNotFoundError')
+                 OR (state='locked' AND message='本地缺少历史归档，自动下载未启用或授权不足'))""",
+            (time.time(),),
+        )
     jobs.sql(
         db,
         "UPDATE center_tasks SET payload=? WHERE key_id='archive' AND owner=''",
@@ -416,6 +426,14 @@ def claim(fast=False):
             task = dict(item)
             provider = task["provider"]
             key = task["key_id"]
+            if (key == "archive" and not (jobs.ROOT / "history/latest.json").is_file()
+                    and not center_rights.archive_download()):
+                jobs.sql(
+                    db,
+                    "UPDATE center_tasks SET state='locked',owner='',lease=0,due=?,message=?,checked=? WHERE key_id=?",
+                    (now + 3600, "本地缺少历史归档，自动下载未启用或授权不足", utc(), key),
+                )
+                continue
             if (
                 (provider != "local" and not center_rights.rights(provider)["collect"])
                 or (provider in vendors.KEYS and provider not in vendors.allowed())

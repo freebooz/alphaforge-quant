@@ -48,7 +48,8 @@ const chart=computed(()=>{
  const low=Math.min(...rows.map(x=>x.nav)),high=Math.max(...rows.map(x=>x.nav))
  return rows.map((x,i)=>[i*900/Math.max(1,rows.length-1),high===low?56:104-96*(x.nav-low)/(high-low)].join(",")).join(" ")
 })
-let timer=0,seq=0
+import {changes} from './workspaceActivity'
+let seq=0
 const main=computed(()=>['account','trading-center'].includes(props.page)&&!props.controlPanel)
 async function load(id=uid.value){
  const n=++seq
@@ -118,10 +119,11 @@ watch([()=>current.value?.model,()=>current.value?.version,()=>current.value?.la
  if(liveBook.model!==base.model||liveBook.version!==base.version||liveBook.last_decision!==base.last_decision)void load()
 })
 watch(section,v=>{if(uid.value&&!['持仓','流水'].includes(v))void load()})
-onMounted(()=>{load();timer=window.setInterval(()=>{
- if(!document.hidden&&!busy.value&&(!data.value||!['持仓','委托'].includes(section.value)||props.controlPanel||(current.value?.recent[0]?.seq??0)>data.value.book.seq))void load()
-},30000)})
-onBeforeUnmount(()=>{seq++;clearInterval(timer)})
+watch(changes('simulation'),next=>{
+ if(next&&!busy.value&&!document.hidden)void load()
+})
+onMounted(()=>load())
+onBeforeUnmount(()=>{seq++})
 </script>
 <template>
 <div class="sim" :class="{'sim-workspace':!controlPanel}">

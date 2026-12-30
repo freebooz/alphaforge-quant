@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from "vue"
+import { computed, ref } from "vue"
+import { useActivity } from "./workspaceActivity"
 import { type Api, pct, decimal, when } from "./research"
 import { duration, type Efficiency, type Epoch, type Live, useModelFeed } from "./modelMetrics"
 import { term, useNumber } from "./display"
@@ -8,12 +9,12 @@ import HistoricalPlot from "./HistoricalPlot.vue"
 const props=defineProps<{api:Api;efficiency?:Efficiency;warnings?:string[];compact?:boolean}>()
 const numberOf=useNumber()
 const {value:live,error,refresh}=useModelFeed<Live>(props.api,"model-center/training/live",
-  v=>v?.task||v?.counts.queued?3000:10000,v=>v?.task?"model-center/training/events":undefined)
+  v=>v?.task?"model-center/training/events":undefined)
 defineExpose({refresh})
 const task=computed(()=>live.value?.task)
 const latest=computed(()=>task.value?.epochs.at(-1))
 const current=computed(()=>task.value?.training&&!task.value.expired?latest.value:undefined)
-const device=computed(()=>live.value?.device)
+const device=computed(()=>snapshot.value?.resources??live.value?.device)
 const rate=computed(()=>props.efficiency?.windows.find(w=>w.days===30))
 const total=computed(()=>rate.value?rate.value.done+rate.value.failed:0)
 const alerts=computed(()=>[...new Set([...(live.value?.alerts||[]),...(props.warnings||[])])])
@@ -28,10 +29,8 @@ const status=computed(()=>{
  return v.every&&v.fresh<v.every?"等待数据":"空闲就绪"
 })
 const trend=ref("收敛")
-const now=ref(Date.now())
-let clock=0
-onMounted(()=>{clock=window.setInterval(()=>{if(task.value&&!document.hidden)now.value=Date.now()},1000)})
-onBeforeUnmount(()=>window.clearInterval(clock))
+const {snapshot}=useActivity()
+const now=computed(()=>snapshot.value?Date.parse(snapshot.value.observed):Date.now())
 const elapsed=(stamp:string)=>Math.max(0,(now.value-new Date(stamp).valueOf())/1000)
 const remaining=computed(()=>current.value&&current.value.remaining>0&&!error.value?
  duration(Math.max(0,current.value.remaining-elapsed(current.value.at))):"—")
@@ -59,7 +58,7 @@ const overfit=computed(()=>{
 <template>
 <section :class="{card:compact}" aria-label="全局训练监控">
   <div class="top"><h2>研发运行</h2><small v-if="live">全局队列 · {{when(live.as_of)}} 更新</small></div>
-  <p class="alert" v-if="error" role="alert">{{error}} · 正在重试</p>
+  <p class="alert" v-if="error" role="alert">{{error}} <button class="link" @click="refresh()">重试</button></p>
   <div class="kpi-row" v-if="live">
     <a href="#/runtime?tab=schedule"><small>自动研发</small><strong>{{status}}</strong><small>{{live.enabled?'计划已启用':'计划未启用'}}{{live.every?' · 新增日 '+live.fresh+'/'+live.every:''}}</small></a>
     <a href="#/jobs"><small>训练任务</small><strong>{{live.counts.running||0}} / {{device?.training_concurrency}}</strong><small>排队 {{live.counts.queued||0}} · 暂停 {{live.counts.paused||0}}</small></a>

@@ -22,7 +22,7 @@ type Summary={
 }
 const props=defineProps<{report?:Report;api:Api;ops?:Ops;completed:Job[]}>()
 defineEmits<{open:[id:string]}>()
-const {value:state,error,refresh:reload}=useModelFeed<Summary>(props.api,"model-center",()=>30000)
+const {value:state,error,refresh:reload}=useModelFeed<Summary>(props.api,"model-center")
 const tab=ref("质量核验"),fold=ref("fold-4"),statusFilter=ref("")
 const runtime=ref<InstanceType<typeof ModelTrainingLive>>(),quality=ref<InstanceType<typeof ModelQuality>>()
 const current=computed(()=>props.report?.models.find(m=>m.model===fold.value))

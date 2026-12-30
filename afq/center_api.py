@@ -16,6 +16,7 @@ from . import (
     trials,
     center_governance as governance,
     center_kpis,
+    equity_archive,
 )
 
 router = APIRouter(prefix="/center")
@@ -171,6 +172,45 @@ def records(con, query, args=()):
             orient="records", date_format="iso", date_unit="ns", double_precision=15
         )
     )
+
+
+@router.get("/review-series")
+def review_series(series: int = Query(0, ge=0), page: int = Query(0, ge=0, le=100000)):
+    try:
+        result = equity_archive.sample_page(jobs.ROOT, series, page)
+    except (OSError, ValueError, TypeError, KeyError) as exc:
+        raise HTTPException(409, "历史样本校验失败") from exc
+    if result is None:
+        raise HTTPException(404, "未找到对应的历史样本")
+    return result
+
+
+@router.get("/equities")
+def equity_list(
+    q: str = Query("", max_length=64),
+    page: int = Query(0, ge=0, le=100000),
+    size: int = Query(20, ge=1, le=50),
+):
+    """This catalogue has its own identity scope and never joins live securities by ticker."""
+    try:
+        return equity_archive.search(jobs.ROOT, q, page, size)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(409, "历史浏览目录缺失或校验失败") from exc
+
+
+@router.get("/equities/bars")
+def equity_bars(
+    snapshot: str = Query(pattern="^[a-f0-9]{20}$"),
+    symbol: str = Query(min_length=1, max_length=64),
+    end: date | None = None,
+):
+    try:
+        result = equity_archive.bars(jobs.ROOT, snapshot, symbol, end)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise HTTPException(409, "历史日线版本已变化或分区校验失败，请刷新目录") from exc
+    if result is None:
+        raise HTTPException(404, "该版本没有此证券")
+    return result
 
 
 @router.get("/coverage")

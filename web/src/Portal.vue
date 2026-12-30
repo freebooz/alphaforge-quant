@@ -5,6 +5,8 @@ import AccountMenu from "./AccountMenu.vue"
 import DubheBrand from "./DubheBrand.vue"
 import StudioCopyright from "./StudioCopyright.vue"
 import { centers, legacyPage, pageIcon, shortcuts } from "./centers"
+import {members,primary,provideActivity,summary,clock} from "./workspaceActivity"
+import {attention} from "./runtime"
 import { pages, roles, type Workbench } from "./research"
 import crystalSheet from "./brand/center-crystal.png"
 import "./portal.css"
@@ -25,6 +27,12 @@ function crystalPosition(icon:string) {
 
 let active: AbortController | undefined
 let credential = ""
+const {snapshot,status}=provideActivity(role,()=>credential,()=>reset(true))
+function tile(icon:string){
+  const row=primary(members(snapshot.value,icon))
+  return {label:status.value==='已连接'?row?.state:snapshot.value?'数据已过期':status.value,
+    warn:status.value!=='已连接'||row&&attention(row)}
+}
 function route() {
   const id = location.hash.slice(2).split("?")[0]
   return pages.some(([key]) => key === id) || id === "trade-control" || id === "schedule" ? id : ""
@@ -197,6 +205,10 @@ onBeforeUnmount(() => {
      </a>
     </nav>
    </div>
+   <div class="af-activity" role="status">
+    <Icon name="signal"/>运行动态 · {{status}}
+    <span v-if="snapshot">{{status==='已连接'?'服务采样':'上次采样'}} {{clock(snapshot.observed)}}</span>
+   </div>
    <nav class="af-tiles" aria-label="功能中心">
     <section v-for="(group,index) in centers" :key="group.items[0][0]" class="af-center" :aria-label="group.label">
      <a class="af-center-entry" :href="'#/'+group.items[0][0]" :aria-label="group.label">
@@ -209,6 +221,10 @@ onBeforeUnmount(() => {
       </span>
       <strong>{{group.label}}<Icon name="arrow"/></strong>
      </a>
+     <div class="af-activity-tile">
+      <b :class="{warn:tile(group.icon).warn}">{{tile(group.icon).label}}</b>
+      <span>{{snapshot?summary(snapshot,group.icon):'等待读取队列'}}</span>
+     </div>
      <div class="af-center-pages">
       <a v-for="[id,name] in group.items.slice(1)" :key="id" :href="'#/'+id">
        <Icon :name="pageIcon(id)"/>{{name}}<Icon name="right"/>

@@ -4,6 +4,8 @@ import { ref, onMounted, computed, watch } from "vue";
 import MarketData from "./MarketData.vue";
 import CollectionCenter from "./CollectionCenter.vue";
 import Quotes from "./Quotes.vue";
+import EquityArchive from "./EquityArchive.vue";
+import ReviewSeries from "./ReviewSeries.vue";
 import DynamicPools from "./DynamicPools.vue";
 import {
   type Api,
@@ -79,7 +81,10 @@ async function upload() {
     );
     note.value =
       "已校验 " + item.rows.toLocaleString() + " 条记录，快照 " + timeNo(item.snapshot,item.created);
-    if (trainable(item)) emit("select", item.snapshot, item.created);
+    const current = list.value.find(s => s.snapshot === item.snapshot)
+    if (current?.training_restriction) note.value += "。仅可浏览，" + current.training_restriction;
+    else if (current && trainable(current)) emit("select", item.snapshot, item.created);
+    else if (!current) note.value += "。请刷新列表确认快照状态。";
     else note.value += "。已入库，样本规模未满足训练条件。";
     await load();
   } catch (e) {
@@ -91,6 +96,7 @@ async function upload() {
 }
 function trainable(item: Snapshot) {
   return (
+    !item.training_restriction &&
     item.rows / item.symbols.length >= 1437 &&
     item.symbols.length >= 4 &&
     item.symbols.length <= 32 &&
@@ -100,6 +106,8 @@ function trainable(item: Snapshot) {
 </script>
 <template>
   <MarketData v-if="page === 'quality'" :api="api" :editable="editable" />
+  <EquityArchive v-if="page === 'market'" :api="api" />
+  <ReviewSeries v-if="page === 'prices'" :api="api" />
   <Quotes
     v-if="page === 'prices' || page === 'market'"
     :api="api"
@@ -186,14 +194,15 @@ function trainable(item: Snapshot) {
   </p>
   <section v-if="page === 'snapshots' || page === 'sources'" class="card">
     <div class="top">
-      <h2>可用快照</h2>
+      <h2>数据快照</h2>
       <button class="plain" @click="load" :disabled="busy">刷新</button>
     </div>
+    <p v-if="list.some(s=>s.training_restriction)" class="notice">标记为“仅浏览”的快照缺少训练、因子或验证用途授权。可在<a class="link" href="#/prices">行情与事件</a>查看日线。</p>
     <div v-if="selected" class="notice row">
       已选快照 <span :title="selected">{{timeNo(selected,base?.created)}}</span><button class="plain" @click="emit('select', '')">取消选择</button
-      ><button @click="emit('create')">配置实验</button>
+      ><button :disabled="!base || !trainable(base)" @click="emit('create')">配置实验</button>
     </div>
-    <details v-if="editable && base && page==='snapshots'">
+    <details v-if="editable && base && trainable(base) && page==='snapshots'">
       <summary>截取训练区间与股票池</summary>
       <p>保留 SPY 和原快照的逐日成分标记。至少选择 3 只股票和 1,437 个交易日。自选历史子集只用于研究。</p>
       <form @submit.prevent="freezeDataset">
@@ -248,7 +257,7 @@ function trainable(item: Snapshot) {
                 @click="emit('select', s.snapshot, s.created)"
               >
                 {{
-                  selected === s.snapshot
+                  s.training_restriction ? "仅浏览" : selected === s.snapshot
                     ? "已选择"
                     : trainable(s)
                       ? "选用"

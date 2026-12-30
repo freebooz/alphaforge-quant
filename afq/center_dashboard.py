@@ -8,7 +8,7 @@ from functools import lru_cache
 
 import pandas as pd
 
-from . import center, jobs, lake, vendors
+from . import center, equity_archive, jobs, lake, vendors
 from . import center_governance as gov, center_metrics as metrics
 from .center_governance import query
 from .data import utc
@@ -333,8 +333,15 @@ def quality(db, feed, cfg):
         else None
     )
     a = archive[0] if archive and archive[1] else None
+    stock = inventory(db, a, directory, cfg, feed)
+    # The legacy browser overlaps the archive. Never inflate counts or readiness.
+    try:
+        browse = equity_archive.inventory(jobs.ROOT)
+        stock["browse"] = browse["summary"] if browse else None
+    except (OSError, KeyError, ValueError, TypeError):
+        stock["browse"] = {"error": "历史浏览目录校验失败"}
     return dict(
-        stock=inventory(db, a, directory, cfg, feed),
+        stock=stock,
         valid=valid if checked else None,
         total=total if rows else None,
         checked=checked,

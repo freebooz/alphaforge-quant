@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';style-src 'unsafe-inline';script-src 'unsafe-inline'">
+<title>AI 量化平台 · 功能蓝图</title>
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#040d21; --deep:#081d40; --panel:rgba(10,34,72,.84); --glass:rgba(19,67,129,.48);
+  --line:rgba(105,181,255,.27); --accent:#43dcff; --blue:#247bff;
+  --ink:#ecf6ff; --body:#c4dbf7; --muted:#98b6d9; --amber:#ffc678;
+  --shine:0 0 18px rgba(29,160,255,.24); --fast:160ms; --shift:280ms;
+  --gutter:clamp(16px,1.65vw,36px); --gap:clamp(14px,1.1vw,24px); --pad:clamp(18px,1.45vw,32px);
+  --text:clamp(14px, .88vw, 19px); --small:clamp(12px,.78vw,17px);
+}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);font:var(--text)/1.65 "Segoe UI","Microsoft YaHei",system-ui,sans-serif;font-variant-numeric:tabular-nums;
+  background:radial-gradient(ellipse at 50% -30%,#10459080,transparent 66%),
+    radial-gradient(ellipse at 85% 75%,#09357950,transparent 48%),linear-gradient(145deg,var(--deep),var(--bg) 54%,#061635);min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background-image:linear-gradient(#5aa6ff0a 1px,transparent 1px),linear-gradient(90deg,#5aa6ff0a 1px,transparent 1px);
+  background-size:44px 44px;mask-image:linear-gradient(#0009,black 60%,transparent)}
+button{position:relative;background:none;color:inherit;border:none;text-align:left;font:inherit;cursor:pointer;
+  transition:background-color var(--fast),border-color var(--fast),box-shadow var(--fast),color var(--fast),transform var(--fast)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+button:active{transform:scale(.985)}
+button:disabled{color:#829bbb;box-shadow:none;cursor:not-allowed;transform:none}
+button svg,.icon{height:1.35em;width:1.35em;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+h1,h2,h3,p,dl,dd{margin:0}
+h2{font-size:clamp(17px,1.1vw,24px);font-weight:650;letter-spacing:.05em;display:flex;align-items:center;gap:10px}
+h2:before{content:"";width:4px;height:1.05em;background:linear-gradient(var(--accent),#357fff);box-shadow:var(--shine);transform:skew(-12deg)}
+h3{font-size:1.08em;line-height:1.45;margin:0 0 6px;color:#e5f6ff}
+p,dd{color:var(--body)}
+small,.mono,.eyebrow{font:600 var(--small)/1.5 "Cascadia Mono",Consolas,"Microsoft YaHei",monospace;letter-spacing:.06em}
+#shell{max-width:2400px;margin:auto;padding:0 var(--gutter) var(--gap)}
+.mast{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:20px;
+  min-height:clamp(88px,5.9vw,132px);padding-bottom:6px;margin-bottom:var(--gap)}
+.rail{position:absolute;inset:auto 0 0;width:100%;height:52%;pointer-events:none;filter:drop-shadow(0 2px 5px #1689f980)}
+.brand,.tools,.panel-title,.context,#ai,footer,.foot,.tags,.title,.block b{display:flex;align-items:center}
+.brand{gap:12px;font-size:clamp(19px,1.28vw,27px);letter-spacing:.01em;font-weight:650}
+.brand svg{width:2em;height:2em;filter:drop-shadow(0 1px 11px #0082ff66)}
+.brand small{display:block;font-size:10px;letter-spacing:.28em;color:#86beeb;margin-top:-4px}
+.headline{font-size:clamp(24px,1.9vw,44px);font-weight:700;letter-spacing:.13em;text-align:center;
+  background:linear-gradient(white 25%,#b7e7ff 90%);background-clip:text;color:transparent;filter:drop-shadow(0 2px 12px #268cff88)}
+.tools{justify-content:flex-end;gap:14px;color:var(--muted);font-size:var(--small)}
+.tools span{display:flex;align-items:center;gap:8px}
+.tools span:before{content:"";width:6px;height:6px;border:1px solid #9cb9d5;border-radius:50%}
+#expand{display:grid;place-items:center;padding:8px;color:#9fe4ff;border-radius:6px;border:1px solid var(--line);background:#0c468755}
+#expand:hover{background:#145890}
+#expand[hidden]{display:none}
+.layout{display:grid;grid-template-columns:clamp(215px,15vw,318px) minmax(0,1fr);gap:var(--gap)}
+main,aside,.panel,#center>*{min-width:0}
+.panel{position:relative;background:linear-gradient(122deg,#1745894a,transparent 46%),linear-gradient(180deg,var(--panel),rgba(6,22,50,.9));
+  padding:var(--pad);border:1px solid var(--line);border-radius:12px;
+  box-shadow:inset 0 1px 1px #86ceff18,inset 0 0 23px #1274db09,0 8px 28px #000d202e}
+.panel:before{content:"";position:absolute;top:-1px;left:20px;width:min(170px,43%);height:1px;
+  background:linear-gradient(90deg,transparent,#61eaff,#3298ff8c,transparent);box-shadow:var(--shine)}
+@supports(backdrop-filter:blur(10px)){.panel{backdrop-filter:blur(10px)}}
+aside.panel{padding:calc(var(--pad) + 2px) 12px 15px;display:flex;flex-direction:column;gap:18px;
+  background:linear-gradient(175deg,#123665bf,#081e40db 40%,#081c38aa)}
+aside h2{margin:0 10px}
+nav{display:grid;gap:5px}
+nav small{font-size:var(--small);color:var(--muted);padding:14px 13px 5px;display:flex;align-items:center;gap:12px}
+nav small:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+nav button{display:flex;align-items:center;gap:.78em;padding:clamp(9px,.69vw,16px) 12px;white-space:nowrap;
+  color:var(--body);border-radius:5px;border:1px solid transparent;font-size:clamp(14px,.94vw,20px)}
+nav button svg{color:#7fadde}
+nav button:hover,#modules button:hover{background-color:#1d609548;border-color:#4baaff80;color:white}
+nav button[aria-pressed=true]{color:white;font-weight:600;border-color:#3683da91;
+  background:linear-gradient(100deg,#1376deab,#16478c73 85%,#1954a329);box-shadow:inset 3px 0 var(--accent),inset 0 1px 8px #75e0ff1a}
+nav button[aria-pressed=true] svg{color:var(--accent);filter:drop-shadow(0 0 6px #48dfff88)}
+nav button[aria-pressed=true]:after{content:"";margin-left:auto;border:solid var(--accent);border-width:1px 1px 0 0;width:6px;height:6px;transform:rotate(45deg)}
+.foot{margin-top:auto;border-top:1px solid var(--line);justify-content:space-around;color:var(--muted);font-size:var(--small);padding:16px 0 2px;text-align:center}
+.foot b{display:block;font:600 1.5em/1.4 Consolas,monospace;color:#a5eaff}
+main{display:flex;flex-direction:column;gap:var(--gap)}
+.scene{overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at 45% 32%,#1457a164,transparent 72%),linear-gradient(180deg,#0a254cf0,#081c3bd9)}
+.scene:after{content:"";position:absolute;inset:18% -10% 0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(90deg,#468ffa21 1px,transparent 1px),linear-gradient(#468ffa24 1px,transparent 1px);
+  background-size:51px 26px;transform:perspective(175px) rotateX(49deg);mask-image:radial-gradient(ellipse,#000 0%,transparent 72%)}
+.title{justify-content:space-between;gap:10px;flex-wrap:wrap}
+#options{display:flex;gap:4px;flex-wrap:wrap}
+#options button{color:var(--body);font-size:.95em;padding:6px 1em;border:1px solid transparent;border-radius:6px}
+#options button:hover{background-color:#2174c742;color:#eafaff}
+#options button[aria-pressed=true]{color:#dffbff;background:linear-gradient(180deg,#1266c48a,#0f4d9173);border-color:#40acff91;box-shadow:inset 0 -2px #49d9ff}
+#flow{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin:clamp(21px,1.65vw,36px) 0 16px;gap:0}
+#flow button{--size:clamp(56px,3.75vw,88px);padding:0 4px 4px;display:flex;align-items:center;flex-direction:column;text-align:center;border-radius:8px}
+#flow button:not(:last-child):after{content:"";position:absolute;top:calc(var(--size) / 2);left:calc(50% + var(--size) / 2 + 4px);
+  width:calc(100% - var(--size) - 8px);height:2px;pointer-events:none;
+  background:linear-gradient(90deg,#2383ef55,#7be3ff 48%,#2995f360);box-shadow:0 0 9px #1687ff8c}
+.orbit{position:relative;display:grid;place-items:center;width:var(--size);height:var(--size);margin:0 auto 10px;color:#98ceff;border:1px solid #3a84d6a8;
+  border-radius:50%;background:radial-gradient(ellipse at 30% -25%,#458ada83,transparent 73%),#0b2952;
+  box-shadow:inset 0 -5px 14px #135ec746,0 0 0 4px #0a2d5a80,0 0 0 5px #378aeb33;transition:transform var(--fast),box-shadow var(--shift)}
+.orbit svg{width:46%;height:46%;stroke-width:1.55}
+.orbit small{display:grid;place-items:center;position:absolute;right:-6px;bottom:-3px;border:1px solid #417bb9;
+  border-radius:6px;font-size:max(11px,.7em);padding:0 4px;background:#0c2c5c;color:var(--body)}
+#flow b{font-size:1em;font-weight:600;color:#dcecff;margin:2px 0 3px}
+#flow .action{color:#abc5e5;font-size:var(--small);max-width:14em;line-height:1.45}
+#flow button:hover .orbit{transform:translateY(-3px);border-color:#7bc9ff}
+#flow button[aria-pressed=true] .orbit{color:white;border-color:#60e8ff;background:radial-gradient(ellipse at 35% -25%,#70efff80,transparent 72%),#0e65c2;
+  box-shadow:0 0 0 4px #209bfe33,0 0 0 5px #34d3ff66,0 0 29px #0084ffbd,inset 0 0 14px #73dfff55}
+#flow button[aria-pressed=true] small{color:#071a3e;background:var(--accent);border-color:#a2f6ff}
+#flow button[aria-pressed=true] b{color:#74e7ff}
+#rule{font-size:.95em;border-top:1px solid var(--line);padding-top:13px;color:var(--body)}
+#rule b{color:#8be6ff;font-weight:500;margin-right:6px}
+#center{display:grid;grid-template-columns:minmax(0,1.62fr) minmax(305px,1fr);gap:var(--gap);flex:1}
+#center .panel{display:flex;flex-direction:column}
+.context{justify-content:space-between;gap:8px}
+.eyebrow{color:#81cafb}
+h1{font-size:clamp(24px,1.68vw,38px);line-height:1.35;margin:6px 0}
+#question{font-size:1.02em}
+#emblem{width:clamp(90px,8.5vw,166px);flex:none;position:relative;display:grid;place-items:center;aspect-ratio:1.38;
+  background:radial-gradient(ellipse,#138aff47,transparent 71%)}
+#emblem .icon{position:absolute;width:38%;height:51%;top:9%;color:#a6ecff;filter:drop-shadow(0 0 6px #169bff);stroke-width:1.45}
+.pedestal{position:absolute;width:100%;height:100%;inset:0}
+#modules{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:18px 0 14px}
+#modules button{color:#d0e6ff;border:1px solid var(--line);border-radius:6px;display:flex;align-items:center;gap:.62em;
+  padding:.72em .85em;background-image:linear-gradient(110deg,#17549854,#0d356426)}
+#modules button:before{content:"";width:6px;height:6px;border:1px solid #73abdf;transform:rotate(45deg);flex:none}
+#modules button[aria-pressed=true]{color:#edfcff;background:linear-gradient(115deg,#1179c295,#0d468990);border-color:#32bcffc2;box-shadow:inset 0 1px 9px #32cbff18}
+#modules button[aria-pressed=true]:before{background:#60eeff;border-color:#c6fbff;box-shadow:0 0 10px #42cfff}
+#modbody{min-height:110px;padding:16px 18px;background:linear-gradient(120deg,var(--glass),#091b377d);
+  border:1px solid #408edc50;border-left:3px solid var(--blue);border-radius:6px;flex:1}
+#ai{align-items:baseline;gap:13px;margin-top:15px}
+#ai b{color:#73deff;white-space:nowrap;font-size:.94em}
+#ai p{color:#b8cfeb;font-size:.95em}
+dl{border-left:1px dashed #287bc5;margin:1.45em 0 1.6em 6px;padding:0 0 0 22px}
+dt{position:relative;margin:1.5em 0 .3em;color:#7ddcff;font-size:.95em;font-weight:600}
+dt:first-child{margin-top:0}
+dt:before{content:"";position:absolute;top:.52em;left:-27px;width:7px;height:7px;border:1px solid #8be9ff;box-shadow:0 0 11px #15a8ff;background:#1d8bfb;border-radius:50%}
+.block{margin-top:auto;padding:1em 1.1em;border-radius:6px;
+  background:linear-gradient(103deg,#8a58272b,#492f251a);border:1px solid #ffb85e42}
+.block b{color:var(--amber);gap:8px;margin-bottom:5px;font-size:1em}
+.block p{color:#dfdfeb}
+footer{gap:12px;justify-content:space-between;font-size:var(--small);color:var(--muted)}
+#next{background:linear-gradient(180deg,#1264c5,#0c4590);border:1px solid #4ba7ff99;border-radius:6px;box-shadow:inset 0 1px #6dcfff42,0 4px 15px #00256d77;
+  color:white;font-size:1.06em;padding:7px 18px;text-align:center}
+#next:hover{border-color:#76e3ff;box-shadow:var(--shine)}
+@keyframes reveal{from{opacity:.46;transform:translateY(4px)}to{opacity:1;transform:none}}
+@keyframes connect{from{transform:scaleX(.05);opacity:.3}to{transform:scaleX(1);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  #flow button:not(:last-child):after{transform-origin:left;animation:connect var(--shift) ease-out backwards;animation-delay:calc(var(--seq) * 55ms)}
+  #flow button[aria-pressed=true] .orbit,#emblem .icon,#modbody.reveal{animation:reveal var(--shift) ease-out}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important}button:active,#flow button:hover .orbit{transform:none}}
+@media(min-width:1550px){
+  :root{--pad:clamp(20px,1.25vw,32px);--gap:clamp(16px,1vw,24px)}
+  .mast{min-height:clamp(90px,5.35vw,125px)}
+  nav button{padding-block:clamp(9px,.54vw,14px)}
+  #emblem{width:clamp(106px,7vw,166px)}
+  #flow{margin:1.6vw 0 1.3vw}
+  #modbody{padding:1.05em}#modules{gap:12px;margin:1.1em 0 .9em}
+}
+@media(min-width:1151px) and (max-height:835px){
+  :root{--pad:15px;--gap:12px}.mast{min-height:69px}
+  nav{gap:2px}nav button{padding:7px 10px}aside.panel{gap:10px}
+  .foot{padding-top:8px}#flow{margin:14px 0 8px}#flow button{--size:46px}#rule{padding-top:8px}
+  #modules{margin:11px 0;gap:7px}#modules button{padding:8px 10px}#emblem{width:96px}
+  #modbody{min-height:90px;padding:11px 14px}#ai{margin-top:10px}dl{margin-block:1.1em}
+}
+@media(max-width:1280px){
+  :root{--pad:16px;--gutter:14px}
+  .layout{grid-template-columns:194px minmax(0,1fr)}
+  .brand{font-size:17px;gap:8px}nav button{padding-inline:8px;gap:9px}
+  #modules button{padding:9px 7px;gap:7px}
+  #flow button{--size:46px}#flow b{font-size:13px}
+  #options button{padding:5px 9px}#center{grid-template-columns:minmax(0,1.55fr) minmax(275px,1fr)}
+}
+@media(max-width:1150px){
+  .layout{display:block}.mast{min-height:76px}aside.panel{margin-bottom:var(--gap);padding:5px 7px}
+  aside h2,.foot,nav small{display:none}nav{display:flex;overflow:auto;gap:4px;padding:4px;scrollbar-width:thin;scrollbar-color:#265889 transparent}
+  nav button{font-size:13px;padding:6px 10px}nav button[aria-pressed=true]:after{display:none}
+}
+@media(max-width:915px){
+  #flow{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:18px}#flow button:nth-child(4n):after{display:none}
+  #modules{grid-template-columns:repeat(2,minmax(0,1fr))}.brand div{display:none}.headline{font-size:22px}
+  .mast{gap:7px}#emblem{width:78px}#center{grid-template-columns:minmax(0,1.38fr) minmax(245px,1fr)}
+}
+@media(max-width:760px){
+  :root{--gap:12px;--pad:15px;--gutter:12px}.mast{min-height:66px}.tools span{display:none}
+  .headline{font-size:clamp(16px,4.35vw,22px);letter-spacing:.04em}.brand svg{width:30px;height:30px}
+  .mast{grid-template-columns:auto minmax(0,1fr) auto}
+  #center{scroll-margin-top:10px}
+  #expand{padding:6px}#options{gap:6px}#options button{font-size:13px;background-color:#10458055;padding:6px 9px}
+  #flow{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 8px;margin:18px 0 12px}
+  #flow button:last-child:nth-child(odd){grid-column:1/-1}
+  #flow button{--size:42px}#flow button:nth-child(2n):after{display:none}
+  #flow button .action{font-size:12px}#flow button .orbit{margin-bottom:7px}
+  #center{grid-template-columns:1fr}#center .panel{min-width:0}#modules{gap:7px;margin:15px 0 12px}
+  #modbody{padding:12px;min-height:0}#ai{gap:10px}
+  footer{flex-wrap:wrap}#next{width:100%;padding:10px}.rail{height:26%}
+}
+@media(max-width:380px){#emblem{display:none}#modules button{font-size:13px;padding:8px}#modules button:before{display:none}}
+</style></head>
+<body>
+<div id="shell">
+<header class="mast">
+  <div class="brand">
+    <svg viewBox="0 0 40 40" aria-hidden="true">
+      <defs><linearGradient id="brandFill" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#b9f8ff"/><stop offset=".55" stop-color="#4ae1ff"/><stop offset="1" stop-color="#267aff"/></linearGradient></defs>
+      <path d="M2 34 17 5h8L10 34Z" fill="url(#brandFill)"/><path d="m22 20 5-10 11 24h-8Z" fill="#c2ebff"/><path d="M15 34 21 23l5 11Z" fill="#348bff"/>
+    </svg><div>AlphaForge<small>QUANT SYSTEM</small></div>
+  </div>
+  <div class="headline">AI 辅助量化交易平台</div>
+  <div class="tools"><span>离线设计预览</span><button type="button" id="expand" title="进入全屏" aria-label="进入全屏"></button></div>
+  <svg class="rail" viewBox="0 0 1440 50" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <linearGradient id="hLine">
+        <stop stop-color="#2392ff" stop-opacity=".15"/><stop offset=".26" stop-color="#40bcff"/><stop offset=".42" stop-color="#296bc8"/>
+        <stop offset=".5" stop-color="#9cffff"/><stop offset=".58" stop-color="#296bc8"/><stop offset=".74" stop-color="#40bcff"/><stop offset="1" stop-color="#2392ff" stop-opacity=".15"/>
+      </linearGradient>
+      <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#1986ff" stop-opacity="0"/><stop offset="1" stop-color="#178fff" stop-opacity=".19"/></linearGradient>
+    </defs>
+    <path d="M350 8H1090L1048 46H392Z" fill="url(#rim)"/>
+    <path d="M0 23H361L389 46H1051L1079 23H1440" fill="none" stroke="url(#hLine)" stroke-width="1.4"/>
+    <path d="M0 29H349L370 46H382 M1058 46H1070L1091 29H1440" stroke="url(#hLine)" stroke-opacity=".5" fill="none"/>
+    <path d="M620 46H820" stroke="url(#hLine)" stroke-width="3"/>
+    <path d="M313 13h7l5 6h-7z M325 13h7l5 6h-7z M337 13h7l5 6h-7z M1091 19h7l5-6h-7z M1103 19h7l5-6h-7z M1115 19h7l5-6h-7z" fill="url(#hLine)"/>
+  </svg>
+</header>
+<div class="layout">
+<aside class="panel">
+  <h2>功能导航</h2><nav id="nav" aria-label="中心导航"></nav>
+  <div class="foot"><div><b id="countCenters"></b>业务中心</div><div><b id="countFeatures"></b>功能</div><div><b id="countScenes"></b>场景</div></div>
+</aside>
+<main>
+<section class="panel scene" aria-label="业务流程">
+  <div class="title"><h2>场景流程</h2><div id="options"></div></div><div id="flow"></div><p id="rule"></p>
+</section>
+<div id="center" aria-live="polite">
+  <section class="panel">
+    <div class="context">
+      <div><div id="pos" class="eyebrow"></div><h1 id="name"></h1><p id="question"></p></div>
+      <div id="emblem" aria-hidden="true">
+        <svg class="pedestal" viewBox="0 0 140 102">
+          <defs>
+            <linearGradient id="column" x2="0" y2="1"><stop stop-color="#419dff" stop-opacity="0"/><stop offset="1" stop-color="#21b9ff" stop-opacity=".34"/></linearGradient>
+            <radialGradient id="platform"><stop stop-color="#8cefff" stop-opacity=".9"/><stop offset=".55" stop-color="#297bff" stop-opacity=".22"/><stop offset="1" stop-color="#283cff" stop-opacity=".05"/></radialGradient>
+          </defs>
+          <ellipse cx="70" cy="77" rx="64" ry="19" fill="none" stroke="#3695e4" stroke-dasharray="8 6" opacity=".52"/>
+          <ellipse cx="70" cy="75" rx="55" ry="16" fill="#1348a375" stroke="#378cfc"/>
+          <ellipse cx="70" cy="70" rx="49" ry="14" fill="url(#platform)" stroke="#56d7ff" stroke-width="1.6"/>
+          <ellipse cx="70" cy="70" rx="35" ry="10" fill="none" stroke="#63c7ff"/>
+          <path d="M35 9h70v60q-34 20-70 0z" fill="url(#column)"/>
+          <path d="M31 64V46M37 55V21M43 60V35M97 60V37M105 57V22M111 65V43" stroke="#63c7ff" opacity=".4"/>
+        </svg>
+      </div>
+    </div>
+    <div id="modules"></div><div id="modbody"><h3 id="sub"></h3><p id="desc"></p></div>
+    <div id="ai"><b>AI 边界</b><p id="ailimit"></p></div>
+  </section>
+  <section class="panel">
+    <h2>职责与交付</h2>
+    <dl><dt>接收</dt><dd id="input"></dd><dt>交付</dt><dd id="output"></dd></dl>
+    <div class="block"><b><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 22 21H2Z M12 10v4m0 3v.2"/></svg>拦截与人工处置</b><p id="fail"></p></div>
+  </section>
+</div>
+<footer><span>交互蓝图　·　仅展示设计流程，未连接行情与账户</span><button type="button" id="next"></button></footer>
+</main>
+</div></div>
+<script>
+const areas=[
+ [
+  "工作台",
+  "今天哪些事情需要我处理？",
+  "各中心的事件、状态与告警",
+  "待办、认领与处置记录",
+  "过期状态标记未知，显示最后更新时间。",
+  "汇总异常并指向原始证据，不能代替用户确认风险。",
+  [
+   [
+    "今日概览",
+    "按环境和账户展示数据截止时间、下一次决策、净值、基准差和风险占用。历史回测、影子观察、模拟账户与真实账户分列。"
+   ],
+   [
+    "异常与待办",
+    "按影响程度排列阻断事项。点开查看受影响的账户、负责人、处置期限和待审批版本。"
+   ],
+   [
+    "全链路追溯",
+    "输入日期、证券、策略、指令或成交编号，追溯本次决策用过的原件、模型、风险政策与批准人。"
+   ]
+  ]
+ ],
+ [
+  "数据中心",
+  "当时究竟有哪些数据可以使用？",
+  "供应商原件、来源授权和接收凭据",
+  "只读数据快照、用途许可与质量报告",
+  "隔离受影响的字段和日期。关键输入缺失时禁止发布用于新增风险的快照。",
+  "标注异常并解释可能的口径差异，不得补造价格、改原件或自行裁定来源冲突。",
+  [
+   [
+    "数据源与授权",
+    "登记市场、供应商、交易时段、更新频率、修订机制、可用范围和授权到期日。"
+   ],
+   [
+    "证券与日历",
+    "用永久标识追踪代码变更、上市、停牌、退市、交易时段、公司行动与逐日历史成分。"
+   ],
+   [
+    "采集与原件",
+    "保存接收时的文件或响应字节、来源、接收时间、摘要、批次及修订号。新版本单独存放。"
+   ],
+   [
+    "数据目录",
+    "浏览行情、财报、公告、基本面与事件。区分原始值、标准单位和派生视图，逐字段展示处理公式。"
+   ],
+   [
+    "质量与差异",
+    "先对齐市场范围、时段、成交量单位、复权方式和精度，再逐项比较。展示双方原值、处置依据和影响范围。"
+   ],
+   [
+    "时点快照",
+    "选择历史截止时刻和使用目的，生成版本清单、可用证券、缺口及排除原因。分开显示文件完整性与报价可信度。"
+   ]
+  ]
+ ],
+ [
+  "投研与因子中心",
+  "收益可能来自哪里？怎样证明假设错了？",
+  "已发布数据、研究文献和用途许可",
+  "研究登记、因子版本、样本与标签定义",
+  "引用决策后才可见的信息，或事后重写假设时，取消独立评估资格。",
+  "提取带出处的事件，提出反例和对照实验，不接触封存测试结果。",
+  [
+   [
+    "研究课题",
+    "先写清经济逻辑、适用市场、失效场景、基准和停止标准。每条结论要能回到证据。"
+   ],
+   [
+    "因子库",
+    "维护公式、原始字段、预热窗口、更新时点和版本。比较不同期间的稳定性、同类重复度和换手。"
+   ],
+   [
+    "样本与标签",
+    "按每日可投资范围选样，明确决策、入场、出场和标签成熟时间，避免纳入尚未发生的结果。"
+   ],
+   [
+    "实验登记",
+    "事先登记主要指标、参数范围、成本假设和尝试次数，保留失败、停止及废弃实验。"
+   ]
+  ]
+ ],
+ [
+  "AI 模型中心",
+  "预测了什么，有多少把握？",
+  "冻结的样本、标签、特征和实验方案",
+  "候选模型、预测分布、适用范围与有效期",
+  "数据越界、概率退化或预测过期时停止输出有效信号，并通知组合与风险中心。",
+  "估计收益、下行风险和成本，监测漂移。模型没有资金分配权和下单权。",
+  [
+   [
+    "训练与比较",
+    "在相同数据和切分下比较简单统计方法、树模型和神经网络，记录精度、成本和可解释性。"
+   ],
+   [
+    "模型登记",
+    "保存代码、参数、输入次序、训练截止时间、随机种子及父版本。登记候选不能自动替换线上模型。"
+   ],
+   [
+    "预测服务",
+    "记录生成时点、预测期限、比较基准、期望收益、误差范围及模型版本。结果只追加。"
+   ],
+   [
+    "到期核验",
+    "核验所有已成熟预测，包括未成交证券。跟踪误差、校准和分布漂移，区分环境变化与模型失效。"
+   ]
+  ]
+ ],
+ [
+  "策略与组合中心",
+  "给定当前持仓，值得换成什么组合？",
+  "可用信号、实际持仓、在途委托、风险预算和成本估计",
+  "候选策略包、目标持仓、差额与调仓理由",
+  "持仓版本已失效、关键成本未知或找不到可行组合时，停止新增风险并给出原因。",
+  "预测协方差与冲击成本，解释持仓变化，不得自行扩大风险预算。",
+  [
+   [
+    "策略定义",
+    "定义投资范围、进出条件、信号合成、调仓周期和失效条件。允许纯规则策略直接参与比较。"
+   ],
+   [
+    "组合构建",
+    "对比等权、风险预算和约束优化，计算现金、行业、风格、流动性和集中度。"
+   ],
+   [
+    "调仓建议",
+    "比较维持现状、部分调整和完全调整。按实有持仓、在途订单及目标差额计算预期净增益。"
+   ],
+   [
+    "版本发布申请",
+    "打包规则、模型依赖、成本参数、限额与回退方案，送交独立验证。授权前只能在隔离环境试验。"
+   ]
+  ]
+ ],
+ [
+  "独立验证中心",
+  "扣掉所有成本，收益优势还可靠吗？",
+  "冻结的策略包、基准、实验登记与数据快照",
+  "独立报告、分环境准入决定、有效期与回退条件",
+  "封存样本已用于调参、结果不可复算或风险超标时，不得提升运行权限。",
+  "生成压力情景、归纳失败窗口。不得改判定标准或批准自己上线。",
+  [
+   [
+    "历史回测",
+    "逐时点重放，模拟延迟、停牌、部分成交、费用、分红与退市结算，保存拒单和未成交原因。"
+   ],
+   [
+    "样本外验证",
+    "按时间滚动评价，再用封存数据独立复核。与保持现状、同池等权、简单规则和风险匹配基准比较。"
+   ],
+   [
+    "盈利与压力测试",
+    "报告净收益、净超额、回撤、容量、不确定区间和尝试次数。测试费用上升、流动性下降及跳空。"
+   ],
+   [
+    "前瞻观察",
+    "按真实时钟记录预测与拟议目标。影子观察不发订单，隔离模拟账户另记订单和资金，历史补录不计入前瞻。"
+   ],
+   [
+    "准入与回退",
+    "按策略版本、账户、环境、限额和期限签发或撤销许可。重要依赖变化时重新验证。"
+   ]
+  ]
+ ],
+ [
+  "风险管理中心",
+  "何时应拒绝、缩量或暂停？",
+  "风险政策、账户状态、当前敞口、在途占用及策略许可",
+  "逐笔授权、拒绝原因、风险事件和恢复记录",
+  "账户失联或风险不明时关闭新增风险通道。查询、撤单和受控减险另有独立路径。",
+  "识别异常委托和风险集中。硬限制由可复核的规则执行，AI 不能解除。",
+  [
+   [
+    "风险政策",
+    "按账户、策略、证券设置风险预算、集中度、流动性、委托频率和亏损约束。"
+   ],
+   [
+    "事前检查",
+    "核验版本、时效、可用资金和在途敞口，原子预留额度。放行结果与订单内容、数量和期限绑定。"
+   ],
+   [
+    "运行监控",
+    "监听持仓、风险、行情延迟、成交偏差与通道状态变化。独立发现失联，分级触发处置。"
+   ],
+   [
+    "应急与恢复",
+    "支持暂停新增、撤销未成交订单和受控减险。恢复前对账、查明原因并取得独立授权。"
+   ]
+  ]
+ ],
+ [
+  "交易执行中心",
+  "每一条指令实际成交了多少？",
+  "已授权订单意图、预留额度和通道状态",
+  "订单状态、成交回报、拒单及撤单原因",
+  "状态未知时先查原订单，禁止盲目重发。撤单请求发出后仍须处理迟到成交。",
+  "估计执行偏差并提出拆单建议，不得伪造成交或修改账户持仓。",
+  [
+   [
+    "账户与通道",
+    "隔离模拟和真实适配器。显示连接、账户身份、环境和成交回报同步进度。"
+   ],
+   [
+    "指令与订单",
+    "将获准的意图拆分成订单。发送前检查逐笔授权、唯一编号、剩余数量与资金占用。"
+   ],
+   [
+    "成交与撤改单",
+    "记录部分成交、撤单中、撤单确认、拒单、迟到成交及更正。保留原始回报。"
+   ],
+   [
+    "异常恢复",
+    "按原订单查询累计成交与剩余量，处理重复、乱序和重连。状态查明前不释放未决额度。"
+   ]
+  ]
+ ],
+ [
+  "账务与归因中心",
+  "实际赚了多少钱，收益由什么产生？",
+  "成交、资金流水、结算、公司行动、估值与外部对账单",
+  "现金、持仓、净值、对账差异与归因报告",
+  "账实不符时暂停发布正式业绩，通知风控。错误通过冲正和更正记录处理。",
+  "解释成本和收益偏离，形成新课题，无权改账或隐去亏损。",
+  [
+   [
+    "资金与持仓",
+    "按账户和币种记账。区分已成交、待结算、已预留和可用余额，记录费用、分红及利息。"
+   ],
+   [
+    "估值与对账",
+    "核对现金、持仓、成交、费用与外部报表，显示未结差异及估值时点。模拟账户使用独立模拟账核对。"
+   ],
+   [
+    "收益与基准",
+    "分环境展示净收益、净超额、回撤、换手和成本。现金流与投资收益分开，未对平时标记暂估。"
+   ],
+   [
+    "归因与复盘",
+    "拆分市场、行业、选股、仓位、择时、执行和费用贡献。显示未解释残差，提出下一轮可检验的问题。"
+   ]
+  ]
+ ],
+ [
+  "平台管理",
+  "谁在什么环境，有权执行什么操作？",
+  "身份、任务依赖、环境及变更请求",
+  "权限记录、任务事件、服务健康与恢复证据",
+  "环境不明、关键审计不可用或凭据异常时拒绝高风险操作。",
+  "整理故障时间线和排查建议，无权取得密钥明文、提权或删除审计。",
+  [
+   [
+    "用户与权限",
+    "隔离研究、验证、风险、执行和审计权限。高风险操作记录申请人及复核人。"
+   ],
+   [
+    "任务与资源",
+    "以数据到达、时钟、任务完成和异常事件触发工作流，定义重试、超时、去重和失败通知。"
+   ],
+   [
+    "环境与安全",
+    "分开研究、影子、模拟与真实环境的账户、网络、存储和凭据，研究程序不能访问真实交易通道。"
+   ],
+   [
+    "审计与恢复",
+    "保留关键事件和审批记录，演练备份恢复、断点重放、凭据轮换和故障降级。"
+   ]
+  ]
+ ]
+],routes=[
+ [
+  "形成新策略",
+  "先把一个可反驳的假设做成能重复验证的策略。",
+  "历史表现只能支持进入下一轮验证。每种运行环境分别授权。",
+  [
+   [
+    1,
+    5,
+    "发布当时可见的数据快照"
+   ],
+   [
+    2,
+    3,
+    "登记假设与失败标准"
+   ],
+   [
+    3,
+    0,
+    "比较简单基线与模型"
+   ],
+   [
+    4,
+    3,
+    "冻结候选策略和成本"
+   ],
+   [
+    5,
+    1,
+    "独立样本外复核"
+   ],
+   [
+    5,
+    3,
+    "分阶段观察与模拟"
+   ],
+   [
+    5,
+    4,
+    "人工决定许可范围"
+   ]
+  ]
+ ],
+ [
+  "每日调仓",
+  "从一条可信信号到一次可对账的模拟调仓。",
+  "即使决定不交易，也要保存预测、成本和原因。回报只进入对应环境的账本。",
+  [
+   [
+    1,
+    5,
+    "检查今天可用的数据"
+   ],
+   [
+    3,
+    2,
+    "保存预测与有效期"
+   ],
+   [
+    4,
+    2,
+    "扣费后是否值得调整"
+   ],
+   [
+    6,
+    1,
+    "核对限额并预留"
+   ],
+   [
+    7,
+    1,
+    "发送已获准订单"
+   ],
+   [
+    8,
+    1,
+    "核对成交和余额"
+   ],
+   [
+    8,
+    3,
+    "解释收益与执行偏差"
+   ]
+  ]
+ ],
+ [
+  "行情冲突",
+  "同一证券的两个来源报出了不同的收盘价。",
+  "保留两份原件。无法裁决时维持隔离，不能选一个回测结果更好的价格。",
+  [
+   [
+    1,
+    4,
+    "核对时段与复权口径"
+   ],
+   [
+    1,
+    5,
+    "隔离争议输入和依赖"
+   ],
+   [
+    6,
+    2,
+    "限制关联账户新增风险"
+   ],
+   [
+    0,
+    1,
+    "指派复核责任人"
+   ],
+   [
+    1,
+    5,
+    "获证后发布新版本"
+   ],
+   [
+    5,
+    1,
+    "评估受影响的策略"
+   ]
+  ]
+ ],
+ [
+  "订单失联",
+  "发送订单后连接中断，是否已经成交仍然未知。",
+  "先追查原订单，不能将没有收到回应理解为没有成交。恢复权限与重启进程分开。",
+  [
+   [
+    7,
+    3,
+    "标记未知，暂停重发"
+   ],
+   [
+    6,
+    3,
+    "保留占用，限制新增"
+   ],
+   [
+    7,
+    2,
+    "核验通道与累计成交"
+   ],
+   [
+    8,
+    1,
+    "核对资金和持仓"
+   ],
+   [
+    6,
+    3,
+    "复核后决定是否恢复"
+   ]
+  ]
+ ],
+ [
+  "收益走弱",
+  "先找出损失出现在哪一环，再决定是否重训。",
+  "先查账，再区分预测、组合、执行与费用偏差。复盘只生成下一次实验，不重写既有成绩。",
+  [
+   [
+    8,
+    1,
+    "查资金、估值与费用"
+   ],
+   [
+    8,
+    3,
+    "定位收益差额"
+   ],
+   [
+    3,
+    3,
+    "复核所有已到期预测"
+   ],
+   [
+    4,
+    2,
+    "核对目标和实际仓位"
+   ],
+   [
+    7,
+    2,
+    "检查滑点和未成交"
+   ],
+   [
+    2,
+    0,
+    "登记新假设"
+   ]
+  ]
+ ]
+];
+const $=id=>document.getElementById(id),pad=i=>String(i).padStart(2,'0');
+const glyphs = [
+  '<path d="M3 3h7v8H3z M14 3h7v5h-7z M3 15h7v6H3z M14 12h7v9h-7z"/>',
+  '<ellipse cx="12" cy="5" rx="8.5" ry="3"/><path d="M3.5 5v14c0 4 17 4 17 0V5M3.5 12c0 4 17 4 17 0"/>',
+  '<circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5M6 12l3-3 2 2 3-4"/>',
+  '<rect x="5" y="5" width="14" height="14" rx="3"/><path d="M9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3"/>',
+  '<path d="M3 7h18v14H3zM8 7V4h8v3M3 12l9 2 9-2M11 13h2v3h-2z"/>',
+  '<path d="M7 5H4v16h16V5h-3M9 3h6v4H9zM8 14l3 3 5-6"/>',
+  '<path d="M12 2 3.5 5v6c0 5.2 3.5 8.5 8.5 11 5-2.5 8.5-5.8 8.5-11V5zM8 11l3 3 5-5"/>',
+  '<path d="M3 7h18l-4-4M21 17H3l4 4M7 12h4m3 0h3"/>',
+  '<path d="M3 3v18h18M7 17v-5m5 5v-7m5 7V7M6 8l5-3 3 1 5-4"/>',
+  '<path d="M3 5h8m5 0h5M3 12h3m5 0h10M3 19h10m5 0h3"/><circle cx="13.5" cy="5" r="2.4"/><circle cx="8.5" cy="12" r="2.4"/><circle cx="15.5" cy="19" r="2.4"/>',
+  '<path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/>',
+  '<path d="M9 3v6H3m12-6v6h6m0 6h-6v6M3 15h6v6"/>'
+];
+function icon(i){return '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">'+glyphs[i]+'</svg>'}
+function fullscreenLabel(){
+ const b=$('expand'), active=Boolean(document.fullscreenElement);
+ b.hidden=!document.fullscreenEnabled;
+ b.title=active?'退出全屏':'进入全屏';b.setAttribute('aria-label',b.title);
+ b.innerHTML=icon(active?11:10);
+}
+$('expand').onclick=async ()=>{
+ try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else await document.documentElement.requestFullscreen();
+ }catch{$('expand').title='当前窗口不支持切换全屏'}
+};
+document.addEventListener('fullscreenchange',fullscreenLabel);
+fullscreenLabel();
+set('countCenters',pad(areas.length-2));
+set('countFeatures',areas.reduce((n,a)=>n+a[6].length,0));
+set('countScenes',pad(routes.length));
+let scene=1,center=1,leaf=5,step=0;
+function button(parent,html,pressed,fn){
+ const b=document.createElement('button'); b.type='button';b.innerHTML=html;b.setAttribute('aria-pressed',String(pressed));b.onclick=fn;$(parent).append(b);return b
+}
+function set(id,val){$(id).textContent=val}
+function mark(el,state){el.setAttribute('aria-pressed',String(state))}
+function renderLeaf(j){
+ leaf=j;const menu=areas[center][6];
+ Array.from($('modules').children).forEach((el,n)=>mark(el,j===n));
+ set('sub',menu[j][0]);set('desc',menu[j][1]);
+ $('modbody').classList.remove('reveal');
+ void $('modbody').offsetWidth;
+ $('modbody').classList.add('reveal');
+}
+function renderCenter(i,j=0,from=-1){
+ const [title,question,input,output,stop,ai,menu]=areas[i];center=i;step=from;
+ document.querySelectorAll('nav button').forEach((el,n)=>mark(el,n===i));
+ Array.from($('flow').children).forEach((el,n)=>mark(el,from===n));
+ set('pos',(i===0||i===9?'公共入口':'业务中心')+'  /  '+pad(i)+'　·　'+menu.length+' 项功能');
+ $('emblem').querySelector('.icon')?.remove();
+ $('emblem').insertAdjacentHTML('beforeend',icon(i));
+ set('name',title);set('question',question);set('input',input);set('output',output);set('fail',stop);set('ailimit',ai);
+ $('modules').replaceChildren();menu.forEach(([name],n)=>button('modules',name,n===j,()=>renderLeaf(n)));
+ renderLeaf(j);
+ const later=routes[scene][3][step+1]; set('next',step>=0?(later?'下一步 · '+areas[later[0]][0]+' →':'重新查看流程 ↺'):'下一板块 · '+areas[(center+1)%areas.length][0]+' →');
+}
+function visit(i,j,n,focus=false){
+ renderCenter(i,j,n);const active=$('nav').querySelector('[aria-pressed=true]');
+ if($('nav').scrollWidth>$('nav').clientWidth)$('nav').scrollLeft=active.offsetLeft-50;
+ if(window.innerWidth<=760)$('center').scrollIntoView({block:'start'});
+ if(focus)$('modules').children[j].focus({preventScroll:true});
+}
+function renderScenario(n){
+ scene=n;const [title,info,rule,steps]=routes[n];$('flow').replaceChildren();$('flow').style.setProperty('--n',steps.length);
+ Array.from($('options').children).forEach((el,i)=>mark(el,n===i));
+ steps.forEach(([i,j,action],k)=>{
+   const body='<span class="orbit">'+icon(i)+'<small>'+pad(k+1)+'</small></span>';
+   const node=button('flow',body+'<b>'+areas[i][0]+'</b><span class="action">'+action+'</span>',k===0,()=>visit(i,j,k));
+   node.style.setProperty('--seq',k);
+ });
+ $('rule').innerHTML='<b>'+info+'</b> '+rule;
+ renderCenter(steps[0][0],steps[0][1],0);
+}
+areas.forEach(([name],i)=>{
+ if(i===1||i===9){const group=document.createElement('small');group.textContent=i===1?'业务中心':'公共服务';$('nav').append(group)}
+ button('nav',icon(i)+name,i===center,()=>visit(i,0,-1));
+});
+routes.forEach(([name],n)=>button('options',name,n===scene,()=>renderScenario(n)));
+$('next').onclick=()=>{
+ if(step<0)return visit((center+1)%areas.length,0,-1,true);
+ const items=routes[scene][3],n=(step+1)%items.length;visit(items[n][0],items[n][1],n,true);
+};
+renderScenario(scene);
+</script></body></html>

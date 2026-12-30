@@ -1,0 +1,524 @@
+{
+  "viewports": [
+    {
+      "width": 320,
+      "height": 640,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "bad": [],
+      "rail": null,
+      "type": "centers"
+    },
+    {
+      "width": 320,
+      "height": 640,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 768,
+      "height": 1024,
+      "bad": [],
+      "rail": null,
+      "type": "shell"
+    },
+    {
+      "width": 1024,
+      "height": 768,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 1366,
+      "height": 768,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 2560,
+      "height": 1440,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "shell"
+    },
+    {
+      "width": 1440,
+      "height": 900,
+      "bad": [],
+      "rail": [
+        "0px",
+        "rgba(0, 4, 13, 0.48) 7px 0px 16px -7px"
+      ],
+      "type": "folded"
+    }
+  ],
+  "panels": [
+    {
+      "id": "overview",
+      "total": 6,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 861,
+      "alerts": 0
+    },
+    {
+      "id": "runtime",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 621,
+      "alerts": 0
+    },
+    {
+      "id": "data-center",
+      "total": 18,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 5493,
+      "alerts": 0
+    },
+    {
+      "id": "market",
+      "total": 4,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 744,
+      "alerts": 0
+    },
+    {
+      "id": "sources",
+      "total": 7,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 2934,
+      "alerts": 0
+    },
+    {
+      "id": "prices",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 5858,
+      "alerts": 0
+    },
+    {
+      "id": "quality",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 179,
+      "alerts": 0
+    },
+    {
+      "id": "snapshots",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 262,
+      "alerts": 0
+    },
+    {
+      "id": "model-center",
+      "total": 15,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 575,
+      "alerts": 0
+    },
+    {
+      "id": "factors",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 366,
+      "alerts": 0
+    },
+    {
+      "id": "samples",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 105,
+      "alerts": 0
+    },
+    {
+      "id": "jobs",
+      "total": 9,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 333,
+      "alerts": 0
+    },
+    {
+      "id": "models",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 104,
+      "alerts": 0
+    },
+    {
+      "id": "forecast",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 105,
+      "alerts": 0
+    },
+    {
+      "id": "validation-center",
+      "total": 23,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 2151,
+      "alerts": 0
+    },
+    {
+      "id": "strategy",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 248,
+      "alerts": 0
+    },
+    {
+      "id": "portfolio",
+      "total": 3,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 306,
+      "alerts": 0
+    },
+    {
+      "id": "backtest",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 144,
+      "alerts": 0
+    },
+    {
+      "id": "profit",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 214,
+      "alerts": 0
+    },
+    {
+      "id": "shadow",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 107,
+      "alerts": 0
+    },
+    {
+      "id": "admission",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 82,
+      "alerts": 0
+    },
+    {
+      "id": "trading-center",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 209,
+      "alerts": 0
+    },
+    {
+      "id": "account",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 181,
+      "alerts": 0
+    },
+    {
+      "id": "plan",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 293,
+      "alerts": 0
+    },
+    {
+      "id": "signals",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 182,
+      "alerts": 0
+    },
+    {
+      "id": "journal",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 182,
+      "alerts": 0
+    },
+    {
+      "id": "risk",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 203,
+      "alerts": 0
+    },
+    {
+      "id": "system-center",
+      "total": 6,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 185,
+      "alerts": 0
+    },
+    {
+      "id": "resources",
+      "total": 2,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 680,
+      "alerts": 0
+    },
+    {
+      "id": "audit",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 468,
+      "alerts": 0
+    },
+    {
+      "id": "settings",
+      "total": 1,
+      "bad": [],
+      "extraWidth": 0,
+      "textLength": 254,
+      "alerts": 0
+    }
+  ],
+  "issues": [],
+  "blocked": [],
+  "http": [
+    [
+      "/api/v1/workbench",
+      200
+    ],
+    [
+      "/api/v1/runtime/events",
+      200
+    ],
+    [
+      "/api/v1/history",
+      200
+    ],
+    [
+      "/api/v1/jobs",
+      200
+    ],
+    [
+      "/api/v1/operations",
+      200
+    ],
+    [
+      "/api/v1/risk/global",
+      200
+    ],
+    [
+      "/api/v1/workbench/audit",
+      200
+    ],
+    [
+      "/api/v1/strategies/continuous",
+      200
+    ],
+    [
+      "/api/v1/center",
+      200
+    ],
+    [
+      "/api/v1/automation",
+      200
+    ],
+    [
+      "/api/v1/simulation",
+      200
+    ],
+    [
+      "/api/v1/profit/independent",
+      200
+    ],
+    [
+      "/api/v1/autonomous",
+      200
+    ],
+    [
+      "/api/v1/model-center",
+      200
+    ],
+    [
+      "/api/v1/center/kpis/events",
+      200
+    ],
+    [
+      "/api/v1/center/kpis/trends",
+      200
+    ],
+    [
+      "/api/v1/center/kpis",
+      200
+    ],
+    [
+      "/api/v1/data/dynamic",
+      200
+    ],
+    [
+      "/api/v1/quality-issues",
+      200
+    ],
+    [
+      "/api/v1/snapshots",
+      200
+    ],
+    [
+      "/api/v1/center/equities",
+      200
+    ],
+    [
+      "/api/v1/center/equities/bars",
+      200
+    ],
+    [
+      "/api/v1/center/coverage",
+      200
+    ],
+    [
+      "/api/v1/center/review-series",
+      200
+    ],
+    [
+      "/api/v1/snapshots/277f3eaacba39d1b16c8/bars",
+      200
+    ],
+    [
+      "/api/v1/data/partitions",
+      200
+    ],
+    [
+      "/api/v1/model-center/training/live",
+      200
+    ],
+    [
+      "/api/v1/factors",
+      200
+    ],
+    [
+      "/api/v1/validation-center/kpis",
+      200
+    ],
+    [
+      "/api/v1/strategies",
+      200
+    ],
+    [
+      "/api/v1/strategies/portfolio-context",
+      200
+    ],
+    [
+      "/api/v1/historical",
+      200
+    ],
+    [
+      "/api/v1/profit",
+      200
+    ]
+  ]
+}

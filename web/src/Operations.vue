@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import JobsTable from "./JobsTable.vue";
+import {useActivity,changes} from "./workspaceActivity"
+const {snapshot}=useActivity()
 import AutonomousPanel from "./AutonomousPanel.vue";
 import {
   type Api,
@@ -25,14 +27,18 @@ const entries = ref<{ at_utc: string; job_id: string; action: string }[]>([]),
   error = ref(""),
   search = ref("");
 watch(
-  () => props.bench,
-  async () => {
+  [() => props.bench,changes('evolution','simulation')],
+  async (_,__,cleanup) => {
     if (props.page !== "audit") return;
+    const request=new AbortController()
+    cleanup(()=>request.abort())
     try {
-      entries.value = await props.api("workbench/audit");
+      const rows=await props.api<typeof entries.value>("workbench/audit",{signal:request.signal});
+      if(request.signal.aborted)return
+      entries.value=rows
       error.value = "";
     } catch (e) {
-      error.value = String(e);
+      if(!request.signal.aborted)error.value = String(e);
     }
   },
   { immediate: true },
@@ -77,7 +83,7 @@ watch(
     <p v-if="ops?.gpu_name">{{ops.gpu_name}}<template v-if="ops.cuda"> · CUDA {{ops.cuda}}</template> · 可用显存 {{ops.gpu_free_mb??'—'}} / {{ops.gpu_total_mb??'—'}} MiB · 训练配置 {{ops.train_device}}</p>
     <p>
       后台任务租约 {{ bench.active_lease ? "已占用" : "空闲" }} · Worker 心跳
-      {{ bench.worker_age == null ? "未收到" : bench.worker_age + " 秒前" }} ·
+      {{ snapshot?.resources.time ? when(new Date(snapshot.resources.time*1000).toISOString()) : "未收到" }} ·
       容器内存限额 {{ ops?.container_memory_mb ?? "—" }} MiB · 训练内存上限
       {{ ops?.max_memory_mb ?? "—" }} MiB · 最低剩余磁盘
       {{ ops?.min_free_mb ?? "—" }} MiB

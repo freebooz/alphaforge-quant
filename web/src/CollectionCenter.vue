@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from "vue";
+import { ref, onMounted, onUnmounted, watch as observe } from "vue";
+import { changes } from "./workspaceActivity"
 import type { Api,Snapshot } from "./research";
 import CenterGovernance from "./CenterGovernance.vue"
 import Grid from "./ProfitTable.vue"
@@ -13,28 +14,42 @@ const day=(s?:string)=>s?.slice(0,10)??"—"
 const time=(s:string)=>s?new Date(s).toLocaleString("zh-CN",{hour12:false}):"—"
 const post=(body:Row)=>({method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)})
 const names=()=>watch.value.trim().toUpperCase().split(/[\s,，]+/).filter(Boolean)
-let timer:number,version=0
+let request:AbortController|undefined, listing:AbortController|undefined, inspection:AbortController|undefined
+let active=true
 const labels:Record<string,string>={running:"采集中",queued:"待采集",done:"已完成",ok:"等待增量",quota:"等待额度",locked:"权限受限",retry:"等待重试",quarantine:"隔离复核",resource:"等待资源",paused:"已暂停"}
 async function search(n=0){
- const current=++version
- try{const data=await props.api<Row>("center/coverage?q="+encodeURIComponent(q.value.trim())+"&page="+n)
- if(current===version){page.value=n;result.value=data;detail.value=undefined}}
- catch(e){error.value=String(e)}
+ listing?.abort()
+ inspection?.abort()
+ const current=listing=new AbortController()
+ try{const data=await props.api<Row>("center/coverage?q="+encodeURIComponent(q.value.trim())+"&page="+n,{signal:current.signal})
+ if(!current.signal.aborted){page.value=n;result.value=data;detail.value=undefined}}
+ catch(e){if(!current.signal.aborted)error.value=String(e)}
 }
 async function inspect(s:string){
- try{name.value=s;detail.value=undefined;const d=await props.api<Row>("center/detail?symbol="+encodeURIComponent(s));if(name.value===s)detail.value=d}
- catch(e){error.value=String(e)}
+ inspection?.abort()
+ const current=inspection=new AbortController()
+ try{name.value=s;detail.value=undefined;const d=await props.api<Row>("center/detail?symbol="+encodeURIComponent(s),{signal:current.signal});if(!current.signal.aborted)detail.value=d}
+ catch(e){if(!current.signal.aborted)error.value=String(e)}
 }
 async function load(initial=false){
+ if(!active)return
+ request?.abort()
+ const current=request=new AbortController()
+ const options={signal:current.signal}
  try{
- const s=await props.api<Row>("center")
+ const s=await props.api<Row>("center",options)
+ if(current.signal.aborted)return
+ const first=initial||!state.value
  const refresh=state.value?.roots.archive?.id!==s.roots.archive?.id||state.value?.roots.directory?.id!==s.roots.directory?.id
  state.value=s
- if(initial){watch.value=s.config.watch.join(", ");maximum.value=s.config.maximum}
+ if(first){watch.value=s.config.watch.join(", ");maximum.value=s.config.maximum;error.value=""}
  if(props.controlPanel)return
- if(initial||refresh)await search(page.value)
- if(initial||tab.value==="质量核验") check.value=await props.api<Row[]>("center/checks")
- }catch(e){error.value=String(e)}
+ if(first||refresh)await search(page.value)
+ if(!current.signal.aborted&&tab.value==="质量核验"){
+   const rows=await props.api<Row[]>("center/checks",options)
+   if(!current.signal.aborted)check.value=rows
+ }
+ }catch(e){if(!current.signal.aborted)error.value=String(e)}
 }
 async function save(enabled:boolean){
  busy.value=true;error.value="";note.value=""
@@ -49,12 +64,14 @@ async function dataset(){
  emit("ready",d.snapshot)
  }catch(e){error.value=String(e)}finally{busy.value=false}
 }
-onMounted(()=>{void load(true);timer=window.setInterval(()=>{if(!document.hidden&&!busy.value)void load()},30000)})
-onUnmounted(()=>clearInterval(timer))
+observe(changes('data'),next=>{if(next&&!document.hidden&&!busy.value)void load()})
+observe(tab,next=>{if(next==="质量核验")void load()})
+onMounted(()=>void load(true))
+onUnmounted(()=>{active=false;request?.abort();listing?.abort();inspection?.abort()})
 </script>
 <template>
 <section class="card hub" data-testid="center">
-<div class="row"><h2>数据采集中心</h2><strong>{{state?(state.config.enabled?'自动采集中':'已暂停'):'连接中'}}</strong><small>仅研究与模拟 · 实盘关闭</small><button type="button" @click="load(true)">刷新状态</button></div>
+<div class="row"><h2>数据采集中心</h2><strong>{{state?(state.config.enabled?'自动采集中':'已暂停'):'连接中'}}</strong><button type="button" @click="load(true)">刷新状态</button></div>
 <p v-if="error" role="alert">{{error}}</p>
 <template v-if="state">
 <div class="hub-stats">

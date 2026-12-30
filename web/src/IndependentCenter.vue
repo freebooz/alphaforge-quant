@@ -23,17 +23,21 @@ const rows=computed(()=>Object.entries(audit.value?.strategies||{}).map(([k,item
 }))
 const observed=computed(()=>view.value?.candidates.filter((v:Row)=>v.required)||[])
 const number=(n:number)=>n.toLocaleString('zh-CN')
-let timer:number
+import {changes} from './workspaceActivity'
+let queued=false
+const lifetime=new AbortController()
 async function refresh(){
- if(busy.value)return
+ if(busy.value){queued=true;return}
+ queued=false
  busy.value=true
- try{view.value=await props.api<Row>('profit/independent');error.value=''}
+ try{view.value=await props.api<Row>('profit/independent',{signal:lifetime.signal});error.value=''}
  catch(e){error.value=String(e)}
- finally{busy.value=false}
+ finally{busy.value=false;if(queued&&!lifetime.signal.aborted)void refresh()}
 }
-onMounted(()=>{refresh();timer=window.setInterval(()=>{if(!document.hidden)refresh()},60000)})
+onMounted(refresh)
+watch(changes('profit','backtest','strategy'),next=>{if(next)void refresh()})
 watch(()=>props.refreshKey,refresh)
-onBeforeUnmount(()=>clearInterval(timer))
+onBeforeUnmount(()=>lifetime.abort())
 </script>
 <template>
 <div class="independent" data-testid="independent">

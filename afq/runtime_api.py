@@ -7,8 +7,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from . import jobs, runtime_control as runtime, trading_control as trading, forward
 from .paper_api import invoke
 from .sim_api import snapshot_read
+from .runtime_events import events
 
 router = APIRouter()
+router.add_api_route("/runtime/events", events, methods=["GET"])
 
 
 class Strict(BaseModel):

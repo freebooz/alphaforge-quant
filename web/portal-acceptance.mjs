@@ -20,6 +20,30 @@ try {
   const localToken = "local."+randomUUID()
   let local = false, revoked = false
   let dev = true, unsafe = false, expired = false
+  // Exercise the actual streaming parser without opening a production connection.
+  await page.addInitScript(()=>{
+    const original=window.fetch.bind(window)
+    window.activityRequests=0
+    window.fetch=async(url,options)=>{
+      if(url!=="/api/v1/runtime/events")return original(url,options)
+      window.activityRequests++
+      const body=new ReadableStream({start(controller){
+        const send=(state,n)=>{
+          const data={state:"RUNNING",observed:new Date().toISOString(),collection:{},activity:[],
+            centers:[{key:"evolution",name:"自主进化中心",state,running:n,waiting:0,permitted:true}],
+            resources:{time:Date.now()/1000},trading:{accounts:[]}}
+          const bytes=new TextEncoder().encode("event: runtime\r\ndata: "+JSON.stringify(data)+"\r\n\r\n")
+          controller.enqueue(bytes.slice(0,19))
+          controller.enqueue(bytes.slice(19))
+        }
+        window.emitActivity=send
+        window.dropActivity=()=>controller.close()
+        options.signal.addEventListener("abort",()=>{try{controller.close()}catch{}},{once:true})
+        send("空闲",0)
+      }})
+      return new Response(body,{headers:{"Content-Type":"text/event-stream"}})
+    }
+  })
   page.on("pageerror", e => issues.push(e.message))
   page.on("console", e => {
     if(e.type()==="error" && !e.text().includes("401")) issues.push(e.text().slice(0,160))
@@ -51,6 +75,7 @@ try {
           "jobs":[], "history":{available:false}, "operations":{training_concurrency:2},
           "risk/global":{frozen:false},
           "center/coverage":{items:[{code:"EXAMPLE",name:"测试标的",identity_status:"测试数据"}]},
+          "center/equities":{summary:null,items:[],total:0},
           "center/detail":{membership:[],events:[],gaps:[]}
         }
         const key = path.slice("/api/v1/".length)
@@ -141,6 +166,14 @@ try {
   await checkAccount("02-account")
   await el('.af-center-entry[href="#/system-center"]').click()
   await workspace()
+  assert.equal(await el(".center-activity .ca-state").innerText(),"空闲")
+  await page.evaluate(()=>emitActivity("运行中",1))
+  await el(".ca-state:text-is('运行中')").waitFor()
+  assert.equal(await page.evaluate(()=>activityRequests),1)
+  await page.evaluate(()=>dropActivity())
+  await el(".ca-warning").waitFor()
+  await el(".ca-state:text-is('空闲')").waitFor()
+  assert.equal(await page.evaluate(()=>activityRequests),2)
   await snap("03-workspace")
   await checkPanels()
   assert(await el(".dq-sidebar").evaluate(e=>getComputedStyle(e).boxShadow!=="none"))

@@ -62,6 +62,24 @@ def test_viewer_no_paid_or_live(local, monkeypatch):
     assert not center.claim()
 
 
+def test_restored_local_archive_wakes_only_missing_input(local, tmp_path, monkeypatch):
+    monkeypatch.delenv("AFQ_CENTER_ARCHIVE_DOWNLOAD", raising=False)
+    center.configure(True)
+    with jobs.connect() as db:
+        jobs.sql(db, "UPDATE center_tasks SET due=9999999999 WHERE key_id<>'archive'")
+    assert center.claim() is None
+    with jobs.connect() as db:
+        get = "SELECT state,due FROM center_tasks WHERE key_id='archive'"
+        assert jobs.sql(db, get).fetchone()["state"] == "locked"
+        (tmp_path / "history").mkdir(exist_ok=True)
+        (tmp_path / "history/latest.json").write_text("{}")
+        center.plan(db, center.config(db))
+        assert jobs.sql(db, get).fetchone()["state"] == "queued"
+        jobs.sql(db, "UPDATE center_tasks SET state='quota',due=9999999999 WHERE key_id='archive'")
+        center.plan(db, center.config(db))
+        assert jobs.sql(db, get).fetchone()["due"] == 9999999999
+
+
 def test_leases_limit_and_recovery(local, monkeypatch):
     monkeypatch.setenv("AFQ_DATA_GRANTS",json.dumps({"nasdaq":{
         "uses":["local","retention","free","automated"],"expires":"2099-01-01T00:00:00Z","evidence":"test fixture"}}))

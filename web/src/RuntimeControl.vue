@@ -6,6 +6,7 @@ import TradingControl from './TradingControl.vue'
 import {type Api,type Page,type Workbench,when} from './research'
 import {type Center,type Runtime,type Trading,presets,destinations,tradeNames,stateNames,attention,needs,windowText,sharedWorker} from './runtime'
 import './runtime.css'
+import {useActivity} from './workspaceActivity'
 
 const props=defineProps<{api:Api;page:Page;section:string;role:Workbench['role']}>()
 const emit=defineEmits<{refresh:[];trading:[value:Trading|undefined]}>()
@@ -37,7 +38,8 @@ const systemLabel=computed(()=>{
 })
 const mainAction=computed(()=>system.value==='PAUSED'?'resume':system.value==='STOPPED'?'start':system.value==='DRAINING'?'stop':'pause')
 const actions={resume:'恢复运行',start:'启动系统',stop:'安全停止',pause:'暂停系统'}
-let seq=0,timer:number
+let seq=0
+const feed=useActivity()
 watch(()=>[props.page,props.section],()=>{editing.value=undefined})
 function update(d:Runtime){
  if(data.value&&(d.version<data.value.version||d.trading.version<data.value.trading.version))return
@@ -91,8 +93,15 @@ function save(c:Center){
  return mutate('centers/'+c.key+'/configure',{version:editVersion.value,settings:{start:c.start,end:c.end,priority:c.priority}})
 }
 function tradingChanged(){refresh();emit('refresh')}
-onMounted(()=>{refresh();timer=window.setInterval(()=>{if(!saving.value&&!document.hidden)refresh()},10000)})
-onBeforeUnmount(()=>{++seq;clearInterval(timer);emit('trading',undefined)})
+watch([feed.snapshot,feed.status],([value,status])=>{
+ if(status==='重连中'){++seq;offline.value=true;emit('trading',undefined)}
+ if(value&&status==='已连接'&&!saving.value){++seq;update(value)}
+})
+onMounted(()=>{
+ if(feed.snapshot.value&&feed.status.value==='已连接')update(feed.snapshot.value)
+ else void refresh()
+})
+onBeforeUnmount(()=>{++seq;emit('trading',undefined)})
 </script>
 
 <template>
