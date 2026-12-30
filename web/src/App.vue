@@ -156,7 +156,7 @@ function route(){
  if(legacy)window.history.replaceState(null,'','#/runtime?tab='+legacy)
  page.value=pages.find(p=>p[0]===id)?.[0]??"overview"
  requestRefresh()
- document.title=selectedPage.value[1]+" · AlphaForge Quant"
+ document.title=selectedPage.value[1]+" · 丰元智能量化投资研究平台"
  contentArea.value?.scrollTo(0,0)
 }
 let generation=0,latest=""

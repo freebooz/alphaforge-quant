@@ -97,6 +97,21 @@ if (!$Offline) {
                 Write-Output 'Using Windows loopback proxy for the Docker build.'
             }
         }
+        # Docker Desktop may discard the old image ID when build replaces its last tag.
+        # Keep one local reference for isolated probes tied to the running scheduler.
+        if (!$isolated -and $env:COMPOSE_PROFILES -eq 'autonomous') {
+            $schedulerId = Invoke-AfqDocker compose ps --status running -q scheduler
+            if ($schedulerId) {
+                $runningImage = Invoke-AfqDocker inspect --format '{{.Image}}' $schedulerId
+                if ($runningImage -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Invalid scheduler image ID' }
+                & docker.exe image inspect --format '{{.Id}}' $runningImage | Out-Null
+                if ($LASTEXITCODE -eq 0) {
+                    Invoke-AfqDocker image tag $runningImage alphaforge-quant:bridge-previous
+                } else {
+                    Write-Warning 'Previous scheduler image is already unavailable. Proceeding with recovery build.'
+                }
+            }
+        }
         Invoke-AfqDocker compose build api
         if ($gpuWorker) { Invoke-AfqDocker compose build worker }
         Invoke-AfqDocker compose pull --policy missing db
@@ -121,22 +136,22 @@ if (!$gpuWorker -and !$isolated -and !$env:COMPOSE_FILE -and (Test-Path -Literal
 # Gate only the short replacement phase. Leave in-flight work and builds alone.
 $updateLock = $null
 try {
-if (!$isolated) {
-    $updateLock = [IO.File]::Open("$PWD\.dev\service-update.lock",'OpenOrCreate','ReadWrite','None')
-}
-if ($Automatic) {
-    if ($revision -ne (Get-AfqReleaseFingerprint)) { throw 'Source changed while building. Will publish the new revision.' }
-    $dbRunning = Invoke-AfqDocker compose ps --status running -q db
-    if ($dbRunning) {
-        $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM jobs WHERE state IN ('running','queued')"
-        if ($count -ne '0') { throw 'Deployment deferred while training tasks are active.' }
-        if ($env:COMPOSE_PROFILES -eq 'autonomous') {
-            $count=Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM automation_tasks WHERE status IN ('RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY')"
-            if ($count -ne '0') {throw 'Deployment deferred during an agent handover.'}
+    if (!$isolated) {
+        $updateLock = [IO.File]::Open("$PWD\.dev\service-update.lock",'OpenOrCreate','ReadWrite','None')
+    }
+    if ($Automatic) {
+        if ($revision -ne (Get-AfqReleaseFingerprint)) { throw 'Source changed while building. Will publish the new revision.' }
+        $dbRunning = Invoke-AfqDocker compose ps --status running -q db
+        if ($dbRunning) {
+            $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM jobs WHERE state IN ('running','queued')"
+            if ($count -ne '0') { throw 'Deployment deferred while training tasks are active.' }
+            if ($env:COMPOSE_PROFILES -eq 'autonomous') {
+                $count=Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM automation_tasks WHERE status IN ('RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY')"
+                if ($count -ne '0') {throw 'Deployment deferred during an agent handover.'}
+            }
         }
     }
-}
-Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240
+    Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240
 } finally {
     if ($updateLock) { $updateLock.Dispose() }
 }

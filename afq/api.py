@@ -63,7 +63,7 @@ async def lifespan(_app):
         await asyncio.gather(runner, collector)
 
 
-app = FastAPI(title="AlphaForge Quant", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title="丰元智能量化投资研究平台", version="1.2.0", lifespan=lifespan)
 
 
 @app.exception_handler(jobs.DatabaseUnavailable)

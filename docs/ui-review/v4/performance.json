@@ -1,0 +1,317 @@
+{
+ "results": [
+  {
+   "id": "data-center",
+   "round": 1,
+   "ms": 321,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 12
+  },
+  {
+   "id": "model-center",
+   "round": 1,
+   "ms": 156,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 35
+  },
+  {
+   "id": "validation-center",
+   "round": 1,
+   "ms": 251,
+   "canvas": 3,
+   "chartNodes": 3,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 51
+  },
+  {
+   "id": "trading-center",
+   "round": 1,
+   "ms": 132,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 59
+  },
+  {
+   "id": "runtime",
+   "round": 1,
+   "ms": 51,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 3
+   },
+   "layout": 72
+  },
+  {
+   "id": "overview",
+   "round": 1,
+   "ms": 35,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 80
+  },
+  {
+   "id": "data-center",
+   "round": 2,
+   "ms": 156,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 91
+  },
+  {
+   "id": "model-center",
+   "round": 2,
+   "ms": 47,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 112
+  },
+  {
+   "id": "validation-center",
+   "round": 2,
+   "ms": 197,
+   "canvas": 3,
+   "chartNodes": 3,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 127
+  },
+  {
+   "id": "trading-center",
+   "round": 2,
+   "ms": 126,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 134
+  },
+  {
+   "id": "runtime",
+   "round": 2,
+   "ms": 43,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 3
+   },
+   "layout": 145
+  },
+  {
+   "id": "overview",
+   "round": 2,
+   "ms": 49,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 156
+  },
+  {
+   "id": "data-center",
+   "round": 3,
+   "ms": 279,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 168
+  },
+  {
+   "id": "model-center",
+   "round": 3,
+   "ms": 41,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 188
+  },
+  {
+   "id": "validation-center",
+   "round": 3,
+   "ms": 199,
+   "canvas": 3,
+   "chartNodes": 3,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 203
+  },
+  {
+   "id": "trading-center",
+   "round": 3,
+   "ms": 143,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 212
+  },
+  {
+   "id": "runtime",
+   "round": 3,
+   "ms": 54,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 3
+   },
+   "layout": 224
+  },
+  {
+   "id": "overview",
+   "round": 3,
+   "ms": 43,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 233
+  },
+  {
+   "id": "data-center",
+   "round": 4,
+   "ms": 212,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 243
+  },
+  {
+   "id": "model-center",
+   "round": 4,
+   "ms": 58,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 264
+  },
+  {
+   "id": "validation-center",
+   "round": 4,
+   "ms": 206,
+   "canvas": 3,
+   "chartNodes": 3,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 5
+   },
+   "layout": 279
+  },
+  {
+   "id": "trading-center",
+   "round": 4,
+   "ms": 134,
+   "canvas": 1,
+   "chartNodes": 1,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 287
+  },
+  {
+   "id": "runtime",
+   "round": 4,
+   "ms": 47,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 3
+   },
+   "layout": 301
+  },
+  {
+   "id": "overview",
+   "round": 4,
+   "ms": 46,
+   "canvas": 0,
+   "chartNodes": 0,
+   "detachedDialogs": 0,
+   "globalListeners": {
+    "window": 4,
+    "document": 4
+   },
+   "layout": 310
+  }
+ ],
+ "errors": []
+}

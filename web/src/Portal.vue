@@ -28,7 +28,7 @@ function syncRoute() {
     history.replaceState(null, "", "#/overview")
   }
   destination.value = target || route()
-  if (!role.value) document.title = "登录工作区 · 天枢量化"
+  if (!role.value) document.title = "登录工作区 · 丰元量化"
 }
 function revoke(token: string) {
   if (!token.startsWith("local.")) return
@@ -149,8 +149,8 @@ onBeforeUnmount(() => {
   <main class="dq-portal-main" tabindex="-1">
   <div class="af-login">
    <div class="af-lead">
-    <div class="dq-signature"><b>DUBHE</b><span lang="en">AlphaForge Quant</span></div>
-    <h1>天枢量化<span>研究平台</span></h1>
+    <div class="dq-signature"><b>FENGYUAN</b><span lang="en">FengYuan Quant</span></div>
+    <h1>丰元量化<span>投资研究平台</span></h1>
     <p>量化投研 · 独立验证 · 受控模拟</p>
    </div>
    <form @submit.prevent="signIn" class="af-form" aria-labelledby="dq-login-heading">

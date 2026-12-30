@@ -4,7 +4,7 @@
   "width": 1920,
   "height": 1080,
   "file": "portal/login-1920.png",
-  "ms": 1069,
+  "ms": 1068,
   "chars": 138,
   "headings": [
    "天枢量化研究平台",
@@ -72,7 +72,7 @@
   "width": 1920,
   "height": 1080,
   "file": "portal/centers-1920.png",
-  "ms": 1175,
+  "ms": 1209,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -197,7 +197,7 @@
   "width": 1920,
   "height": 1080,
   "file": "grid/overview-1920.png",
-  "ms": 1067,
+  "ms": 1064,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -322,7 +322,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/data-center-1920.png",
-  "ms": 1078,
+  "ms": 1083,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -760,7 +760,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-1920.png",
-  "ms": 1070,
+  "ms": 1087,
   "chars": 5159,
   "headings": [
    "市场与证券",
@@ -926,7 +926,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-1920.png",
-  "ms": 1063,
+  "ms": 1080,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -1115,7 +1115,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-1920.png",
-  "ms": 1087,
+  "ms": 1100,
   "chars": 4166,
   "headings": [
    "数据源与采集",
@@ -1311,7 +1311,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-1920.png",
-  "ms": 1073,
+  "ms": 1074,
   "chars": 12017,
   "headings": [
    "数据质量与治理",
@@ -1449,7 +1449,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/snapshots-1920.png",
-  "ms": 1076,
+  "ms": 1072,
   "chars": 751,
   "headings": [
    "数据快照与版本",
@@ -1559,7 +1559,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/model-center-1920.png",
-  "ms": 1075,
+  "ms": 1087,
   "chars": 1224,
   "headings": [
    "模型研发中心",
@@ -1743,7 +1743,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/factors-1920.png",
-  "ms": 1071,
+  "ms": 1069,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -1930,7 +1930,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/samples-1920.png",
-  "ms": 1084,
+  "ms": 1089,
   "chars": 1805,
   "headings": [
    "样本与标签",
@@ -2089,8 +2089,8 @@
   "width": 1920,
   "height": 1080,
   "file": "model/jobs-1920.png",
-  "ms": 1086,
-  "chars": 2646,
+  "ms": 1088,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -2305,7 +2305,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/models-1920.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -2471,7 +2471,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/forecast-1920.png",
-  "ms": 1079,
+  "ms": 1074,
   "chars": 1788,
   "headings": [
    "预测与核验",
@@ -2624,7 +2624,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/validation-center-1920.png",
-  "ms": 1465,
+  "ms": 1359,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -2894,7 +2894,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/strategy-1920.png",
-  "ms": 1072,
+  "ms": 1078,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -3097,7 +3097,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/portfolio-1920.png",
-  "ms": 1063,
+  "ms": 1079,
   "chars": 561,
   "headings": [
    "连续组合与进化",
@@ -3215,7 +3215,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/backtest-1920.png",
-  "ms": 1082,
+  "ms": 1097,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -3447,7 +3447,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/profit-1920.png",
-  "ms": 1087,
+  "ms": 1076,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -3609,7 +3609,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/shadow-1920.png",
-  "ms": 1064,
+  "ms": 1077,
   "chars": 386,
   "headings": [
    "影子观察",
@@ -3725,7 +3725,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/admission-1920.png",
-  "ms": 1079,
+  "ms": 1081,
   "chars": 613,
   "headings": [
    "策略准入与回退",
@@ -3835,7 +3835,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/trading-center-1920.png",
-  "ms": 1074,
+  "ms": 1084,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -4060,7 +4060,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/account-1920.png",
-  "ms": 1075,
+  "ms": 1081,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -4316,7 +4316,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/plan-1920.png",
-  "ms": 1069,
+  "ms": 1073,
   "chars": 1357,
   "headings": [
    "模拟交易计划",
@@ -4487,7 +4487,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/signals-1920.png",
-  "ms": 1084,
+  "ms": 1074,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -4647,7 +4647,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/journal-1920.png",
-  "ms": 1071,
+  "ms": 1085,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -4814,7 +4814,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/risk-1920.png",
-  "ms": 1078,
+  "ms": 1075,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -4822,7 +4822,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 170 秒",
+   "当前服务性能 · 进程运行 115 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -4986,7 +4986,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/system-center-1920.png",
-  "ms": 1088,
+  "ms": 1073,
   "chars": 190,
   "headings": [
    "系统运维中心",
@@ -5096,7 +5096,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-1920.png",
-  "ms": 1076,
+  "ms": 1085,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -5271,7 +5271,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/resources-1920.png",
-  "ms": 1094,
+  "ms": 1083,
   "chars": 7719,
   "headings": [
    "任务与资源",
@@ -5462,8 +5462,8 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/audit-1920.png",
-  "ms": 1077,
-  "chars": 5237,
+  "ms": 1072,
+  "chars": 5211,
   "headings": [
    "权限与审计",
    "当前身份 · 本地开发"
@@ -5584,7 +5584,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/settings-1920.png",
-  "ms": 1086,
+  "ms": 1075,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -5701,7 +5701,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-all-1920.png",
-  "ms": 642,
+  "ms": 640,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -5865,7 +5865,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-quotes-1920.png",
-  "ms": 646,
+  "ms": 631,
   "chars": 359,
   "headings": [
    "数据浏览器",
@@ -6029,7 +6029,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-finance-1920.png",
-  "ms": 631,
+  "ms": 637,
   "chars": 326,
   "headings": [
    "数据浏览器",
@@ -6193,7 +6193,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-macro-1920.png",
-  "ms": 628,
+  "ms": 637,
   "chars": 4132,
   "headings": [
    "数据浏览器",
@@ -6357,7 +6357,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-index-1920.png",
-  "ms": 629,
+  "ms": 644,
   "chars": 409,
   "headings": [
    "数据浏览器",
@@ -6521,7 +6521,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-actions-1920.png",
-  "ms": 626,
+  "ms": 635,
   "chars": 323,
   "headings": [
    "数据浏览器",
@@ -6685,7 +6685,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-recent-1920.png",
-  "ms": 626,
+  "ms": 624,
   "chars": 198,
   "headings": [
    "数据浏览器",
@@ -6789,7 +6789,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-tab-stars-1920.png",
-  "ms": 629,
+  "ms": 628,
   "chars": 148,
   "headings": [
    "数据浏览器",
@@ -6887,7 +6887,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-all-1920.png",
-  "ms": 636,
+  "ms": 640,
   "chars": 5159,
   "headings": [
    "市场与证券",
@@ -7053,7 +7053,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-us-1920.png",
-  "ms": 625,
+  "ms": 640,
   "chars": 4523,
   "headings": [
    "市场与证券",
@@ -7212,7 +7212,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-cn-1920.png",
-  "ms": 632,
+  "ms": 664,
   "chars": 191,
   "headings": [
    "市场与证券",
@@ -7329,7 +7329,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-etf-1920.png",
-  "ms": 633,
+  "ms": 636,
   "chars": 4509,
   "headings": [
    "市场与证券",
@@ -7475,7 +7475,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-index-1920.png",
-  "ms": 633,
+  "ms": 630,
   "chars": 404,
   "headings": [
    "市场与证券",
@@ -7639,7 +7639,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-delisted-1920.png",
-  "ms": 624,
+  "ms": 632,
   "chars": 147,
   "headings": [
    "市场与证券",
@@ -7737,7 +7737,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/market-tab-pool-1920.png",
-  "ms": 635,
+  "ms": 634,
   "chars": 3056,
   "headings": [
    "市场与证券",
@@ -7934,7 +7934,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-live-1920.png",
-  "ms": 639,
+  "ms": 632,
   "chars": 194,
   "headings": [
    "行情与事件",
@@ -8044,7 +8044,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-history-1920.png",
-  "ms": 626,
+  "ms": 633,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -8434,7 +8434,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-compare-1920.png",
-  "ms": 642,
+  "ms": 628,
   "chars": 6127,
   "headings": [
    "行情与事件",
@@ -8636,7 +8636,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-actions-1920.png",
-  "ms": 632,
+  "ms": 631,
   "chars": 2789,
   "headings": [
    "行情与事件",
@@ -8825,7 +8825,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-events-1920.png",
-  "ms": 640,
+  "ms": 631,
   "chars": 8398,
   "headings": [
    "行情与事件",
@@ -8996,7 +8996,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-tab-providers-1920.png",
-  "ms": 637,
+  "ms": 625,
   "chars": 4166,
   "headings": [
    "数据源与采集",
@@ -9192,7 +9192,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-tab-tasks-1920.png",
-  "ms": 627,
+  "ms": 632,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -9333,7 +9333,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-tab-parts-1920.png",
-  "ms": 630,
+  "ms": 625,
   "chars": 4657,
   "headings": [
    "数据源与采集",
@@ -9497,7 +9497,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-tab-backfill-1920.png",
-  "ms": 637,
+  "ms": 633,
   "chars": 2897,
   "headings": [
    "数据源与采集",
@@ -9638,7 +9638,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-tab-quota-1920.png",
-  "ms": 632,
+  "ms": 628,
   "chars": 3199,
   "headings": [
    "数据源与采集",
@@ -9803,7 +9803,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-score-1920.png",
-  "ms": 640,
+  "ms": 628,
   "chars": 12017,
   "headings": [
    "数据质量与治理",
@@ -9941,7 +9941,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-checks-1920.png",
-  "ms": 635,
+  "ms": 639,
   "chars": 1628,
   "headings": [
    "数据质量与治理",
@@ -10094,7 +10094,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-gaps-1920.png",
-  "ms": 635,
+  "ms": 634,
   "chars": 2108,
   "headings": [
    "数据质量与治理",
@@ -10246,7 +10246,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-issues-1920.png",
-  "ms": 626,
+  "ms": 628,
   "chars": 5209,
   "headings": [
    "数据质量与治理",
@@ -10402,7 +10402,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-diff-1920.png",
-  "ms": 624,
+  "ms": 625,
   "chars": 1765,
   "headings": [
    "数据质量与治理",
@@ -10550,7 +10550,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-repair-1920.png",
-  "ms": 632,
+  "ms": 634,
   "chars": 2467,
   "headings": [
    "数据质量与治理",
@@ -10685,7 +10685,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/quality-tab-uses-1920.png",
-  "ms": 633,
+  "ms": 631,
   "chars": 12017,
   "headings": [
    "数据质量与治理",
@@ -10823,7 +10823,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/snapshots-tab-list-1920.png",
-  "ms": 636,
+  "ms": 627,
   "chars": 751,
   "headings": [
    "数据快照与版本",
@@ -10933,7 +10933,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/snapshots-tab-detail-1920.png",
-  "ms": 629,
+  "ms": 626,
   "chars": 427,
   "headings": [
    "数据快照与版本"
@@ -11042,7 +11042,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/snapshots-tab-compare-1920.png",
-  "ms": 630,
+  "ms": 632,
   "chars": 3954,
   "headings": [
    "数据快照与版本",
@@ -11200,7 +11200,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/snapshots-tab-asof-1920.png",
-  "ms": 622,
+  "ms": 630,
   "chars": 4658,
   "headings": [
    "数据快照与版本",
@@ -11364,7 +11364,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/snapshots-tab-lineage-1920.png",
-  "ms": 642,
+  "ms": 631,
   "chars": 473,
   "headings": [
    "数据快照与版本",
@@ -11480,7 +11480,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-centers-1920.png",
-  "ms": 638,
+  "ms": 633,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -11655,7 +11655,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-schedule-1920.png",
-  "ms": 625,
+  "ms": 637,
   "chars": 659,
   "headings": [
    "控制面板"
@@ -11806,7 +11806,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-trade-1920.png",
-  "ms": 625,
+  "ms": 627,
   "chars": 568,
   "headings": [
    "控制面板",
@@ -11971,7 +11971,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-accounts-1920.png",
-  "ms": 627,
+  "ms": 624,
   "chars": 758,
   "headings": [
    "控制面板",
@@ -12320,7 +12320,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-plan-1920.png",
-  "ms": 624,
+  "ms": 622,
   "chars": 1405,
   "headings": [
    "控制面板",
@@ -12547,7 +12547,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-agents-1920.png",
-  "ms": 629,
+  "ms": 628,
   "chars": 6803,
   "headings": [
    "控制面板",
@@ -12754,7 +12754,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-collect-1920.png",
-  "ms": 625,
+  "ms": 627,
   "chars": 595,
   "headings": [
    "控制面板",
@@ -12936,7 +12936,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-factors-1920.png",
-  "ms": 634,
+  "ms": 623,
   "chars": 1061,
   "headings": [
    "控制面板",
@@ -13131,7 +13131,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-training-1920.png",
-  "ms": 634,
+  "ms": 642,
   "chars": 1421,
   "headings": [
    "控制面板",
@@ -13552,7 +13552,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-portfolio-1920.png",
-  "ms": 636,
+  "ms": 629,
   "chars": 846,
   "headings": [
    "控制面板",
@@ -13718,7 +13718,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-dependencies-1920.png",
-  "ms": 626,
+  "ms": 625,
   "chars": 530,
   "headings": [
    "控制面板"
@@ -13851,7 +13851,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-resources-1920.png",
-  "ms": 635,
+  "ms": 629,
   "chars": 404,
   "headings": [
    "控制面板"
@@ -13990,7 +13990,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-faults-1920.png",
-  "ms": 631,
+  "ms": 626,
   "chars": 421,
   "headings": [
    "控制面板"
@@ -14153,13 +14153,13 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-records-1920.png",
-  "ms": 640,
-  "chars": 2886,
+  "ms": 636,
+  "chars": 2947,
   "headings": [
    "控制面板"
   ],
   "tables": 1,
-  "cells": 144,
+  "cells": 148,
   "wrapped": 0,
   "bad": [],
   "clipped": [],
@@ -14298,7 +14298,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/model-center-tab-quality-1920.png",
-  "ms": 636,
+  "ms": 645,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -14457,7 +14457,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/jobs-tab-create-1920.png",
-  "ms": 634,
+  "ms": 639,
   "chars": 2644,
   "headings": [
    "训练任务",
@@ -14673,7 +14673,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/strategy-tab-runs-1920.png",
-  "ms": 666,
+  "ms": 637,
   "chars": 460,
   "headings": [
    "策略研究与对比",
@@ -14808,7 +14808,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/strategy-tab-evolution-1920.png",
-  "ms": 622,
+  "ms": 642,
   "chars": 2002,
   "headings": [
    "策略研究与对比",
@@ -14979,7 +14979,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-collect-operation-audit-1920.png",
-  "ms": 634,
+  "ms": 642,
   "chars": 12506,
   "headings": [
    "控制面板",
@@ -15196,7 +15196,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-collect-operation-gaps-1920.png",
-  "ms": 630,
+  "ms": 639,
   "chars": 2843,
   "headings": [
    "控制面板",
@@ -15433,7 +15433,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-collect-operation-tasks-1920.png",
-  "ms": 637,
+  "ms": 631,
   "chars": 3350,
   "headings": [
    "控制面板",
@@ -15671,7 +15671,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-tab-collect-operation-dataset-1920.png",
-  "ms": 645,
+  "ms": 624,
   "chars": 648,
   "headings": [
    "控制面板",
@@ -15859,7 +15859,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/trade-control-1920.png",
-  "ms": 1067,
+  "ms": 1070,
   "chars": 568,
   "headings": [
    "控制面板",
@@ -16024,7 +16024,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/schedule-1920.png",
-  "ms": 1064,
+  "ms": 1068,
   "chars": 659,
   "headings": [
    "控制面板"

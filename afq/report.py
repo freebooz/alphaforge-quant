@@ -12,7 +12,7 @@ def write_report(out, r):
         return "无法计算" if x is None else f"{x:.2%}"
 
     lines = [
-        "# AlphaForge Quant 研究报告",
+        "# 丰元量化研究报告",
         "",
         f"编号 {r['run_id']} · 结束于 {r['finished']} · 历史研究及本地模拟",
         "",

@@ -1,7 +1,7 @@
 <template>
   <div class="dq-brand">
     <img src="./brand/dubhe-star.png" width="48" height="48" alt="" />
-    <div>天枢量化<span>AlphaForge Quant</span></div>
+    <div>丰元量化<span>FengYuan Quant</span></div>
   </div>
 </template>
 
