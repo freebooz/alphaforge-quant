@@ -250,7 +250,7 @@ const reviewRows=computed(()=>{
       <h2 id="validation-performance" class="validation-label">所选验证对象表现</h2>
       <div class="kpi-scope">
           <div class="kpi-filters">
-            <label>验证环境<select v-model="env" @change="change('env')">
+            <label>验证环境<select :title="env ? environments[env] : undefined" v-model="env" @change="change('env')">
               <option v-for="(label,key) in environments" :value="key" :key="key">{{label}}</option>
             </select></label>
             <label>{{isHistory?'研究批次':'验证对象'}}<select :title="isHistory?asDate(selected?.stamp)+' · '+selected?.id:selected?.name" v-model="source"  :disabled="!sources.length" @change="change('source')">
@@ -261,13 +261,13 @@ const reviewRows=computed(()=>{
               <option v-if="!versions.length" value="">暂无版本</option>
               <option v-for="o in versions" :value="o.key" :key="o.key" :title="o.name+' · '+o.version">{{o.name}} · {{short(o.version)}}</option>
             </select></label>
-            <label>统计窗口<select :value="custom?'custom':days" @change="chooseDays(($event.target as HTMLSelectElement).value)">
+            <label>统计窗口<select :title="custom?'自定义交易日数':days?'近 '+days+' 日':'完整窗口'" :value="custom?'custom':days" @change="chooseDays(($event.target as HTMLSelectElement).value)">
               <option v-for="n in [0,20,30,60,120,250]" :key="n" :value="n">{{n?'近 '+n+' 日':'完整窗口'}}</option>
               <option value="custom">自定义交易日数</option>
             </select></label>
             <label v-if="custom">交易日数<input type="number" min="1" max="10000" step="1" :value="customDays"
               @change="e=>{const input=e.target as HTMLInputElement;if(input.checkValidity()&&input.value){customDays=input.valueAsNumber;chooseDays('custom')}else input.value=String(customDays)}"/></label>
-            <label>对照基准<select v-model="benchmark" :disabled="!isHistory||!detail.benchmark" @change="refresh()">
+            <label>对照基准<select :title="detail.benchmarks?.[benchmark]||'无可比基准'" v-model="benchmark" :disabled="!isHistory||!detail.benchmark" @change="refresh()">
               <option v-if="!detail.benchmark" value="">无可比基准</option>
               <option v-for="(name,key) in detail.benchmarks" :value="key" :key="key">{{name}}</option>
             </select></label>

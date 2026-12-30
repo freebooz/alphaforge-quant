@@ -5,7 +5,7 @@
 .overview-strip i{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 8px 2px 0}
 .overview-strip small,.live-units>div span:last-child,.overview-center .center-state{margin-left:auto}
 .overview-center-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:var(--gap)}
-.terminal .overview-center{--accent:#68d4ea;display:flex;flex-direction:column;gap:var(--gap);min-width:0;grid-column:span 2;padding:var(--dq-card-padding)}
+.terminal .overview-center{--accent:#68d4ea;display:flex;flex-direction:column;gap:clamp(7px,.9vh,11px);min-width:0;grid-column:span 2;padding:var(--dq-card-padding)}
 .terminal .overview-center[data-center=trading-center]{grid-column:span 4}
 .overview-center[data-center=model-center]{--accent:#9daaff}
 .overview-center[data-center=validation-center]{--accent:#6dddaf}
@@ -18,18 +18,18 @@
 .overview-center.error .center-state{color:#ffbdc8;background:#552739}
 .overview-center.pending .center-state{color:#bfd8ee;background:#193a65}
 .overview-center dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,108px),1fr));gap:6px;margin:0}
-.overview-center dl>div{min-width:0;padding:8px 10px;background:#071d3c;border-radius:7px}
-.overview-center dt,.overview-center .center-meta{font-size:13px;color:#b3cae7}
+.overview-center dl>div{min-width:0;padding:5px 9px;background:var(--dq-bg-card-secondary);border-radius:var(--dq-radius-sm)}
+.overview-center dt,.overview-center .center-meta{font-size:14px;color:var(--dq-text-tertiary)}
 .overview-center dd{font-variant-numeric:tabular-nums;margin:3px 0 0;font-weight:650;overflow-wrap:anywhere}
 .overview-center .scroll{max-width:100%;min-width:0}
 .terminal .wrap .overview-center p{margin:0;font-size:13px;color:#bfd5ed;overflow-wrap:anywhere}
-.live-units{font-size:13px;border-top:1px solid var(--line);padding-top:10px}
+.live-units{font-size:14px;border-top:1px solid var(--dq-border-subtle);padding-top:6px}
 .live-units b{color:var(--accent);font-weight:500}
 .terminal .live-units p{margin-top:6px}
 .live-units progress{height:5px;width:100%;accent-color:var(--accent)}
 .terminal .overview-center .center-issue{background:#42361e;color:#ffdd9f;border-radius:6px;padding:8px 12px}
 .terminal .overview-center.error .center-issue{background:#432237;color:#ffc5ca}
-.overview-center .center-meta{margin-top:auto;font-variant-numeric:tabular-nums}
+.overview-center .center-meta{display:flex;justify-content:space-between;gap:5px 12px;flex-wrap:wrap;margin-top:auto;font-variant-numeric:tabular-nums}
 @container overview (min-width:1090px){
  .overview-center dl{grid-template-columns:repeat(3,minmax(0,1fr))}
  .overview-center[data-center=trading-center] dl{grid-template-columns:repeat(4,minmax(0,1fr))}

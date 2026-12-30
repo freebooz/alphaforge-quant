@@ -54,7 +54,7 @@ import './model-workspace.css'
 import './financial-interface.css'
 
 const props=defineProps<{token:string; username:string; environment:string; role:Workbench["role"]}>()
-const emit=defineEmits<{home:[];logout:[];expired:[]}>()
+const emit=defineEmits<{logout:[];expired:[]}>()
 const workspaceMenu=ref<InstanceType<typeof WorkspaceMenu>>()
 const contentArea=ref<HTMLElement>()
 const online=ref(false),busy=ref(false),error=ref("")
@@ -282,8 +282,8 @@ onBeforeUnmount(()=>{
 <div class="dq-shell" :style="{'--dq-expanded-width':workspaceMenu ? workspaceMenu.width+'px' : undefined}">
   <WorkspaceMenu ref="workspaceMenu" :current="page" @choose="go"/>
   <TerminalBar :page="page" :center="group.icon" :wall="wall" :role="role" :username="username" :api="api" @choose="go"
-    :compact="workspaceMenu?.compact" :folded="workspaceMenu?.folded" @fold="workspaceMenu?.toggleFold()"
-    @menu="workspaceMenu?.open()" @home="emit('home')" @logout="emit('logout')"
+    :compact="workspaceMenu?.compact"
+    @menu="workspaceMenu?.open()" @logout="emit('logout')"
     @fullscreen="guard(fullscreen)"/>
   <main class="dq-workspace terminal" ref="contentArea" tabindex="0" aria-label="中心内容"
     :class="{wall,overview:page==='overview'}">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {chartTheme} from "./chartTheme"
+import {chartTheme,chartInk} from "./chartTheme"
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { init, use, type ECharts } from 'echarts/core'
 import { LabelLayout } from 'echarts/features'
@@ -32,10 +32,11 @@ function draw(){
   }
   chart.resize()
   const d=props.detail, kind=props.kind
-  const axis={axisLabel:{color:'#a2bbda',hideOverlap:true},axisLine:{lineStyle:{color:'#315888'}}}
+  const ink=chartInk()
+  const axis={axisLabel:{color:ink.axis,hideOverlap:true},axisLine:{lineStyle:{color:ink.zero}}}
   const common={animation:false,grid:{left:8,right:16,top:36,bottom:38,containLabel:true},
-    yAxis:{...axis,type:'value',scale:true,splitLine:{lineStyle:{color:'#20426b',type:'dashed'}}},
-    tooltip:{trigger:'axis',renderMode:'richText',confine:true},legend:{top:0,textStyle:{color:'#b6ceec'},icon:'roundRect',itemWidth:13,itemHeight:4}}
+    yAxis:{...axis,type:'value',scale:true,splitLine:{lineStyle:{color:ink.grid,type:'dashed'}}},
+    tooltip:{trigger:'axis',renderMode:'richText',confine:true},legend:{top:0,textStyle:{color:ink.axis},icon:'roundRect',itemWidth:13,itemHeight:4}}
   if(kind==='cost'){
     const m=d.metrics
     const steps:{name:string;value:number;offset:number;total:boolean}[]=[]
@@ -58,49 +59,49 @@ function draw(){
       tooltip:{...common.tooltip,formatter:(args:{dataIndex:number}[])=>{const v=steps[args[0].dataIndex];return v.name+'  '+money(v.value)}},
       series:[{type:'bar',stack:'pnl',barMaxWidth:38,silent:true,itemStyle:{color:'transparent'},data:steps.map(v=>v.offset-floor)},
         {type:'bar',stack:'pnl',barMaxWidth:38,data:steps.map(v=>({value:Math.abs(v.value),
-          itemStyle:{color:v.total?(v.value<0?'#ff9d96':'#57adff'):'#ffd391',borderRadius:3}}))}]},true)
+          itemStyle:{color:v.total?(v.value<0?ink.negative:ink.strategy):'#ffd391',borderRadius:3}}))}]},true)
     return
   }
   const drawdown=kind==='drawdown',nav=kind==='nav',excess=kind==='excess'
   const compact=box.value.clientWidth<470
   const n=(value:number)=>nav?value:(value-1)*100
   const format=(v:number)=>v==null?'—':nav?v.toFixed(4):v.toFixed(2)+'%'
-  const palette=chartTheme().color
-  const color=drawdown?palette[5]:palette[0]
+  const color=drawdown?ink.drawdown:ink.strategy
   const gradient=(rgb:string,alpha:number)=>({type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[
     {offset:0,color:'rgba('+rgb+','+alpha+')'},{offset:1,color:'rgba('+rgb+',0.015)'}]})
   const marks=[{name:'降仓',value:d.reduce},{name:'冻结',value:d.freeze}].filter(v=>v.value!=null)
   const trough=d.curve.reduce((a,b)=>a.drawdown>=b.drawdown?a:b)
   const peak=d.curve.filter(p=>p.day<=trough.day&&p.drawdown===0).at(-1)||d.curve[0]
-  const line={type:'line',showSymbol:false,lineStyle:{width:1.9},symbol:'circle',clip:true}
-  const endMarker=(ink:string,background:string,last:number|null|undefined)=>({
+  const line={type:'line',showSymbol:false,lineStyle:{width:2},symbol:'circle',clip:true}
+  const endMarker=(ink:string,background:string,last:number|null|undefined,day=d.curve.at(-1)?.day)=>({
     endLabel:{show:!compact,color:'#fff',backgroundColor:background,padding:[4,5],borderRadius:4,
-      fontWeight:600,formatter:({value}: {value:number})=>(!nav&&value>0?'+':'')+format(value)},
+      fontSize:14,fontWeight:600,formatter:({value}: {value:number})=>(!nav&&value>0?'+':'')+format(value)},
     labelLayout:{moveOverlap:'shiftY'},
     markPoint:{symbol:'circle',symbolSize:9,label:{show:false},itemStyle:{color:ink,borderColor:'#fff',borderWidth:1},
-      data:last==null?[]:[{coord:[d.curve.at(-1)!.day,last]}]}
+      data:last==null?[]:[{coord:[day,last]}]}
   })
   const values=d.curve.map(p=>drawdown?-100*p.drawdown:excess?p.benchmark==null?null:100*(p.nav-p.benchmark):n(p.nav))
   const series:Record<string,unknown>[]=[{...line,name:drawdown?'策略回撤':excess?'超额收益':nav?'策略净值':'策略收益',
     color,areaStyle:{origin:drawdown?'end':'start',color:drawdown?gradient('255,145,10',.68):gradient('5,171,255',.36)},
     data:values,
     ...(drawdown?{markPoint:{symbol:'circle',symbolSize:9,itemStyle:{borderWidth:1,borderColor:'#fff'},
-      label:{show:true,position:'top',color:'#fff',backgroundColor:'#b36100',borderRadius:4,padding:[3,5],
-        formatter:({value}:{value:number})=>format(value)},data:[{type:'min',precision:4}]},
+      label:{show:true,position:'top',color:'#fff',backgroundColor:ink.riskTag,borderRadius:4,padding:[3,5],
+        formatter:({value}:{value:number})=>format(value)},data:[{type:'min',precision:8}]},
      markArea:trough.drawdown>0?{silent:true,itemStyle:{color:'#ffab120a'},data:[[{xAxis:peak.day},{xAxis:trough.day}]]}:undefined,
      markLine:{symbol:'none',silent:true,label:{position:'insideEndTop',formatter:'{b}',color:'#ffcc77'},
       data:marks.map(m=>({name:m.name,yAxis:-100*m.value!,lineStyle:{color:'#eba958',type:'dashed'}}))}}:
-      endMarker(color,'#0073b8',values.at(-1)))}]
-  if(!drawdown&&!excess&&d.benchmark)series.push({...line,name:d.benchmarks?.[d.benchmark]||'基准',color:palette[1],
-    data:d.curve.map(p=>p.benchmark==null?null:n(p.benchmark)),...endMarker(palette[1],'#896222',d.curve.at(-1)?.benchmark==null?null:n(d.curve.at(-1)!.benchmark!))})
-  const gridLine={show:true,lineStyle:{color:'#23598b',type:'dashed'}}
-  const axisStyle={show:true,onZero:false,lineStyle:{color:'#a1bee2'}}
-  const tick={...axis.axisLabel,color:'#cfdef6',fontSize:13}
+      endMarker(color,ink.netTag,values.at(-1)))}]
+  const benchmarkEnd=d.curve.filter(p=>p.benchmark!=null).at(-1)
+  if(!drawdown&&!excess&&d.benchmark)series.push({...line,name:d.benchmarks?.[d.benchmark]||'基准',color:ink.benchmark,
+    data:d.curve.map(p=>p.benchmark==null?null:n(p.benchmark)),...endMarker(ink.benchmark,ink.referenceTag,benchmarkEnd?.benchmark==null?null:n(benchmarkEnd.benchmark),benchmarkEnd?.day)})
+  const gridLine={show:true,lineStyle:{color:ink.grid,type:'dashed'}}
+  const axisStyle={show:true,onZero:false,lineStyle:{color:ink.zero}}
+  const tick={...axis.axisLabel,color:ink.axis,fontSize:compact?13:14}
   const zoomRange={start,end,minValueSpan:d.curve.length>1?1:0,filterMode:'filter'}
-  chart.setOption({...common,legend:{show:false},grid:{left:compact?60:72,right:compact?35:78,top:16,bottom:props.expanded?72:32,outerBoundsMode:'none'},
-    tooltip:{...common.tooltip,axisPointer:{type:'cross'},valueFormatter:format,backgroundColor:'#041c39',borderColor:'#3476bc',textStyle:{color:'#eef7ff'}},
+  chart.setOption({...common,legend:{show:false},grid:{left:compact?60:72,right:compact?43:86,top:16,bottom:props.expanded?72:32,outerBoundsMode:'none'},
+    tooltip:{...common.tooltip,axisPointer:{type:'cross'},valueFormatter:format},
     xAxis:{type:'category',boundaryGap:false,axisLine:axisStyle,splitLine:gridLine,
-      axisLabel:{...tick,showMaxLabel:true,margin:10},data:d.curve.map(p=>p.day)},
+      axisLabel:{...tick,showMinLabel:true,showMaxLabel:true,margin:10},data:d.curve.map(p=>p.day)},
     yAxis:{...common.yAxis,splitNumber:compact?4:6,axisLine:axisStyle,splitLine:gridLine,
       ...(drawdown?{max:0,min:(r:{min:number})=>Math.floor(Math.min(-1,r.min*1.04,-(d.freeze||0)*100,-(d.reduce||0)*100))}:{}),
       axisLabel:{...tick,formatter:format}},

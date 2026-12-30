@@ -100,7 +100,7 @@
    "model-workspace.css",
    "financial-interface.css"
   ],
-  "hash": "16f8e5c33b37cb15ee1425285267efa5db123ae92986032d878816320a421d85",
+  "hash": "601c04f20607f157f788f830dd588201d2ca447cde72e57c03390d945fc3bf65",
   "tables": 0,
   "dialogs": [
    [
@@ -277,7 +277,7 @@
   "uses": [
    "research"
   ],
-  "hash": "ddd264a0126a79741dc51a4735806b83236dc6721faa035475cfeaf9e8773009",
+  "hash": "42ad7e2b9e1eafc5af44b7deebc1be2201eafb9df157e44f9889140a1622365d",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -289,7 +289,7 @@
  {
   "file": "chartTheme.ts",
   "uses": [],
-  "hash": "07be7f86e1f24dedfb0ce142b29768159236c8156041d20ea3dee2d7b19e922d",
+  "hash": "d866d51fba187fc8620a8f6473b69ce79048636a958b41063f288f44d8bd6143",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -327,7 +327,7 @@
  {
   "file": "data-center.css",
   "uses": [],
-  "hash": "9fca9db8261e321de7bfcc6c85a6d3ef0efb995ba13ff55906f515731927dbdf",
+  "hash": "5b04d97a1dbf80daa60b7cb4e6242d0a02e15019d463b83275bdcf810d007d2c",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -339,7 +339,7 @@
  {
   "file": "data-workspace.css",
   "uses": [],
-  "hash": "e8d870597555ecabf56f43afccc964c18d0464b77f55302253c92388d89492af",
+  "hash": "bb9ac036e317e211379f416473dcf5392e16144f8b1a89b13026d6c581a74bd8",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -376,7 +376,7 @@
    "dataNav",
    "workspaceActivity"
   ],
-  "hash": "f8bdba4834a9445d02e6a9b49ad27c87d0bb62e9c18d9b51038f61482d13b876",
+  "hash": "ee8f918d25e8f00c95349f22a6bbaae5f48180518783dcbaaa9eb10bf3f330c1",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -388,7 +388,7 @@
  {
   "file": "dataNav.ts",
   "uses": [],
-  "hash": "f3e25276942f77d1d8e85a0e0d4485f16d2c59396e8e58a4c6ec965ddeef6c0c",
+  "hash": "faa6e95a8d1e188083e04979690766b54754332ea744215681e7ea2fe259e250",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -405,12 +405,12 @@
    "dataNav",
    "BrowseGrid.vue"
   ],
-  "hash": "626983b8b7ccd5029acb256bd9c89272a15215c4d86311ff5e83c432bfbed397",
+  "hash": "9c3941c12c1b9b3825c790db8107cb088ee252ae5ca1152e3e128e65a6e1d2b9",
   "tables": 0,
   "dialogs": [
    [
     "confirm",
-    17
+    20
    ]
   ],
   "charts": false,
@@ -424,7 +424,7 @@
   "uses": [
    "chartTheme"
   ],
-  "hash": "edcd745ab4f74388c5b315a6545b299067f9f8a53f5dba59ada80980ac6f4e94",
+  "hash": "cd2fffccd701c67c0cea166544df60eea4d42725a9b438ecdb571915d3a6db90",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -549,7 +549,7 @@
    "research",
    "Icon.vue"
   ],
-  "hash": "7fe8b2010b92ca98b36acc999263f6203ef08120fd309229a4bc6c46046f76e9",
+  "hash": "561d120eb376de61ad71bc22926c0dc23af37efa297597f44051dac6d83a7f8f",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -587,7 +587,7 @@
    "display",
    "research"
   ],
-  "hash": "ff62d013b70521e305b17510d5b71af3212eb6ce403fb4e7cf02196fc3c1c888",
+  "hash": "eda884c1a443c08ab02c2fc59454129e2671ce991f5b819171c36cfb77082cd3",
   "tables": 16,
   "dialogs": [],
   "charts": true,
@@ -599,7 +599,7 @@
  {
   "file": "financial-interface.css",
   "uses": [],
-  "hash": "9112617823d6ccec1c99ead89b89218c990dd5e682f602ddacbeb8d9e023ca53",
+  "hash": "7d3ade1a00994f9db30580d9ba8e2ae1fb940a9c76bdd3cf4b3f856251a8d864",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -675,7 +675,7 @@
   "uses": [
    "chartTheme"
   ],
-  "hash": "d51b8df6b5ac564541188af791c7cbade440d9f4d690a0bd7bbec550ecd8b5ab",
+  "hash": "7eb3d75b47c2208eecc621497f40fe91b3062dd21cae84b0cd74f19686512401",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -766,7 +766,7 @@
  {
   "file": "interface.css",
   "uses": [],
-  "hash": "ffe89c4a61fb25e9c4e72952f904216582e13fcd9030eacb7e3882e6a80c585d",
+  "hash": "1a70faf9a9d7c47f7460cb22232b3182a1cda6ce0ad42cb037b9361fdc49e998",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -912,7 +912,7 @@
  {
   "file": "model-workspace.css",
   "uses": [],
-  "hash": "da511e172bddd3e6f5bc5b13a03667b68a57f0abe489956e517f3299ef6248fa",
+  "hash": "f796ea4c7e288ccee66bbfdd88fc42171af3bc06272484f4a2a7793d808a3d61",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1052,9 +1052,10 @@
    "display",
    "workspaceActivity",
    "Icon.vue",
+   "centers",
    "research"
   ],
-  "hash": "27489a5f55d6253dced23b7313de23684f1666ae5eb5562b234fa5395c7e848f",
+  "hash": "d8d5a6404c41e778e645a2ae9b811f87784c3959d039822630b0de1063188cfc",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1083,7 +1084,7 @@
    "AutonomousPanel.vue",
    "research"
   ],
-  "hash": "12cb90cb434e2e53e98b335b3a3c83d76d1cc29f83cf942bea50269ebc94d098",
+  "hash": "e48af3c591cd8182cea51e93044b7028eb169d3f068e5a04102680a62e0879d7",
   "tables": 1,
   "dialogs": [],
   "charts": false,
@@ -1095,7 +1096,7 @@
  {
   "file": "overview-shell.css",
   "uses": [],
-  "hash": "017d4214d39f2a17e19988cda0eca891bdb08fd8e7e4567a57c2c2d7e9a2f424",
+  "hash": "dcc9fe0142cf6ffbe2c2a2530cd84dace6790d4ce05ef89fd5ce3e2cb8c18406",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1107,7 +1108,7 @@
  {
   "file": "overview.css",
   "uses": [],
-  "hash": "ae3aa857b41a2ae984ed70bfa34fb52b5d31d9acf5dc5dde838fc65c68a939c9",
+  "hash": "792cec8702442c76dd4034d984b216417e1bda737bde650d035098c9692ddfa3",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1171,7 +1172,7 @@
    "portal.css",
    "App.vue"
   ],
-  "hash": "432f4db685abc8d3e7d12489cf557d099e4783e4a3e628046e8339ab354695e9",
+  "hash": "38b5b743633ff7cef78163edf37f4006401bd284484738e628d258cb23c08f8f",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -1200,7 +1201,7 @@
    "BrowseGrid.vue",
    "dataNav"
   ],
-  "hash": "c1959857b20af28dc4d2d0b89cdf23741d51790289d65d247681aa46287a382c",
+  "hash": "491611da118710cb84a58eb9aabe4b49bd76bf31002cdc80dd856b4c1bc3a9ef",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -1238,7 +1239,7 @@
   "uses": [
    "chartTheme"
   ],
-  "hash": "d423ef42f2531dc6e912d0df77671e88e563417afc4a795290ec7ed9dce5097c",
+  "hash": "104545d16356874fefde935d873d42c6381138ccdb86d2b4c1b9ee6ade3f3068",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -1279,7 +1280,7 @@
  {
   "file": "research.ts",
   "uses": [],
-  "hash": "043d981a3b5ee8b19d1c4b279851a65d65a4833377d482f01363fcc0131241a2",
+  "hash": "15378f162fe8306db6e84e0546d9fc659b949b8245c46814a9e1665eb215d787",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1306,7 +1307,7 @@
  {
   "file": "runtime.css",
   "uses": [],
-  "hash": "1c68aef720da18e3d571d5c70296905bf82e22d850e6a30952fed2a3c542d01e",
+  "hash": "8ca5c7442423d417d6aa9b918ec8928093791bfdb3b392c790a3edc81b743aa5",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1340,7 +1341,7 @@
    "runtime.css",
    "workspaceActivity"
   ],
-  "hash": "d02245acf969ec2b67ff542d4b6798e74e431b68b8a72ca8d5e205c47f27c1b1",
+  "hash": "53c2a43e9260c45c4d7e7253f7a92875d3314460aba039da4a967f396b8f33af",
   "tables": 3,
   "dialogs": [
    [
@@ -1406,7 +1407,7 @@
  {
   "file": "simulation-dashboard.css",
   "uses": [],
-  "hash": "5dcaa469a08271325e039dfe6045fe2198d05ff43a6f5fcf4a5b100508ab3aaa",
+  "hash": "95c9d7958b0aa7209b9f18d531cd0d7b474bb87eaf98441b2f1d2f53f5a926a8",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1733,7 +1734,7 @@
  {
   "file": "tokens.css",
   "uses": [],
-  "hash": "37f789f25620ed6c946e030c7fc475dae51f83be67f8aee858afedc8c96c0344",
+  "hash": "68a9166362d9179c48e314ffe07d2b2e8aea6fc760438c282dd9626ae211b5bc",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1788,7 +1789,7 @@
    "MarketBacklog.vue",
    "ProfitTable.vue"
   ],
-  "hash": "a6a77de5465611fc3c2e17ec689517dbb1fb8236f47ad91352a9e8c0eb6715b4",
+  "hash": "b4c2ae276d1a104a469bd29f89b62632c14451d547ab6fe4ac74a9838d4d0476",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1850,7 +1851,7 @@
  {
   "file": "validation-kpis.css",
   "uses": [],
-  "hash": "38b9593507ff1941c4783296d08786d5d13587b176db18ee9b70cf56bd46e724",
+  "hash": "69417fa92ba267201957d128041623f95dbe0087a86bd44b10e79a01a9a554c1",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1895,7 +1896,7 @@
    "validationKpi",
    "research"
   ],
-  "hash": "da973c6faa1bf22df10921d0f3ba75e868dc4a5f18158c365e1d1468f74bfb43",
+  "hash": "9dbaf896a28a497532eeb7ea9f590891599180dfa2931f4e921772239f395a26",
   "tables": 0,
   "dialogs": [],
   "charts": true,
@@ -1918,12 +1919,12 @@
    "validation-kpis.css",
    "workspaceActivity"
   ],
-  "hash": "b99bcb62cf0dc6a0b33b40371eb5a914e2fd27522adf65acb88325c28b0fb44c",
+  "hash": "639d3ad5becc31d03ab01a4d657df4ea25c9afaa07797f169ab56e8b82c34149",
   "tables": 3,
   "dialogs": [
    [
     "Drawer",
-    355
+    357
    ]
   ],
   "charts": true,
@@ -1937,7 +1938,7 @@
   "uses": [
    "research"
   ],
-  "hash": "d9c08757495aec71f5994a668dddd9a403a7d94242b0e3c7291a4221e395525a",
+  "hash": "eadac9e49f32d831098243b02f94e9bd611818a6152d4e7c1514cdf53a434d08",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -2053,7 +2054,7 @@
    "Icon.vue",
    "DubheBrand.vue"
   ],
-  "hash": "8e9d710f2766e20ba7a2c3269d921d32d3da7ab1012384045aaccf356c9c2950",
+  "hash": "c2ffc09d79ac126b7cd677292cc33811d41a9c302ff6f268ef6b53126fee4038",
   "tables": 0,
   "dialogs": [],
   "charts": false,

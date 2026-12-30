@@ -42,7 +42,6 @@
 }
 .dq-shell>header .af-search {order:initial;flex:1;min-width:0;margin-left:auto}
 .dq-location {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dq-shell>header .af-actions {display:flex;flex:none;flex-wrap:nowrap}
 .dq-shell .wrap.dq-footer {
   grid-area:foot;max-width:none;display:flex;align-items:center;justify-content:flex-start;gap:18px;white-space:nowrap;
   flex-wrap:nowrap;height:100%;padding:0 var(--gutter);margin:0;width:100%;background:var(--dq-bg-statusbar);
@@ -76,7 +75,6 @@
 .dq-sidebar .dq-item[aria-current] .icon {color:inherit}
 .dq-folded .af-menu {padding:16px 8px}
 .dq-folded .dq-rail-brand,.dq-folded button {justify-content:center;padding-inline:0}
-.dq-menu-toggle[aria-expanded=false] .icon {transform:scaleX(-1)}
 .dq-shell>header .dq-menu-toggle:hover {background:var(--dq-bg-nav-hover)}
 .dq-menu-toggle:hover .icon {color:var(--accent)}
 dialog.dq-sidebar.wrap:not([open]) {display:none}

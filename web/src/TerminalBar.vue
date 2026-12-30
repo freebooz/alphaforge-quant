@@ -4,18 +4,28 @@ import AccountMenu from "./AccountMenu.vue"
 import SecuritySearch from "./SecuritySearch.vue"
 import { centers, overview } from "./centers"
 import type { Api, Page, Workbench } from "./research"
-import { ref, watchPostEffect } from "vue"
+import { ref, watchPostEffect, onMounted, onBeforeUnmount } from "vue"
 
-const props=defineProps<{compact?:boolean;folded?:boolean;page:Page;center:string;username:string;role:Workbench["role"];wall:boolean;api:Api}>()
-const emit=defineEmits<{logout:[];home:[];fullscreen:[];menu:[];fold:[];choose:[page:Page]}>()
+const props=defineProps<{compact?:boolean;page:Page;center:string;username:string;role:Workbench["role"];wall:boolean;api:Api}>()
+const emit=defineEmits<{logout:[];fullscreen:[];menu:[];choose:[page:Page]}>()
 const labels={data:"数据管理",model:"模型研发",chart:"策略验证",wallet:"模拟交易",panel:"系统运维",grid:"运行总览"}
 const navigation=ref<HTMLElement>()
-watchPostEffect(()=>{
+function revealCenter(){
   const nav=navigation.value
   const active=nav?.querySelector<HTMLElement>(`[data-center="${props.center}"],a[aria-current]`)
   if(nav&&active&&nav.scrollWidth>nav.clientWidth)
-    active.scrollIntoView({block:"nearest",inline:"nearest"})
+    active.scrollIntoView({block:"nearest",inline:"nearest",behavior:"instant"})
+}
+watchPostEffect(revealCenter)
+// Resizing the rail can reduce the number of visible centres without changing the active route.
+let barObserver:ResizeObserver|undefined
+onMounted(()=>{
+  const nav=navigation.value
+  if(!nav)return
+  barObserver=new ResizeObserver(revealCenter)
+  barObserver.observe(nav)
 })
+onBeforeUnmount(()=>barObserver?.disconnect())
 function selectCenter(group:typeof centers[number]){
   if(group.icon!==props.center)emit("choose",group.items[0][0])
   emit("menu")
@@ -24,12 +34,9 @@ function selectCenter(group:typeof centers[number]){
 <template>
   <header>
     <div class="wrap top">
-      <button type="button" class="dq-menu-toggle" aria-controls="workspace-navigation"
-        :aria-label="compact?'中心菜单':folded?'展开菜单':'收起菜单'"
-        :title="compact?'中心菜单':folded?'展开侧栏':'收起侧栏'"
-        :aria-haspopup="compact?'dialog':undefined" :aria-expanded="compact?undefined:!folded"
-        @click="compact ? emit('menu') : emit('fold')">
-        <Icon :name="compact?'panel':'collapse'"/>
+      <button v-if="compact" type="button" class="dq-menu-toggle" aria-controls="workspace-navigation"
+        aria-label="中心菜单" title="中心菜单" aria-haspopup="dialog" @click="emit('menu')">
+        <Icon name="panel"/>
       </button>
       <nav ref="navigation" class="dq-centers" aria-label="业务中心">
         <button v-for="group in centers" :key="group.icon" type="button" :data-center="group.icon"
@@ -43,13 +50,8 @@ function selectCenter(group:typeof centers[number]){
         </a>
       </nav>
       <SecuritySearch :api="api" :key="page"/>
-      <div class="row af-actions">
-        <button class="dq-return" type="button" aria-label="返回中心选择" title="返回中心选择" @click="$emit('home')">
-          <Icon name="grid"/>
-        </button>
-      </div>
-      <AccountMenu :key="page" :username="username" :role="role" workspace :wall="wall"
-        @home="$emit('home')" @logout="$emit('logout')" @fullscreen="$emit('fullscreen')"/>
+      <AccountMenu :key="page" :username="username" :role="role" :wall="wall"
+        @logout="$emit('logout')" @fullscreen="$emit('fullscreen')"/>
     </div>
   </header>
 </template>

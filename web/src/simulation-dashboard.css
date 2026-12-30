@@ -4,10 +4,10 @@
 .terminal .wrap .sim-workspace .sim-head .top select {max-width:min(100%,36rem)}
 .sim-workspace,.sim-dashboard,.sim-split,.sim-area { min-width:0 }
 .sim-workspace { container-type:inline-size }
-.terminal .wrap .sim-dashboard .sim-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;background:#0c2b4c;padding:10px 14px;border-radius:7px}
-.sim-summary span{white-space:nowrap;color:#b4cfea}
+.terminal .wrap .sim-dashboard .sim-summary{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px;background:var(--dq-bg-card-secondary);padding:10px 14px;border-radius:var(--dq-radius-md)}
+.sim-summary span{white-space:nowrap;color:var(--dq-text-tertiary)}
 .sim-summary b{color:#fff;font-size:15px}
-.sim-dashboard .sim-metric {background:linear-gradient(130deg,color-mix(in srgb,var(--metric-tint,#62b4ff) 12%,#0b2443),#0d2a4a)}
+.sim-dashboard .sim-metric {background:var(--dq-bg-card-secondary)}
 .sim-metric[data-tone=plus],.sim-metric[data-tone=ok]{--metric-tint:#28e2bd}
 .sim-metric[data-tone=warn]{--metric-tint:#ffbc45}
 .sim-metric[data-tone=danger],.sim-metric[data-tone=minus]{--metric-tint:#ff6978}
@@ -20,7 +20,7 @@
 .sim-ellipsis{white-space:nowrap;display:inline-block;max-width:18rem;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
 .sim-ellipsis:focus{max-width:none}
 .sim-dashboard .sim-fold,.sim-summary,.sim-metrics{min-width:0}
-.sim-workspace .sim-ledger .scroll table[aria-label="实时持仓"] th:first-child,.sim-workspace .sim-ledger .scroll table[aria-label="实时持仓"] td:first-child{position:sticky;left:0;background:#102c50;z-index:1}
+.sim-workspace .sim-ledger .scroll table[aria-label="实时持仓"] th:first-child,.sim-workspace .sim-ledger .scroll table[aria-label="实时持仓"] td:first-child{position:sticky;left:0;background:var(--dq-bg-table-header);z-index:1}
 .sim-workspace .sim-ledger .scroll table th:first-child{z-index:2}
 @container(max-width:430px){.sim-workspace .sim-ledger .scroll table[aria-label="实时持仓"] td:first-child,.sim-workspace .sim-ledger .scroll table[aria-label="实时持仓"] th:first-child{position:static}}
 

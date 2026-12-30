@@ -7,7 +7,7 @@
 .dc header h1,.dc header h2,.dc p{margin:0}
 .dc header h1{font-size:24px;line-height:1.4}
 .dc header h2{font-size:17px}
-.dc small,.dc p{color:var(--muted);font-size:13px}
+.dc small,.dc p{color:var(--dq-text-tertiary);font-size:14px}
 .dc summary,.dc a{color:var(--link);cursor:pointer;text-decoration:none}
 .dc :is(a,summary):hover{text-decoration:underline}
 .dc .dc-pill,.dc-notice{border-radius:6px;border:1px solid var(--line);padding:4px 10px;background:var(--panel)}
@@ -22,12 +22,12 @@
 .dc .dc-gate>span,.dc .dc-gate>small{display:flex;align-items:center;justify-content:space-between;gap:2px 6px;flex-wrap:wrap}
 .dc .dc-gate>small b{color:var(--body);font-weight:500}
 .dc .dc-gate :is(strong,b,small span){white-space:nowrap}
-.dc .dc-gate strong{font-size:12px}
-.dc .dc-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap)}
+.dc .dc-gate strong{font-size:14px}
+.dc .dc-cards{grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--gap);align-items:stretch}
 .terminal .wrap .dc button.dc-metric{--accent:var(--ice);min-width:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto 1fr auto auto;align-items:start;gap:5px;border:0;box-shadow:var(--dq-shadow-panel);border-radius:10px;padding:var(--dq-card-padding);text-align:left;background:var(--surface);color:var(--text);white-space:normal}
 .terminal .dc button.dc-metric.warning{--accent:var(--amber)}
 .terminal .wrap .dc button.dc-metric:is(:hover,.current),.terminal .dc button.dc-gate:hover{background:var(--control)}
-.dc .dc-metric strong{color:var(--accent);font-size:clamp(20px,1.75vw,30px);line-height:1.25;overflow-wrap:anywhere}
+.dc .dc-metric strong{color:var(--accent);font-size:clamp(20px,1.75vw,30px);line-height:1.25;overflow-wrap:normal;font-variant-numeric:tabular-nums}
 .dc .dc-metric .dc-title{font-size:14px;font-weight:600}
 .dc .dc-title>span{color:var(--link)}
 .dc .dc-delta{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;margin-top:auto;min-height:24px}

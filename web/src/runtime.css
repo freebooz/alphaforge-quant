@@ -1,16 +1,16 @@
 .terminal .rc-bar,.rc-line,.rc-cluster,.rc-gate,.rc-tabs,.rc-bar strong,.rc-trading h2{display:flex;align-items:center;gap:10px}
-.terminal .rc-bar{position:sticky;top:0;z-index:5;justify-content:space-between;flex-wrap:wrap;padding:5px var(--pad);background:var(--bar);border:0;box-shadow:0 5px 14px #01081b44;margin-bottom:var(--gap);font-size:14px}
+.terminal .rc-bar{position:sticky;top:0;z-index:5;justify-content:space-between;flex-wrap:wrap;padding:5px var(--pad);background:var(--bar);border:0;box-shadow:none;border-bottom:1px solid var(--dq-divider);margin-bottom:var(--gap);font-size:14px}
 .rc-cluster,.rc-gate,.rc-bar strong{white-space:nowrap}
-.rc-bar strong i{width:8px;height:8px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.rc-bar strong i{width:8px;height:8px;border-radius:50%;background:currentColor}
 .rc-bar b{color:var(--ice);margin-left:4px}
-.terminal .rc-extra,.rc-stage small,.rc-local>span,.rc-config>span{color:var(--sub);font-size:13px}
-.rc-guard{padding-left:16px;border-left:1px solid #544d89}
+.terminal .rc-extra,.rc-stage small,.rc-local>span,.rc-config>span{color:var(--dq-text-tertiary);font-size:14px}
+.rc-guard{padding-left:16px;border-left:1px solid var(--dq-divider)}
 .terminal .rc-purple,.terminal .rc-gate{color:var(--trade)}
 .terminal .rc-gate{background:var(--trade-bg);border:1px solid var(--trade-line);border-radius:6px;padding:6px 9px;gap:6px;min-height:34px;width:fit-content}
 .terminal .rc-gate .icon{width:16px;height:16px}
 .rc-gate span{border-left:1px solid var(--trade-line);padding-left:9px;margin-left:4px}
 .terminal .rc-gate.frozen{background:#491c2a;color:#ffb8c3;border-color:#db5e74}
-.terminal .rc-bar button,.terminal .rc-line button{font-size:14px;padding:6px 12px;min-height:34px;white-space:nowrap}
+.terminal .rc-bar button,.terminal .rc-line button{font-size:15px;padding:6px 12px;min-height:34px;white-space:nowrap}
 .terminal .rc-line button.rc-danger,.terminal button.rc-danger{background:var(--danger);color:#fff;border:1px solid #e46779;box-shadow:none;font-weight:650}
 .terminal button.rc-danger:hover:not(:disabled){color:white;background:#cc3048}
 .terminal .wrap.rc-stage{flex:none;margin-bottom:var(--gap)}

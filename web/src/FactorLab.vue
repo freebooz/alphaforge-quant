@@ -247,11 +247,11 @@ onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String
 .flab{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gap);min-width:0}
 .flab .card{min-width:0;margin:0;overflow-wrap:anywhere}
 .flab .row{flex-wrap:wrap;margin:10px 0}
-.fnav button{flex:1;white-space:nowrap}
+.fnav button{flex:1 0 max-content;white-space:nowrap}
 .fpair,.fparams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
-.fbar,.terminal .flab button.fbar{display:grid;grid-template-columns:minmax(75px,1.3fr) 2fr 50px;gap:12px;align-items:center;text-align:left;margin:4px 0;width:100%;border:0;background:none;padding:3px 0;min-height:20px;font-size:12px}
-.fbar i{height:6px;border-radius:5px;background:linear-gradient(90deg,#1671ce,var(--ice))}
-.fbar b{text-align:right;color:var(--ice)}
+.fbar,.terminal .flab button.fbar{display:grid;grid-template-columns:minmax(75px,1.3fr) minmax(0,2fr) minmax(62px,max-content);gap:10px;align-items:center;text-align:left;margin:4px 0;width:100%;border:0;background:none;padding:3px 0;min-height:28px;font-size:14px}
+.fbar i{height:6px;border-radius:3px;background:var(--dq-chart-1)}
+.fbar b{text-align:right;color:var(--dq-text-secondary);font-variant-numeric:tabular-nums}
 .flab label,.flab select,.flab input{max-width:100%;min-width:0}
 .flab label{color:var(--sub)}
 .fparams input{width:100%;margin-top:5px}

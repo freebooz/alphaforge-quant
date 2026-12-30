@@ -1,10 +1,10 @@
 /* Shared workspace surfaces and type roles. Components keep their own geometry. */
 .dq-shell {
   --dq-page-padding-y:12px;
-  --dq-card-gap:clamp(10px,.85vw,16px);
+  --dq-card-gap:clamp(10px,.85vw,14px);
   --dq-card-padding:clamp(12px,1vw,18px);
   --dq-control:34px;
-  background:var(--dq-bg-app);
+  background:var(--dq-bg-workspace);
 }
 .dq-shell>header,.dq-shell .dq-rail-brand {border-bottom:1px solid var(--dq-border-card)}
 .dq-shell .wrap.dq-footer {border-top:1px solid var(--dq-border-card);font-weight:500;font-size:15px}
@@ -15,11 +15,11 @@
 .dq-shell .dq-menu-head {font-size:16px}
 .dq-shell .dq-brand,.af-portal .dq-brand {font-size:20px}
 .dq-shell .dq-brand span,.af-portal .dq-brand span {font-size:16px;letter-spacing:0}
-.dq-shell .dq-sidebar .dq-rail-brand {padding-inline:10px}
+.dq-shell .dq-sidebar .dq-rail-brand {padding-inline:10px;border-right:1px solid var(--dq-divider)}
 .dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-subpages .dq-item {gap:4px;padding-inline:3px}
 .dq-shell .dq-sidebar .dq-subpages .dq-item span {white-space:nowrap}
 .dq-shell .dq-sidebar.dq-slim .dq-brand {letter-spacing:0;gap:5px}
-.dq-shell .dq-sidebar.dq-slim .dq-menu-head {margin-inline:3px;white-space:normal}
+.dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-menu-head {margin-inline:2px;gap:3px}
 .dq-shell .wrap .af-search input:not([type=checkbox]) {border:1px solid var(--dq-border-input);font-size:15px}
 @media(min-width:901px){
   .dq-shell {grid-template-areas:"rail head" "rail body" "foot foot";--footer-h:44px}
@@ -51,7 +51,7 @@
 .dq-workspace.terminal .wrap .card:not(.dash .card) {padding:var(--dq-card-padding)}
 .dq-workspace.terminal .wrap .card .card {box-shadow:none;background-color:var(--dq-bg-card-secondary)}
 .dq-workspace.terminal .wrap .card .top {row-gap:8px}
-.dq-workspace.terminal small {font-size:13px;line-height:1.5}
+.dq-workspace.terminal small {font-size:14px;line-height:1.5}
 .dq-workspace.terminal :is(code,pre,.fields) {font:14px/1.55 var(--dq-font-code)}
 .dq-workspace.terminal .wrap .top.title {align-items:center;gap:10px 16px}
 .dq-workspace.terminal :is(.top,.row,.tools,.filters) > * {min-width:0;max-width:100%}
@@ -82,11 +82,11 @@ dialog.drawer .drawer-head h2 {font-size:21px}
 dialog.drawer .drawer-body {font-size:15px}
 .dq-workspace.terminal .scroll,.drawer .scroll {min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
 .dq-workspace.terminal .scroll :is(th,td),.drawer .scroll :is(th,td) {
-  height:var(--dq-row);padding:6px 12px;line-height:1.45;vertical-align:middle;font-size:14px;
-  border-bottom:1px solid var(--dq-border-subtle);font-variant-numeric:tabular-nums lining-nums;
+  height:var(--dq-row);padding:6px 12px;line-height:1.45;vertical-align:middle;font-size:var(--dq-ui-size);white-space:nowrap;
+  border-bottom:1px solid var(--dq-border-row);font-variant-numeric:tabular-nums lining-nums;
 }
 .dq-workspace.terminal .scroll th,.drawer .scroll th {
-  font-size:15px;font-weight:600;background:var(--dq-bg-table-header);color:var(--dq-text-primary);
+  height:var(--dq-th);font-size:15px;font-weight:600;background:var(--dq-bg-table-header);color:var(--dq-text-primary);
   position:sticky;top:0;z-index:1
 }
 .dq-workspace.terminal .scroll tbody tr:not(.chosen,.focus,[aria-selected=true]):nth-child(even),
@@ -94,8 +94,8 @@ dialog.drawer .drawer-body {font-size:15px}
 .dq-workspace.terminal .scroll tbody tr:hover,.drawer .scroll tbody tr:hover {background-color:var(--dq-bg-table-hover)}
 .dq-workspace.terminal .scroll tbody tr:is(.chosen,.focus,[aria-selected=true]) {background-color:var(--dq-bg-table-selected)}
 .dq-workspace.terminal .scroll .af-number,.drawer .scroll .af-number {text-align:right;font-family:var(--dq-font-number)}
-.dq-workspace.terminal .scroll :is(td,th) button {font-size:14px;line-height:1.4}
-.dq-workspace.terminal .wrap .overview-center h3 {font-size:19px}
+.dq-workspace.terminal .scroll :is(td,th) button {font-size:inherit;line-height:1.4;white-space:nowrap}
+.dq-workspace.terminal .wrap .overview-center h3 {font-size:var(--dq-h2)}
 .dq-workspace.terminal .overview-center dl>div,.dq-workspace.terminal .wf-stat div {background:var(--dq-bg-card-secondary)}
 .dq-workspace.terminal .overview-center dd {font-size:17px;line-height:1.35}
 .dq-workspace.terminal .overview-center .center-state {border-radius:5px}
@@ -107,11 +107,11 @@ dialog.drawer .drawer-body {font-size:15px}
   font:700 var(--dq-metric-size)/1.2 var(--dq-font-number);letter-spacing:-.02em;font-variant-numeric:tabular-nums
 }
 .dq-workspace.terminal .sim-dashboard .sim-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
-.dq-workspace.terminal .sim-dashboard .sim-metric small {font-size:13px}
-@media(max-width:1250px){
+.dq-workspace.terminal .sim-dashboard .sim-metric small {font-size:14px}
+@container (max-width:1270px){
   .dq-workspace.terminal .sim-dashboard .sim-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:570px){
+@container (max-width:630px){
   .dq-workspace.terminal .sim-dashboard .sim-metrics {grid-template-columns:minmax(0,1fr)}
 }
 
@@ -125,10 +125,12 @@ dialog.drawer .drawer-body {font-size:15px}
 .dq-workspace.terminal .validation-head .center-activity:has(details[open],.ca-warning) {background:var(--dq-bg-card);border-color:var(--dq-border-card)}
 .dq-workspace.terminal .validation-head .center-activity summary {gap:6px}
 .dq-workspace.terminal .wrap .db-tabs :is(a,button)[aria-current] {color:white}
-.dq-workspace.terminal .wrap .dc .dc-gate strong,.dq-workspace.terminal .wrap .dc .dc-delta {font-size:13px}
+.dq-workspace.terminal .wrap .dc .dc-gate strong,.dq-workspace.terminal .wrap .dc .dc-delta {font-size:14px}
 .dq-workspace.terminal .wrap .sim-metric,
 .dq-workspace.terminal .model-workspace .kpi-row > * {background:var(--dq-bg-card-secondary)}
-.dq-workspace.terminal .wrap .sim-dashboard .sim-metric {padding:12px}
+.dq-workspace.terminal .wrap .sim-dashboard .sim-metric {padding:12px;display:flex;flex-direction:column;gap:4px}
+.dq-workspace.terminal .sim-dashboard .sim-metric b {font-variant-numeric:tabular-nums;overflow-wrap:normal}
+.dq-workspace.terminal .sim-dashboard .sim-metric small:last-child {margin-top:auto}
 .dq-workspace.terminal .wrap .sim-dashboard .sim-line :is(button,select) {font-size:14px}
 .dq-workspace.terminal .wrap .sim-dashboard .sim-line h3 {font-size:19px}
 .dq-workspace.terminal .wrap .sim-workspace .sim-dashboard .sim-area {border-radius:6px;background:var(--dq-bg-card-secondary);border:1px solid var(--dq-border-card)}

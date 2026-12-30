@@ -545,7 +545,7 @@
  },
  {
   "id": "runtime?tab=agents",
-  "name": "控制面板 · 双 Agent",
+  "name": "控制面板 · 双智能体",
   "center": "系统运维中心",
   "group": "panel",
   "file": "RuntimeControl.vue"

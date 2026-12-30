@@ -105,7 +105,7 @@ function resize(){
 onMounted(()=>{ window.addEventListener("resize",resize); showCurrent() })
 onBeforeUnmount(()=>{ window.removeEventListener("resize",resize); finishDrag(); close() })
 watch(()=>props.current,showCurrent)
-defineExpose({open,compact,folded,toggleFold,width})
+defineExpose({open,compact,width})
 function choose(key: Page){
   close()
   if (props.current === key) showCurrent()
@@ -121,7 +121,14 @@ function choose(key: Page){
       <button v-if="compact" aria-label="关闭菜单" title="关闭菜单" @click="close"><Icon name="close"/></button>
     </div>
     <nav class="af-menu" :aria-label="currentCenter.label">
-      <div v-if="!iconsOnly" class="dq-menu-head" :title="currentCenter.label">{{centerLabel(currentCenter)}}</div>
+      <div class="dq-menu-head">
+        <span v-if="!iconsOnly" :title="currentCenter.label">{{centerLabel(currentCenter)}}</span>
+        <button v-if="!compact" class="dq-rail-toggle" type="button" :aria-expanded="!folded"
+          aria-controls="workspace-navigation" :aria-label="folded?'展开菜单':'收起菜单'"
+          :title="folded?'展开菜单':'收起菜单'" @click="toggleFold">
+          <Icon :name="folded?'railOpen':'railClose'"/>
+        </button>
+      </div>
       <div v-for="group in [overview,...centers]" :key="group.icon" v-show="group===currentCenter"
         class="dq-subpages" :data-group="group.icon">
         <button v-for="[id,name] in group.items" :key="id" class="dq-item" :data-page="id"

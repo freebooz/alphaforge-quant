@@ -80,7 +80,7 @@ try {
         }
         const key = path.slice("/api/v1/".length)
         // Keep navigation usable while the individual dashboards have no data.
-        if (["center/kpis","center/kpis/events","center/kpis/trends","model-center","model-center/readiness",
+        if (["strategies/continuous","runtime","center/kpis/summary","automation","autonomous","center/kpis","center/kpis/events","center/kpis/trends","model-center","model-center/readiness",
              "model-center/training/live","validation-center/kpis","profit/independent","simulation"].includes(key))
           return route.fulfill({status:204})
         if(Object.hasOwn(fixtures,key)) return route.fulfill({json:fixtures[key]})
@@ -105,15 +105,14 @@ try {
   }
   const submit = el(".af-form button[type=submit]")
   const signed = async()=>{
-    await el(".af-select").waitFor()
-    assert.deepEqual(await el(".af-center-entry").evaluateAll(nodes => nodes.map(a=>a.hash)),[
-      "#/data-center","#/model-center","#/validation-center","#/trading-center","#/system-center"
-    ])
-    assert.equal(await el(".af-center-pages a").count(),26)
-    const links=await el(".af-select a").evaluateAll(nodes=>nodes.map(a=>a.hash))
-    assert.equal(new Set(links).size,32)
-    assert.equal(await el(".dq-common a").count(),2)
-    assert.equal(await el(".af-tilehead .af-symbol .icon").count(),5)
+    await el(".system-overview").waitFor()
+    assert.equal(new URL(page.url()).hash,"#/overview")
+    assert.equal(await el(".af-select,.dq-return,.mobile-home,.af-actions").count(),0)
+    assert.equal(await el(".dq-centers > *").count(),6)
+  }
+  const enterSystem=async()=>{
+    await el('.dq-centers [data-center="panel"]').click()
+    if(page.viewportSize().width<=900)await el('.dq-sidebar [data-page="system-center"]').click()
   }
   const workspace = async()=>{
     await el(".module-center").waitFor()
@@ -123,15 +122,15 @@ try {
     assert.equal(await el('.dq-shell > header :is([aria-label="刷新数据"],[aria-label="全部页面"])').count(),0)
     if(page.viewportSize().width<=600){
       await click("登录用户")
-      assert(await btn("返回中心选择").isVisible())
+      assert.equal(await btn("返回中心选择").count(),0)
       await page.keyboard.press("Escape")
-    }else assert(await btn("返回中心选择").isVisible())
+    }else assert.equal(await btn("返回中心选择").count(),0)
     assert.equal(await el(".dq-footer").evaluate(e=>e.getBoundingClientRect().right),page.viewportSize().width)
   }
   const drawer = el("dialog.drawer[open]")
   const account = btn("登录用户")
   const menu = el(".dq-account-panel")
-  async function checkAccount(label,workspaceView=false) {
+  async function checkAccount(label,workspaceView=true) {
     assert.equal(await account.getAttribute("aria-expanded"),"false")
     await account.focus()
     await page.keyboard.press("ArrowDown")
@@ -155,7 +154,7 @@ try {
     assert(!await menu.isVisible())
   }
   const checkPanels=async()=>assert.deepEqual(await page.evaluate(()=>{
-    const panels=document.querySelectorAll(".af-form,.af-center,.af-center-pages,.dq-sidebar,.dq-rail-brand,.card,.dq-account-panel,.module-status")
+    const panels=document.querySelectorAll(".af-form,.dq-sidebar,.dq-rail-brand,.card,.dq-account-panel,.module-status")
     return [...panels].filter(e=>["Top","Left","Right","Bottom"].some(side=>
       parseFloat(getComputedStyle(e)["border"+side+"Width"])>1)).map(e=>e.className)
   }),[])
@@ -169,14 +168,11 @@ try {
   await checkPanels()
   assert.equal(await el('.af-form').evaluate(e=>getComputedStyle(e).borderTopWidth),'1px')
   await submit.click()
-  await el('.dq-centers [data-center="data"][aria-current]').waitFor()
-  assert.equal(await el('.af-menu [aria-current]').getAttribute('data-page'),'data-center')
-  await click("返回中心选择")
   await signed()
-  await snap("02-centers")
+  await snap("02-overview")
   await checkPanels()
   await checkAccount("02-account")
-  await el('.af-center-entry[href="#/system-center"]').click()
+  await enterSystem()
   await workspace()
   assert.equal(await el(".center-activity .ca-state").innerText(),"空闲")
   await page.evaluate(()=>emitActivity("运行中",1))
@@ -192,7 +188,7 @@ try {
     await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
     const result=await el(".dq-shell > header").evaluate(bar=>{
       const entries=[...bar.querySelectorAll(".dq-centers > *")]
-      const controls=[bar.querySelector(".dq-menu-toggle"),bar.querySelector(".dq-centers"),bar.querySelector('.af-search input'),bar.querySelector('.dq-user')]
+      const controls=[bar.querySelector(".dq-menu-toggle"),bar.querySelector(".dq-centers"),bar.querySelector('.af-search input'),bar.querySelector('.dq-user')].filter(Boolean)
       const rects=controls.map(c=>c.getBoundingClientRect())
       const mid=rects.map(r=>r.top+r.height/2)
       return {count:entries.length,labeled:entries.every(c=>/^[\u4e00-\u9fff]{4}$/.test(c.innerText.trim())&&c.getAttribute('aria-label')&&
@@ -263,13 +259,19 @@ try {
   await handle.press("ArrowRight")
   await expectRail(224)
   assert.equal(await page.evaluate(()=>localStorage.getItem("dq.rail.width")),"224")
-  const fold = el("header .dq-menu-toggle")
+  const fold = el(".dq-menu-head .dq-rail-toggle")
+  assert.equal(await el("header .dq-menu-toggle").count(),0)
+  assert(await fold.evaluate(b=>b.getBoundingClientRect().right<=b.closest("aside").getBoundingClientRect().right))
   assert.equal(await fold.innerText(),"")
   assert.equal(await fold.getAttribute("aria-expanded"),"true")
   await click("收起菜单")
   assert.equal(await fold.getAttribute("aria-expanded"),"false")
   await el(".dq-folded").waitFor()
   assert.equal(await handle.count(),0)
+  assert(await fold.evaluate(b=>{
+    const a=b.getBoundingClientRect(),r=b.closest("aside").getBoundingClientRect()
+    return Math.abs(a.left+a.width/2-r.left-r.width/2)<1
+  }))
   await snap("04-folded")
   await checkPanels()
   await click("展开菜单")
@@ -292,17 +294,16 @@ try {
   await snap("05-drawer")
   await esc()
   await el(".af-pop").waitFor({state:"hidden"})
-  await click("返回中心选择")
+  await page.goto(origin+"/#/centers")
   await signed()
-  await snap("06-centers-desktop")
-  assert.deepEqual(await el(".af-tiles a").evaluateAll(nodes=>nodes.map(a=>a.hash)),pages.slice(1))
+  await snap("06-overview-desktop")
   await size(1024,768)
-  await snap("06-centers-tablet")
+  await snap("06-overview-tablet")
   await page.emulateMedia({reducedMotion:"reduce"})
   await size(390,844)
-  await snap("07-centers-mobile")
+  await snap("07-overview-mobile")
   await checkAccount("07-account")
-  await el('.af-center-entry[href="#/system-center"]').click()
+  await enterSystem()
   await workspace()
   await snap("08-workspace-mobile")
   await el(".af-search input").click()
@@ -339,7 +340,7 @@ try {
   await page.goto(origin+"/?center=platform")
   await workspace()
   await size(1366,768)
-  await click("返回中心选择")
+  await el(".dq-centers a").click()
   await signed()
   await click("登录用户")
   await click("退出登录")
@@ -361,11 +362,8 @@ try {
   await page.getByText(/对应的角色名/).waitFor()
   await el("#af-user").fill("viewer")
   await submit.click()
-  await el('.dq-centers [data-center="data"][aria-current]').waitFor()
-  assert.equal(await el('.af-menu [aria-current]').getAttribute('data-page'),'data-center')
-  await click("返回中心选择")
   await signed()
-  await el('.af-center-entry[href="#/system-center"]').click()
+  await enterSystem()
   await workspace()
   expired=true
   await el('.af-menu [data-page="settings"]').click()
@@ -380,13 +378,9 @@ try {
   await el("#af-user:enabled").fill(longName)
   await el("#af-password").fill(randomUUID())
   await submit.click()
-  await el('.dq-centers [data-center="data"][aria-current]').waitFor()
-  assert.equal(await el('.af-menu [aria-current]').getAttribute('data-page'),'data-center')
-  await click("登录用户")
-  await click("返回中心选择")
   await signed()
   await checkAccount("13-long-name")
-  await el('.af-center-entry[href="#/system-center"]').click()
+  await enterSystem()
   await workspace()
   await checkAccount("14-long-name",true)
   await account.click()

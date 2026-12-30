@@ -4,7 +4,6 @@ import { groups, pages, type Page } from "./research"
 export const overview = groups[0]
 export const centers = groups.slice(1)
 export const centerPages = new Set<Page>(centers.map(group => group.items[0][0]))
-export const shortcuts = [overview.items[0], pages.find(([id]) => id === "runtime")!] as const
 
 // Keep full business names for headings, tooltips and navigation context.
 const shortNames: Partial<Record<Page,string>> = {

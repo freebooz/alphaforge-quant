@@ -11,9 +11,9 @@
   min-width:0;
   gap:3px;
   padding:10px clamp(10px,.85vw,16px);
-  background:rgba(95,161,237,.075);
+  background:var(--dq-bg-card-secondary);
   border:0;
-  border-radius:7px;
+  border-radius:var(--dq-radius-md);
   color:var(--muted);
   text-decoration:none;
   font-variant-numeric:tabular-nums;
@@ -28,11 +28,11 @@
 .terminal .model-workspace :is(.kpi-row,.life-line,.training-monitor) :is(b,strong)[data-emphasis] {
   color:var(--kpi-ink);
 }
-.terminal .model-workspace .kpi-row small {font-size:13px;line-height:1.45}
-.terminal .model-workspace .kpi-row .plus {color:#55d6ae}
-.terminal .model-workspace .kpi-row .minus {color:#ff9c90}
+.terminal .model-workspace .kpi-row small {font-size:14px;line-height:1.45;align-self:end}
+.terminal .model-workspace .kpi-row .plus {color:var(--dq-profit-positive)}
+.terminal .model-workspace .kpi-row .minus {color:var(--dq-profit-negative)}
 .terminal .model-workspace .kpi-row a:hover {outline:1px solid var(--primary)}
-@container models (max-width:1080px){.terminal .model-workspace .kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container models (max-width:1140px){.terminal .model-workspace .kpi-row{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @container models (max-width:620px){.terminal .model-workspace .kpi-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
 .terminal .wrap.model-workspace .card:not(.dash .card),
 .terminal .drawer .model-diagnostics.card {
@@ -63,7 +63,7 @@
 .terminal .model-workspace .card :is(p,small,summary) { overflow-wrap:anywhere }
 .terminal .model-workspace .card details:not([open]) { margin-block:10px 0 }
 .terminal .model-workspace .models-v5 .training-monitor {margin-top:12px}
-.terminal .model-workspace .card summary { font-size:13px;color:var(--muted) }
+.terminal .model-workspace .card summary { font-size:14px;color:var(--muted) }
 .terminal .model-workspace .model-line {font-size:14px}
 .terminal .model-workspace .model-source {display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px}
 .terminal .model-workspace .model-source .origin {

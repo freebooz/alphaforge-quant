@@ -10,10 +10,20 @@ const {chromium}=require('playwright-core')
 const [stage,...filter]=process.argv.slice(2)
 assert(['before','preview','after','responsive','probe'].includes(stage))
 const local=['preview','probe'].includes(stage), multi=['responsive','probe'].includes(stage)
-const out='docs/ui-review/v4', folder=out+'/screenshots/'+stage
+const dist=local&&existsSync('.dev/ui-v4/active')?join('.dev/ui-v4',read('.dev/ui-v4/active','utf8').trim(),'dist'):'web/dist'
+const out=local?'.dev/ui-v4':'docs/ui-review/v4', folder=out+'/screenshots/'+stage
 mkdirSync(folder,{recursive:true})
 const src=f=>read('web/src/'+f,'utf8')
-const save=(name,obj)=>write(out+'/'+name+'.json',JSON.stringify(obj,null,1))
+function save(name,obj){
+ const body=JSON.stringify(obj,null,1)
+ for(let attempt=0;;attempt++){
+  try{return write(out+'/'+name+'.json',body)}
+  catch(err){
+   if(attempt>=8||!['UNKNOWN','EPERM','EBUSY'].includes(err.code))throw err
+   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)),0,0,150)
+  }
+ }
+}
 const scan=readdirSync('web/src',{recursive:true}).filter(f=>/\.(vue|css|ts)$/.test(f)).map(file=>{
  const s=src(file), uses=[...new Set(Array.from(s.matchAll(/["']\.\/([\w./-]+)["']/g),m=>m[1]))]
  return {file,uses,hash:createHash('sha256').update(s).digest('hex'),tables:(s.match(/<table\b/g)||[]).length,
@@ -25,6 +35,9 @@ save('components-'+stage,scan)
 const groups=Array.from(src('research.ts').matchAll(/label: "([^"]+)",\s*icon: "(\w+)",\s*items: \[([\s\S]*?)\]\s*,?\s*\}/g))
 const sources={overview:'SystemOverview','data-center':'DataCenterOverview',browser:'DataBrowser',prices:'MarketData',market:'MarketInventory',quality:'DataStatus',sources:'DataStatus',snapshots:'SnapshotTools','model-center':'ModelCenterV5',factors:'FactorLab',samples:'TrainingReadiness',jobs:'TrainingSetup',forecast:'ModelPanel',models:'ModelPanel','validation-center':'ValidationDashboard',strategy:'StrategyCenter',portfolio:'StrategyContinuous',backtest:'HistoricalCenter',profit:'ProfitCenter',shadow:'ValidationPanel',admission:'DecisionReview',risk:'DecisionReview',plan:'AutomationPanel','system-center':'ModuleCenter',runtime:'RuntimeControl'}
 const routes=[{id:'',group:'portal',name:'应用入口',file:'Portal.vue'},{id:'centers',group:'portal',name:'工作区选择',file:'Portal.vue'}]
+if(src("Portal.vue").includes('location.hash.split("?")[0] === "#/centers"')){
+ Object.assign(routes[1],{alias:true,name:'工作区选择兼容入口',redirect:'overview'})
+}
 for(const [,center,group,items] of groups) for(const [,id,name] of items.matchAll(/\["([\w-]+)", "([^"]+)"/g))
  routes.push({id,name,center,group,file:(sources[id]||(group==='wallet'?'SimulationCenter':'Operations'))+'.vue'})
 const add=(p,k,n)=>{const r=routes.find(r=>r.id===p);routes.push({...r,id:p+'?tab='+k,name:r.name+' · '+n})}
@@ -72,6 +85,7 @@ function inspect(){
  for(const e of arr('h1,h2,h3,.dq-item,.dq-centers span,button,td,th,.alert,small,strong,b,input,select,label,.dq-footer,.af-pop,summary,.tag,.warn,.danger,.bad,.pill')){
   if(e.matches(':disabled')||!e.innerText&&!e.matches('input,select'))continue
   const s=style(e),name=sig(e)
+  if(rgb(s.color)?.[3]===0&&!e.value)continue // collapsed icon-only search
   const key=name+s.color+s.backgroundColor
   if(seen.has(key))continue
   seen.add(key)
@@ -103,7 +117,7 @@ try{
  await p.route('**/*',r=>{
   const request=r.request(),url=new URL(request.url())
   if(request.method()!=='GET'||url.origin!==origin){errors.push('blocked '+request.method());return r.abort()}
-  if(local&&!/^\/(api|health)\//.test(url.pathname))return r.fulfill({path:join('web/dist',url.pathname==='/'?'index.html':url.pathname)})
+  if(local&&!/^\/(api|health)\//.test(url.pathname))return r.fulfill({path:join(dist,url.pathname==='/'?'index.html':url.pathname)})
   return r.continue()
  })
  await p.goto(origin+'/')
@@ -117,8 +131,9 @@ try{
     await p.locator('.af-form button[type=submit]:enabled').click()
     await p.locator('.dq-workspace').waitFor()
    }
+   if(id.includes('operation='))await p.goto(origin+'/#/runtime?tab=centers')
    if(id)await p.goto(origin+'/#/'+id,{waitUntil:'domcontentloaded'})
-   const selector=!id?'.af-form':id==='centers'?'.af-center':'.dq-item[aria-current=page][data-page="'+(route.alias?'runtime':key)+'"]'
+   const selector=!id?'.af-form':id==='centers'&&!route.alias?'.af-center':'.dq-item[aria-current=page][data-page="'+(route.redirect||(route.alias?'runtime':key))+'"]'
    await p.locator(selector).first().waitFor({state:'attached'})
    if(key==='validation-center')await p.locator('[data-metric="net"]').waitFor()
    await p.waitForTimeout(id.includes('?')?610:1050)
@@ -128,8 +143,17 @@ try{
     await p.evaluate(()=>document.querySelector('.dq-workspace')?.scrollTo(0,0))
     await p.waitForTimeout(multi?380:120)
     const result=await p.evaluate(inspect)
+    if(width<=660&&id){
+     result.navVisible=await p.evaluate(()=>{
+      const nav=document.querySelector('.dq-centers')
+      if(!nav)return null
+      const {left,right}=nav.getBoundingClientRect(), active=nav.querySelector('[aria-current]')?.getBoundingClientRect()
+      return !!active&&active.left>=left-1&&active.right<=right+1
+     })
+    }
     const file=group+'/'+(id||'login').replace(/[?=&]/g,'-')+'-'+width+'.png'
     const masks=p.locator('.dq-user,.af-identity,input[type=password],input[autocomplete=username],.dq-profile,[name*=token],input[name*=key]')
+    await p.mouse.move(0,0)
     await p.screenshot({path:folder+'/'+file,animations:'disabled',mask:[masks],maskColor:'#06254B'})
     const n=rows.findIndex(x=>x.id===id&&x.width===width)
     const row={id,width,height,file,ms,...result,errors:errors.slice()}

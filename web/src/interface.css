@@ -48,6 +48,10 @@ html,body,body * {
   }
 }
 @media(max-width:660px) {
-  .dq-shell>header .wrap.top .dq-centers {flex:1;gap:0}
-  .dq-shell>header .dq-centers :is(button,a) {width:76px;height:52px}
+  .dq-shell>header .wrap.top .dq-centers {flex:1;gap:0;container:mobile-menu / inline-size;scroll-snap-type:x mandatory}
+  .dq-shell>header .dq-centers :is(button,a) {width:50%;height:52px;scroll-snap-align:start}
+  @container mobile-menu (min-width:222px) {.dq-shell>header .dq-centers :is(button,a){width:calc(100% / 3)}}
+  @container mobile-menu (min-width:296px) {.dq-shell>header .dq-centers :is(button,a){width:25%}}
+  @container mobile-menu (min-width:370px) {.dq-shell>header .dq-centers :is(button,a){width:20%}}
+  @container mobile-menu (min-width:444px) {.dq-shell>header .dq-centers :is(button,a){width:calc(100% / 6)}}
 }

@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from "vue"
+import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
 import Icon from "./Icon.vue"
-import AccountMenu from "./AccountMenu.vue"
 import DubheBrand from "./DubheBrand.vue"
 import StudioCopyright from "./StudioCopyright.vue"
-import { centers, legacyPage, centerLabel, menuLabel, pageIcon, shortcuts } from "./centers"
-import {members,primary,provideActivity,summary,clock} from "./workspaceActivity"
-import {attention} from "./runtime"
+import { legacyPage } from "./centers"
+import { provideActivity } from "./workspaceActivity"
 import { pages, roles, type Workbench } from "./research"
 import "./portal.css"
 
@@ -15,28 +13,23 @@ const username = ref(""), password = ref(""), show = ref(false)
 const busy = ref(true), ready = ref(false), dev = ref(false), error = ref("")
 const localLogin = ref(false)
 const environment = ref(""), role = ref<Workbench["role"]>()
-const destination = ref(""), title = ref<HTMLElement>()
+const destination = ref("")
 let active: AbortController | undefined
 let credential = ""
-const {snapshot,status}=provideActivity(role,()=>credential,()=>reset(true))
-function tile(icon:string){
-  const row=primary(members(snapshot.value,icon))
-  return {label:status.value==='已连接'?row?.state:snapshot.value?'数据已过期':status.value,
-    warn:status.value!=='已连接'||row&&attention(row)}
-}
+provideActivity(role,()=>credential,()=>reset(true))
 function route() {
   const id = location.hash.slice(2).split("?")[0]
   return pages.some(([key]) => key === id) || id === "trade-control" || id === "schedule" ? id : ""
 }
 function syncRoute() {
-  destination.value = route()
-  if (!destination.value) {
-    document.title = (role.value ? "选择业务中心" : "登录工作区") + " · 天枢量化"
-    nextTick(() => title.value?.focus())
+  const target = route()
+  // Replace retired portal links without adding an extra history entry.
+  if (!target && (role.value || location.hash.split("?")[0] === "#/centers")) {
+    history.replaceState(null, "", "#/overview")
   }
+  destination.value = target || route()
+  if (!role.value) document.title = "登录工作区 · 天枢量化"
 }
-function openRisk() { location.hash = "#/risk" }
-function locationHome() { location.hash = "#/centers" }
 function revoke(token: string) {
   if (!token.startsWith("local.")) return
   void fetch("/api/v1/auth/logout", {
@@ -114,9 +107,6 @@ async function signIn() {
     role.value = user.role
     password.value = ""
     show.value = false
-    if (!route() && location.hash !== "#/centers") {
-      history.replaceState(null, "", "#/" + centers[0].items[0][0])
-    }
     syncRoute()
   } catch (e) {
     if (local) revoke(token)
@@ -151,17 +141,13 @@ onBeforeUnmount(() => {
 </script>
 <template>
  <Workspace v-if="role && destination" :token="credential" :username="username" :environment="environment" :role="role"
-    @home="locationHome" @logout="reset()" @expired="reset(true)" />
- <div v-else class="af-portal" :class="{signed:role}">
+    @logout="reset()" @expired="reset(true)" />
+ <div v-else class="af-portal">
   <div class="af-bar">
    <DubheBrand/>
-   <div v-if="role" class="af-account">
-    <button v-if="role==='dev'||role==='risk'" class="dq-stop" @click="openRisk">风险控制</button>
-    <AccountMenu :username="username" :role="role" @logout="reset()"/>
-   </div>
   </div>
-  <main class="dq-portal-main" :key="role" tabindex="-1">
-  <div v-if="!role" class="af-login">
+  <main class="dq-portal-main" tabindex="-1">
+  <div class="af-login">
    <div class="af-lead">
     <div class="dq-signature"><b>DUBHE</b><span lang="en">AlphaForge Quant</span></div>
     <h1>天枢量化<span>研究平台</span></h1>
@@ -188,41 +174,6 @@ onBeforeUnmount(() => {
     <button type="submit" :disabled="busy">{{busy?'连接中…':!ready?'重新连接':'登录'}}<Icon name="arrow"/></button>
     <small v-if="ready" class="af-security"><Icon name="shield"/>{{dev?"本机开发环境 · 使用本机开发身份":localLogin?"本机账号登录 · 仅限模拟环境":"使用已配置的角色名和访问令牌登录"}}</small>
    </form>
-  </div>
-  <div v-else class="af-select">
-   <p v-if="error" role="alert">{{error}}</p>
-   <div class="af-select-heading">
-    <h1 tabindex="-1" ref="title">选择业务中心</h1>
-    <nav class="dq-common" aria-label="快捷入口">
-     <a v-for="[id,name] in shortcuts" :key="id" :href="'#/'+id">
-      <Icon :name="pageIcon(id)"/>{{name}}<Icon name="arrow"/>
-     </a>
-    </nav>
-   </div>
-   <div class="af-activity" role="status">
-    <Icon name="signal"/>运行动态 · {{status}}
-    <span v-if="snapshot">{{status==='已连接'?'服务采样':'上次采样'}} {{clock(snapshot.observed)}}</span>
-   </div>
-   <nav class="af-tiles" aria-label="功能中心">
-    <section v-for="(group,index) in centers" :key="group.items[0][0]" class="af-center" :aria-label="group.label">
-     <a class="af-center-entry" :href="'#/'+group.items[0][0]" :aria-label="group.label">
-      <span class="af-tilehead" aria-hidden="true">
-       <span class="af-symbol"><Icon :name="group.icon"/></span>
-       <span class="af-sequence">{{String(index+1).padStart(2,"0")}}</span>
-      </span>
-      <strong :title="group.label">{{centerLabel(group)}}<Icon name="arrow"/></strong>
-     </a>
-     <div class="af-activity-tile">
-      <b :class="{warn:tile(group.icon).warn}">{{tile(group.icon).label}}</b>
-      <span>{{snapshot?summary(snapshot,group.icon):'等待读取队列'}}</span>
-     </div>
-     <div class="af-center-pages">
-      <a v-for="[id,name] in group.items.slice(1)" :key="id" :title="name" :href="'#/'+id">
-       <Icon :name="pageIcon(id)"/>{{menuLabel(id,name)}}<Icon name="right"/>
-      </a>
-     </div>
-    </section>
-   </nav>
   </div>
   </main>
   <footer class="af-bottom"><StudioCopyright> 版权所有</StudioCopyright></footer>

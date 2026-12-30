@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import secrets
 import subprocess
+import tempfile
 import time
 from datetime import datetime, timezone
 from uuid import uuid4
@@ -125,15 +126,12 @@ def source():
         "import urllib.request; print(urllib.request.urlopen('http://127.0.0.1:8000/health/ready',timeout=8).read().decode())"))
     if not health["ready"] or health["environment"] != "paper" or health["live_trading"] is not False:
         raise RuntimeError("Only a healthy paper workspace can be backed up")
-    return cid, docker("inspect", "-f", "{{.Image}}", cid).decode().strip()
+    tag = docker("inspect", "-f", "{{.Config.Image}}", cid).decode().strip()
+    image_id = docker("image", "inspect", "-f", "{{.Id}}", tag).decode().strip()
+    return cid, tag, image_id
 
 
-def main():
-    current = source()
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-    folder = ROOT / ".dev" / "backups" / ("paper-" + stamp + "-" + uuid4().hex[:8])
-    folder.mkdir(parents=True, exist_ok=False)
-    print("Backup directory", folder, flush=True)
+def capture(folder, current):
     before = research_hash()
     with (folder / "ledger.dump").open("xb") as f:
         service("db", "pg_dump", "-U", "afq", "-Fc", "afq", stdout=f)
@@ -154,9 +152,23 @@ def main():
         input=json.dumps(dict(tree=before, seals=seals)).encode()))
     if current != source() or any(checksum(folder / name) != sha for name, sha in hashes.items()):
         raise RuntimeError("Backup or deployment changed during verification")
+    return result, hashes, before
+
+
+def main():
+    current = source()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    folder = ROOT / ".dev" / "backups" / ("paper-" + stamp + "-" + uuid4().hex[:8])
+    folder.parent.mkdir(parents=True, exist_ok=True)
+    print("Backup directory", folder, flush=True)
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".staging-") as stage:
+        work = Path(stage) / "artifacts"
+        work.mkdir()
+        result, hashes, before = capture(work, current)
+        work.rename(folder)
     receipt = dict(result, backup_id=folder.name, verified_at=datetime.now(timezone.utc).isoformat())
     with (folder / "verification.json").open("x", encoding="utf8") as out:
-        json.dump(dict(receipt, checksums=hashes, tree=before, image=current[1]), out, indent=2)
+        json.dump(dict(receipt, checksums=hashes, tree=before, image=current[2]), out, indent=2)
     service("api", "python", "-c", REGISTER, input=json.dumps(receipt).encode())
     print("Verified", receipt)
 

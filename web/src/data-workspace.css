@@ -13,10 +13,11 @@
 .db-tabs .primary{margin-left:auto}
 .db-view{display:grid;gap:14px;grid-template-columns:minmax(0,1fr);min-width:0}
 .db-view :is(input,select,.row,form,label){max-width:100%;min-width:0}
-.db-view .scroll{max-height:56vh;overflow:auto}
-.db-view :is(td,th):first-child{position:sticky;left:0;z-index:1;background:var(--dq-bg-card-secondary,#102139)}
-.db-view th{position:sticky;top:0;z-index:2;background:var(--dq-bg-card-secondary,#102139)}
-.db-view th:first-child{z-index:3}
+.db-view .scroll{max-height:clamp(280px,calc(100dvh - 440px),76dvh);overflow:auto;scroll-padding:var(--dq-th) 0 8px;scrollbar-gutter:stable}
+.db-view :is(td,th):first-child{position:sticky;left:0;z-index:1;background:var(--dq-bg-table-header)}
+.db-view th{position:sticky;top:0;z-index:2;background:var(--dq-bg-table-header)}
+.dq-workspace .db-view .scroll th:first-child{z-index:3}
+.db-view tbody tr:is(:hover,.chosen,[aria-selected=true]) td:first-child{background:var(--dq-bg-table-selected)}
 .db-view .link,.db-view small{overflow-wrap:anywhere}
 .db-view .db-clip{display:block;max-width:min(32ch,38vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .db-view .db-clip:focus{max-width:none}

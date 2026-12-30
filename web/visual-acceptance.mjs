@@ -9,7 +9,8 @@ const health=await (await fetch(target+'/health/ready')).json()
 assert(health.ready&&health.environment==='paper'&&health.live_trading===false)
 const stage=process.argv[2]||'live'
 assert(['before','preview','live'].includes(stage))
-const folder='../.dev/ui-v3/'+stage
+const v4=process.argv.includes('--v4')&&process.argv.includes('--details')
+const folder=v4?'../docs/ui-review/v4/screenshots/details':'../.dev/ui-v3/'+stage
 mkdirSync(folder,{recursive:true})
 const read=f=>readFileSync('src/'+f,'utf8')
 const files=readdirSync('src').filter(f=>/\.(vue|css|ts)$/.test(f))
@@ -21,13 +22,13 @@ const inventory=files.map(f=>{
 })
 writeFileSync(folder+'/components.json',JSON.stringify(inventory,null,2))
 const sources={'data-center':'DataCenterOverview',overview:'SystemOverview','model-center':'ModelCenterV5',factors:'FactorLab',samples:'TrainingReadiness',jobs:'TrainingSetup',forecast:'ModelPanel',models:'ModelPanel','validation-center':'ValidationDashboard',strategy:'StrategyCenter',portfolio:'StrategyContinuous',backtest:'HistoricalCenter',profit:'ProfitCenter',shadow:'ValidationPanel',admission:'DecisionReview',risk:'DecisionReview',plan:'AutomationPanel','system-center':'ModuleCenter',runtime:'RuntimeControl'}
-const routes=[{id:'centers',group:'系统入口',label:'工作区选择',file:'Portal.vue'}]
+const routes=[]
 for(const [,group,items] of read('research.ts').matchAll(/label: "([^"]+)",\s*icon: "\w+",\s*items: \[([\s\S]*?)\]\s*,?\s*\}/g)){
  for(const [,id,label] of items.matchAll(/\["([\w-]+)", "([^"]+)"/g)){
   routes.push({group,id,label,file:(sources[id]||(group.includes('数据')?'Workbench':group.includes('模拟')?'SimulationCenter':'Operations'))+'.vue'})
  }
 }
-assert.equal(routes.length,33)
+assert.equal(routes.length,32)
 function tab(id,key,label){
  const main=routes.find(x=>x.id===id)
  routes.push({...main,id:id+'?tab='+key,label:main.label+' · '+label})
@@ -79,7 +80,7 @@ function inspect(){
   alignment=Math.max(...[a.top-b.top,a.bottom-b.bottom,c.top-d.top,c.bottom-d.bottom,a.left-c.left,a.right-c.right,b.left-d.left,b.right-d.right,
    k[0].top-a.top,k[1].top-a.top,k[2].bottom-a.bottom,k[3].bottom-a.bottom,c.top-a.bottom-d.top+b.bottom,...k.flatMap(r=>[r.width-k[0].width,r.height-k[0].height])].map(Math.abs))
  }
- const rows=q('.dc-cards,.dc-gates,.sim-metrics,.sim-split,.overview-center-grid,.kpi-pair,.performance-grid,.module-grid,.rc-checks,.af-tiles,.kpi-grid,.kpi-row,.training-grid')
+ const rows=q('.dc-cards,.dc-gates,.sim-metrics,.sim-split,.overview-center-grid,.kpi-pair,.performance-grid,.module-grid,.rc-checks,.kpi-grid,.kpi-row,.training-grid')
  const unequal=[]
  for(const row of rows){
   if(getComputedStyle(row).display!=='grid')continue
@@ -88,19 +89,21 @@ function inspect(){
  }
  const overflow=q('button, .metric strong, .dc-metric strong, .sim-metric b, .dq-workspace > .wrap, .card, .kpi-grid, .overview-center, .validation-plot, .dq-footer').filter(e=>e.scrollWidth>e.clientWidth+2&&getComputedStyle(e).overflowX==='visible').map(e=>e.className+':'+e.innerText.slice(0,28))
  const style=s=>q(s)[0]?getComputedStyle(q(s)[0]).fontSize:null
- const menu=q('.dq-centers span,.dq-item span,.af-center-pages a,.dq-common a,.module-link strong,.rc-tab').map(e=>e.textContent.trim())
+ const menu=q('.dq-centers span,.dq-item span,.module-link strong,.rc-tab').map(e=>e.textContent.trim())
  return {menu,title:main.querySelector('h1,h2')?.textContent,content:main.innerText.length,cells:cells.length,wrapped:bad.length,examples:bad.slice(0,3).map(c=>c.innerText.slice(0,30)),charts:q('canvas').length,alignment,unequal:[...new Set(unequal)],overflow,
   horizontal:Math.max(main.scrollWidth-main.clientWidth,document.documentElement.scrollWidth-innerWidth),fonts:['.dq-centers span','.dq-item span','h1','h2','.important strong','td'].map(style),
   messages:q('[role=alert],.alert').map(e=>e.innerText.slice(0,70)).slice(0,3),timing:Math.round(performance.now())}
 }
-const home=['centers','data-center','model-center','validation-center','trading-center','system-center','overview']
+const home=['data-center','model-center','validation-center','trading-center','system-center','overview']
 try{
  await page.goto(base+'/')
  await page.locator('.af-form button[type=submit]:enabled').waitFor()
- await page.screenshot({path:folder+'/entry.png'})
+ if(!v4)await page.screenshot({path:folder+'/entry.png'})
  assert.equal(health.login_required,false)
  await page.locator('.af-form button[type=submit]').click()
- await page.locator('.dq-workspace').waitFor()
+ await page.locator('.system-overview').waitFor()
+ assert.equal(new URL(page.url()).hash,'#/overview')
+ assert.equal(await page.locator('.dq-return,.mobile-home,.af-select').count(),0)
  if(details){
   const open=async(id)=>{
    active=id
@@ -111,8 +114,11 @@ try{
   async function capture(label){
    await page.waitForTimeout(350)
    const fileName='detail-'+results.length+'.png'
-   await page.screenshot({path:folder+'/'+fileName,animations:'disabled'})
-   results.push({id:active,label,fileName,...await page.evaluate(inspect)})
+   const mask=page.locator('.dq-user,.dq-profile,input[type=password],input[name*=key],input[name*=token]')
+   await page.screenshot({path:folder+'/'+fileName,animations:'disabled',mask:[mask],maskColor:'#06254B'})
+   const result=await page.evaluate(inspect)
+   if(v4){delete result.messages;delete result.examples}
+   results.push({id:active,label,fileName,...result})
    writeFileSync(folder+'/details.json',JSON.stringify({results,errors},null,2))
   }
   for(const [id,selector] of [['factors','.fnav'],['model-center','.model-tabs'],['strategy','[aria-label="策略中心导航"]'],['profit','.tabs.row'],['runtime?tab=agents','[aria-label="迭代管理"]']]){
@@ -196,14 +202,45 @@ try{
     await capture('调整列宽')
    }
   }
+  if(v4){
+  await open('runtime')
+  const settings=page.locator('.rc-board').getByRole('button',{name:'设置',exact:true}).first()
+  await settings.click()
+  await page.locator('dialog.drawer[open]').waitFor()
+  await capture('运行设置 · 只读检查')
+  await page.keyboard.press('Escape')
+  await page.locator('dialog.drawer[open]').waitFor({state:'detached'})
+  await open('trading-center')
+  const create=page.getByRole('button',{name:'新建模拟账户',exact:true})
+  if(await create.count()){
+   await create.click()
+   await page.getByRole('button',{name:'创建并选择'}).waitFor()
+   await capture('新建模拟账户表单 · 未提交')
+  }
+  await open('journal')
+  const record=page.locator('td').getByRole('button',{name:'详情',exact:true}).first()
+  if(await record.count()){
+   await record.click()
+   await page.locator('dialog.drawer[open]').first().waitFor()
+   await capture('模拟账务流水明细')
+   await page.keyboard.press('Escape')
+  }
+  await open('overview')
+  await page.goBack()
+  await page.locator('.dq-item[data-page="journal"][aria-current]').waitFor()
+  await page.goForward()
+  await page.locator('.system-overview').waitFor()
+  await page.reload()
+  await page.locator('.system-overview').waitFor()
+  await capture('浏览器前进后退与刷新')
+  }
  }
  if(!details)for(const route of routes){
   active=route.id
   if(screen&&!home.includes(active))continue
   const started=Date.now()
   await page.goto(base+'/#/'+active,{waitUntil:'domcontentloaded'})
-  if(active==='centers')await page.locator('.af-center').first().waitFor()
-  else{
+  {
     await page.locator('.dq-item[aria-current=page][data-page="'+(route.alias?'runtime':active.split('?')[0])+'"]').waitFor({state:'attached'})
     if(active==='validation-center')await page.locator('[data-metric="net"]').waitFor()
   }
