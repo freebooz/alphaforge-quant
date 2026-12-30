@@ -16,7 +16,12 @@
 .dq-shell .dq-brand,.af-portal .dq-brand {font-size:20px}
 .dq-shell .dq-brand span,.af-portal .dq-brand span {font-size:16px;letter-spacing:0}
 .dq-shell .dq-sidebar .dq-rail-brand {padding-inline:10px;border-right:1px solid var(--dq-divider)}
-.dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-subpages .dq-item {gap:4px;padding-inline:3px}
+.dq-shell .dq-sidebar:not(.dq-folded) .dq-subpages .dq-item {
+  display:flex;align-items:center;justify-content:center;
+  gap:8px;padding-inline:12px
+}
+.dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-subpages .dq-item {padding-inline:3px}
+.dq-shell .dq-menu-head>span {flex:1;text-align:center}
 .dq-shell .dq-sidebar .dq-subpages .dq-item span {white-space:nowrap}
 .dq-shell .dq-sidebar.dq-slim .dq-brand {letter-spacing:0;gap:5px}
 .dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-menu-head {margin-inline:2px;gap:3px}
