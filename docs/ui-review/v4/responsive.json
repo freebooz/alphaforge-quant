@@ -4,7 +4,7 @@
   "width": 1920,
   "height": 1080,
   "file": "grid/overview-1920.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -129,7 +129,7 @@
   "width": 1680,
   "height": 945,
   "file": "grid/overview-1680.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -254,7 +254,7 @@
   "width": 1600,
   "height": 900,
   "file": "grid/overview-1600.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -379,7 +379,7 @@
   "width": 1440,
   "height": 900,
   "file": "grid/overview-1440.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -504,7 +504,7 @@
   "width": 1366,
   "height": 768,
   "file": "grid/overview-1366.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -629,7 +629,7 @@
   "width": 2560,
   "height": 1440,
   "file": "grid/overview-2560.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -754,7 +754,7 @@
   "width": 1093,
   "height": 614,
   "file": "grid/overview-1093.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1192,
   "headings": [
    "数据管理中心",
@@ -879,7 +879,7 @@
   "width": 390,
   "height": 844,
   "file": "grid/overview-390.png",
-  "ms": 1372,
+  "ms": 1236,
   "chars": 1176,
   "headings": [
    "数据管理中心",
@@ -987,7 +987,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/data-center-1920.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -1261,7 +1261,7 @@
   "width": 1680,
   "height": 945,
   "file": "data/data-center-1680.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -1535,7 +1535,7 @@
   "width": 1600,
   "height": 900,
   "file": "data/data-center-1600.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -1809,7 +1809,7 @@
   "width": 1440,
   "height": 900,
   "file": "data/data-center-1440.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -2083,7 +2083,7 @@
   "width": 1366,
   "height": 768,
   "file": "data/data-center-1366.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -2357,7 +2357,7 @@
   "width": 2560,
   "height": 1440,
   "file": "data/data-center-2560.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -2631,7 +2631,7 @@
   "width": 1093,
   "height": 614,
   "file": "data/data-center-1093.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24480,
   "headings": [
    "数据管理中心",
@@ -2905,7 +2905,7 @@
   "width": 390,
   "height": 844,
   "file": "data/data-center-390.png",
-  "ms": 1087,
+  "ms": 1082,
   "chars": 24464,
   "headings": [
    "数据管理中心",
@@ -3162,7 +3162,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/browser-1920.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -3326,7 +3326,7 @@
   "width": 1680,
   "height": 945,
   "file": "data/browser-1680.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -3490,7 +3490,7 @@
   "width": 1600,
   "height": 900,
   "file": "data/browser-1600.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -3654,7 +3654,7 @@
   "width": 1440,
   "height": 900,
   "file": "data/browser-1440.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -3818,7 +3818,7 @@
   "width": 1366,
   "height": 768,
   "file": "data/browser-1366.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -3982,7 +3982,7 @@
   "width": 2560,
   "height": 1440,
   "file": "data/browser-2560.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -4146,7 +4146,7 @@
   "width": 1093,
   "height": 614,
   "file": "data/browser-1093.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4724,
   "headings": [
    "数据浏览器",
@@ -4310,7 +4310,7 @@
   "width": 390,
   "height": 844,
   "file": "data/browser-390.png",
-  "ms": 1170,
+  "ms": 1180,
   "chars": 4708,
   "headings": [
    "数据浏览器",
@@ -4457,8 +4457,8 @@
   "width": 1920,
   "height": 1080,
   "file": "model/model-center-1920.png",
-  "ms": 1086,
-  "chars": 1226,
+  "ms": 1112,
+  "chars": 1224,
   "headings": [
    "模型研发中心",
    "训练监控",
@@ -4641,8 +4641,8 @@
   "width": 1680,
   "height": 945,
   "file": "model/model-center-1680.png",
-  "ms": 1086,
-  "chars": 1226,
+  "ms": 1112,
+  "chars": 1224,
   "headings": [
    "模型研发中心",
    "训练监控",
@@ -4825,8 +4825,8 @@
   "width": 1600,
   "height": 900,
   "file": "model/model-center-1600.png",
-  "ms": 1086,
-  "chars": 1226,
+  "ms": 1112,
+  "chars": 1224,
   "headings": [
    "模型研发中心",
    "训练监控",
@@ -5009,7 +5009,7 @@
   "width": 1440,
   "height": 900,
   "file": "model/model-center-1440.png",
-  "ms": 1086,
+  "ms": 1112,
   "chars": 1226,
   "headings": [
    "模型研发中心",
@@ -5193,7 +5193,7 @@
   "width": 1366,
   "height": 768,
   "file": "model/model-center-1366.png",
-  "ms": 1086,
+  "ms": 1112,
   "chars": 1226,
   "headings": [
    "模型研发中心",
@@ -5377,7 +5377,7 @@
   "width": 2560,
   "height": 1440,
   "file": "model/model-center-2560.png",
-  "ms": 1086,
+  "ms": 1112,
   "chars": 1226,
   "headings": [
    "模型研发中心",
@@ -5561,7 +5561,7 @@
   "width": 1093,
   "height": 614,
   "file": "model/model-center-1093.png",
-  "ms": 1086,
+  "ms": 1112,
   "chars": 1226,
   "headings": [
    "模型研发中心",
@@ -5745,7 +5745,7 @@
   "width": 390,
   "height": 844,
   "file": "model/model-center-390.png",
-  "ms": 1086,
+  "ms": 1112,
   "chars": 1198,
   "headings": [
    "模型研发中心",
@@ -10407,7 +10407,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/validation-center-1920.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -10677,7 +10677,7 @@
   "width": 1680,
   "height": 945,
   "file": "chart/validation-center-1680.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -10947,7 +10947,7 @@
   "width": 1600,
   "height": 900,
   "file": "chart/validation-center-1600.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -10971,7 +10971,7 @@
   "overflow": [],
   "unequal": [],
   "alignment": 0.015625,
-  "footGap": 13,
+  "footGap": 28,
   "colors": {
    "button.dq-item.dq-subpages": [
     6.29,
@@ -11217,7 +11217,7 @@
   "width": 1440,
   "height": 900,
   "file": "chart/validation-center-1440.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -11241,7 +11241,7 @@
   "overflow": [],
   "unequal": [],
   "alignment": 0.015625,
-  "footGap": -25,
+  "footGap": 34,
   "colors": {
    "button.dq-item.dq-subpages": [
     6.29,
@@ -11487,7 +11487,7 @@
   "width": 1366,
   "height": 768,
   "file": "chart/validation-center-1366.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -11510,8 +11510,8 @@
   "horizontal": 0,
   "overflow": [],
   "unequal": [],
-  "alignment": 0,
-  "footGap": -98,
+  "alignment": 0.015625,
+  "footGap": -13,
   "colors": {
    "button.dq-item.dq-subpages": [
     6.29,
@@ -11757,7 +11757,7 @@
   "width": 2560,
   "height": 1440,
   "file": "chart/validation-center-2560.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -12027,7 +12027,7 @@
   "width": 1093,
   "height": 614,
   "file": "chart/validation-center-1093.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -12295,7 +12295,7 @@
   "width": 390,
   "height": 844,
   "file": "chart/validation-center-390.png",
-  "ms": 1365,
+  "ms": 1421,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -17271,7 +17271,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/trading-center-1920.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -17496,7 +17496,7 @@
   "width": 1680,
   "height": 945,
   "file": "wallet/trading-center-1680.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -17721,7 +17721,7 @@
   "width": 1600,
   "height": 900,
   "file": "wallet/trading-center-1600.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -17946,7 +17946,7 @@
   "width": 1440,
   "height": 900,
   "file": "wallet/trading-center-1440.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18171,7 +18171,7 @@
   "width": 1366,
   "height": 768,
   "file": "wallet/trading-center-1366.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18396,7 +18396,7 @@
   "width": 2560,
   "height": 1440,
   "file": "wallet/trading-center-2560.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18621,7 +18621,7 @@
   "width": 1093,
   "height": 614,
   "file": "wallet/trading-center-1093.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18846,7 +18846,7 @@
   "width": 390,
   "height": 844,
   "file": "wallet/trading-center-390.png",
-  "ms": 1095,
+  "ms": 1167,
   "chars": 1710,
   "headings": [
    "模拟交易中心",

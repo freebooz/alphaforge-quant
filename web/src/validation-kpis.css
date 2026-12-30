@@ -72,9 +72,9 @@
 }
 @media (max-height:950px) {
   @container validation (min-width:1080px) {
-    .terminal .wrap .validation-kpis .performance-grid button.metric {padding:8px 12px;gap:3px}
+    .terminal .wrap .validation-kpis .validation-board .performance-grid button.metric {padding:8px 12px;gap:3px}
     .validation-kpis .evidence-panel {padding:6px 12px;gap:2px}
-    .validation-kpis .evidence-panel h2 {padding:0;line-height:1.25}
+    .validation-kpis .evidence-panel h2 {padding:0}
     .validation-kpis .evidence-panel .evidence-list {grid-template-rows:repeat(8,minmax(20px,1fr)) minmax(30px,1.5fr)}
     .terminal .wrap .validation-kpis .evidence-panel .evidence-list button.metric {padding:0 3px;line-height:1.25}
   }

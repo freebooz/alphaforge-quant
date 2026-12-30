@@ -1096,7 +1096,7 @@
  {
   "file": "overview-shell.css",
   "uses": [],
-  "hash": "45430d3c27cd338be9a53bba3024b889f9b87cf6f178fe5832e31381f0fd88fe",
+  "hash": "3bab617ed98f4e69f67f1a0ca04ebbbd74a4456340f57a435883b432b2984c2a",
   "tables": 0,
   "dialogs": [],
   "charts": false,
@@ -1849,7 +1849,7 @@
  {
   "file": "validation-kpis.css",
   "uses": [],
-  "hash": "f1d90f1a21aefbef7e52fb0d42912d44d611c81547948021def1cce0321f8aca",
+  "hash": "da36355b3a8744e13c0adf5c977c69b2d34a40e972c0f36464bce208120ff8a6",
   "tables": 0,
   "dialogs": [],
   "charts": false,
