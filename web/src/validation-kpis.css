@@ -64,8 +64,30 @@
 .validation-board .kpi-scope,.validation-board .scope-note {grid-column:1/-1;min-width:0}
 .validation-board .scope-note {color:#a7c3e6;overflow-wrap:anywhere}
 .validation-board .scope-note.warning {grid-row:2}
+/* Keep warning rows in the flow without changing the relative heights of the two plots. */
+@container validation (min-width:1080px) {
+  .validation-board {grid-template-rows:auto repeat(2,1fr) auto}
+  .validation-board:has(.scope-note.warning) {grid-template-rows:auto auto repeat(2,1fr)}
+  .validation-board .kpi-filters:not(:has(input)) {flex-wrap:nowrap}
+}
+@media (max-height:950px) {
+  @container validation (min-width:1080px) {
+    .terminal .wrap .validation-kpis .performance-grid button.metric {padding:8px 12px;gap:3px}
+    .validation-kpis .evidence-panel {padding:6px 12px;gap:2px}
+    .validation-kpis .evidence-panel h2 {padding:0;line-height:1.25}
+    .validation-kpis .evidence-panel .evidence-list {grid-template-rows:repeat(8,minmax(20px,1fr)) minmax(30px,1.5fr)}
+    .terminal .wrap .validation-kpis .evidence-panel .evidence-list button.metric {padding:0 3px;line-height:1.25}
+  }
+}
+@media (max-height:810px) {
+  .terminal .validation-kpis {--plot-height:238px;--kpi-gap:8px}
+  @container validation (min-width:1080px) {
+    .validation-kpis .validation-plot {padding-block:4px}
+    .validation-kpis .performance-grid .metric .kpi-spark {max-height:38px}
+  }
+}
 .kpi-scope .kpi-filters {display:flex;flex-wrap:wrap;gap:9px 14px}
-.kpi-scope .kpi-filters label:first-child {flex-basis:213px}
+.kpi-scope .kpi-filters label:first-child {flex-basis:190px}
 .kpi-scope .kpi-filters label {display:flex;align-items:center;gap:10px;flex:1 1 175px;min-width:0;white-space:nowrap;color:#e7f1ff}
 .kpi-scope .kpi-filters label:nth-child(2) {flex:1.45 1 305px}
 .kpi-scope .kpi-filters label:nth-child(3) {flex:1.2 1 235px}
@@ -216,8 +238,8 @@
 @container validation (min-width:1161px) {
   .kpi-scope .kpi-filters {gap:10px}
   .kpi-scope .kpi-filters label {flex-basis:164px;gap:6px}
-  .kpi-scope .kpi-filters label:nth-child(2){flex-basis:345px}
-  .kpi-scope .kpi-filters label:nth-child(3){flex-basis:270px}
+  .kpi-scope .kpi-filters label:nth-child(2){flex-basis:330px}
+  .kpi-scope .kpi-filters label:nth-child(3){flex-basis:260px}
   .kpi-scope .kpi-filters label:has(input) {flex-basis:154px}
 }
 .validation-kpis .performance-grid .metric {min-height:115px}

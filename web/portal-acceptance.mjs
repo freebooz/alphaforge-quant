@@ -264,6 +264,11 @@ try {
   assert(await fold.evaluate(b=>b.getBoundingClientRect().right<=b.closest("aside").getBoundingClientRect().right))
   assert.equal(await fold.innerText(),"")
   assert.equal(await fold.getAttribute("aria-expanded"),"true")
+  const centeredGlyph=async()=>assert(await fold.evaluate(button=>{
+    const icon=button.querySelector("svg").getBoundingClientRect(),box=button.getBoundingClientRect()
+    return Math.abs(icon.left+icon.right-box.left-box.right)<=1&&Math.abs(icon.top+icon.bottom-box.top-box.bottom)<=1
+  }))
+  await centeredGlyph()
   await click("收起菜单")
   assert.equal(await fold.getAttribute("aria-expanded"),"false")
   await el(".dq-folded").waitFor()
@@ -272,6 +277,7 @@ try {
     const a=b.getBoundingClientRect(),r=b.closest("aside").getBoundingClientRect()
     return Math.abs(a.left+a.width/2-r.left-r.width/2)<1
   }))
+  await centeredGlyph()
   await snap("04-folded")
   await checkPanels()
   await click("展开菜单")

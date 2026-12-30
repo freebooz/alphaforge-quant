@@ -46,7 +46,7 @@
 }
 .dq-shell .dq-folded .dq-menu-head {justify-content:center;margin-inline:0}
 .dq-shell .dq-sidebar .dq-rail-toggle,.dq-shell>header .dq-menu-toggle {
-  display:grid;place-items:center;width:34px;height:34px;min-height:34px;padding:0;
+  display:grid;place-items:center;place-content:center;width:34px;height:34px;min-height:34px;padding:0;
   border:1px solid var(--dq-border-default);border-radius:7px;background:var(--dq-bg-card);
   transition:background-color var(--dq-fast),border-color var(--dq-fast);
 }

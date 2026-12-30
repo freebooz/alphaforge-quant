@@ -252,6 +252,8 @@ try{
    const result=await page.evaluate(inspect)
    if(stage!=='before')assert.deepEqual(result.menu.filter(label=>[...label].length!==4),[],active+' menu')
    if(active==='validation-center'&&stage!=='before'&&width>=1366){
+    const filterRows=await page.locator('.kpi-filters label').evaluateAll(nodes=>new Set(nodes.map(e=>Math.round(e.getBoundingClientRect().top))).size)
+    assert(filterRows<=1,'default filter row at '+width)
     assert.equal(result.fonts[0],'16px')
     assert(parseFloat(result.fonts[2])>=28&&parseFloat(result.fonts[4])>=34)
     assert(result.alignment!==null&&result.alignment<=1)
