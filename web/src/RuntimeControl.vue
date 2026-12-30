@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import Drawer from './Drawer.vue'
+import {defineAsyncComponent} from 'vue'
+const AIServiceCenter=defineAsyncComponent(()=>import('./AIServiceCenter.vue'))
 import Icon from './Icon.vue'
 import TradingControl from './TradingControl.vue'
 import {type Api,type Page,type Workbench,when} from './research'
@@ -17,7 +19,7 @@ const tabs=[
  ['centers','中心总览'],['schedule','自动调度'],['trade','交易控制'],['accounts','账户监控'],
  ['risk','风险控制'],['plan','模拟计划'],['agents','双智能体'],['collect','数据采集'],
  ['factors','因子挖掘'],['training','模型训练'],['strategy','策略调度'],['portfolio','组合管理'],
- ['dependencies','运行依赖'],['resources','资源监控'],['faults','异常中心'],['records','操作记录']
+ ['ai','AI 服务管理'],['dependencies','运行依赖'],['resources','资源监控'],['faults','异常中心'],['records','操作记录']
 ] as const
 const tab=computed(()=>tabs.find(([key])=>key===props.section)?.[0]||'centers')
 function choose(key:string){location.hash=key==='centers'?'#/runtime':'#/runtime?tab='+key}
@@ -178,6 +180,7 @@ onBeforeUnmount(()=>{++seq;emit('trading',undefined)})
    </table></div></template>
   </section>
   <TradingControl v-if="tab==='trade'" :trade="data.trading" :role="role" :api="api" :offline="offline" @refresh="tradingChanged"/>
+  <AIServiceCenter v-else-if="tab==='ai'" :api="api" :role="role"/>
   <slot v-else :tab="tab" :offline="offline" :runtime="data"/>
  </template>
 </div>

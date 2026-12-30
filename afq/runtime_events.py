@@ -110,6 +110,9 @@ def _model_topics(db, view, now, plan):
         (SELECT count(*) FROM paper_actuals) AS actuals,
         (SELECT count(*) FROM paper_days) AS ledger,
         (SELECT max(registered_at) FROM forward_plans) AS plans,
+        (SELECT max(stamp) FROM ai_audit) AS ai_change,
+        (SELECT max(started) FROM ai_requests) AS ai_start,
+        (SELECT max(finished) FROM ai_requests) AS ai_end,
         (SELECT max(started) FROM model_event_calls) AS calls,
         (SELECT max(finished) FROM model_event_results) AS results,
         (SELECT max(frozen) FROM model_event_trials) AS trials,
@@ -131,6 +134,8 @@ def _model_topics(db, view, now, plan):
     control = [plan, marks["attempts"], queue.get("permitted"), queue.get("running"),
                queue.get("waiting"), queue.get("task")]
     return {
+        "ai": [marks["ai_change"], marks["ai_start"], marks["ai_end"], marks["calls"],
+               marks["results"], int(now // 60)],
         "model_quality": [quality, int(now // 300)],
         "model_summary": [quality, control, marks["calls"], marks["results"],
                           marks["trials"], marks["reviews"], int(now // 60)],

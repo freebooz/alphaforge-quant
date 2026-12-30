@@ -90,6 +90,7 @@ try {
  await inspect('.rc-board')
  assert.equal(await page.locator('.rc-board h1').innerText(),'控制面板')
  const sections=[
+  ['AI 服务管理','.ai-center'],
   ['运行依赖','.rc-board .rc-checks'],['资源监控','.rc-board .facts'],['异常中心','.rc-board .rc-tabs + p,.rc-board .rc-tabs + .scroll'],
   ['操作记录','table[aria-label="运行与交易操作记录"]'],['中心总览','[data-unit=factor]'],
   ['自动调度','table[aria-label="自动调度设置"]'],['交易控制','.rc-trading'],['双智能体','.autonomous .controls'],

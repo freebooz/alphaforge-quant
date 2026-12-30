@@ -79,6 +79,7 @@ services:
       NVIDIA_VISIBLE_DEVICES:
       NVIDIA_DRIVER_CAPABILITIES: utility
       AFQ_DB_USER: afq_worker
+      AFQ_AI_MASTER: "${AFQ_AI_MASTER:-}"
       OPENAI_API_KEY: "${AFQ_OPENAI_WORKER_KEY:-}"
       AFQ_STRATEGY_POLL: "${AFQ_STRATEGY_POLL:-60}"
       POSTGRES_PASSWORD: "${AFQ_WORKER_PASSWORD:-}"
@@ -133,6 +134,7 @@ services:
     environment:
       <<: *variables
       AFQ_DB_USER: afq_api
+      AFQ_AI_MASTER: "${AFQ_AI_MASTER:-}"
       AFQ_HISTORY_MAX_EXPERIMENTS: "${AFQ_HISTORY_MAX_EXPERIMENTS:-110}"
       POSTGRES_PASSWORD: "${AFQ_API_PASSWORD:-}"
       AFQ_TOKEN: "${AFQ_TOKEN:-}"

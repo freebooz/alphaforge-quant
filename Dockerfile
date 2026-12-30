@@ -25,7 +25,12 @@ RUN --mount=type=cache,target=/tmp/.cache/pip \
 RUN --mount=type=cache,target=/tmp/.cache/pip \
     python -m pip install --timeout 90 -r requirements.txt && python -m pip check
 
-FROM dependencies AS tested
+FROM dependencies AS ai-deps
+COPY requirements-ai.txt .
+RUN --mount=type=cache,target=/tmp/.cache/pip python -m pip install --target /opt/ai -r requirements-ai.txt
+
+FROM ai-deps AS tested
+ENV PYTHONPATH=/opt/ai
 COPY --from=core /build/target/release/afq-orchestrator /usr/local/bin/
 COPY automation ./automation
 COPY --from=core /build/target/release/libafq_core.so ./target/release/
@@ -56,6 +61,8 @@ RUN --mount=type=cache,target=/tmp/.cache/pip --mount=type=bind,from=cuda-wheels
     && python -m pip check && python -c "import torch; assert torch.version.cuda"
 
 FROM cuda-deps AS cuda-worker
+COPY --from=ai-deps /opt/ai /opt/ai
+ENV PYTHONPATH=/opt/ai
 COPY automation ./automation
 ENV AFQ_TRAIN_DEVICE=cuda CUBLAS_WORKSPACE_CONFIG=:4096:8
 COPY --from=core /build/target/release/libafq_core.so ./target/release/

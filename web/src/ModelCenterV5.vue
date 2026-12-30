@@ -106,6 +106,7 @@ function refresh(){reload();readiness.value?.refresh();runtime.value?.refresh();
         </tbody></table></div>
       </template>
       <p v-else>尚无完整的影子账本记录。三组均取得授权、完成校准且在开盘前冻结后，按同一成本和风险约束分别模拟。</p>
+      <a class="link" href="#/runtime?tab=ai">AI 服务管理 · 授权与预算</a>
       <div class="scroll" v-if="state.provider.events.length"><table aria-label="外部事件分析"><thead><tr><th>证券</th><th>分析时间</th><th>状态</th><th>事件</th><th>基本面变化</th><th>方向</th><th>证据数</th><th>费用 美元</th></tr></thead>
         <tbody><tr v-for="e in state.provider.events" :key="e.analysis_id"><td>{{e.instrument_id}}</td><td>{{e.analysis_time?when(e.analysis_time):'—'}}</td><td>{{term(e.state)}}</td><td>{{term(e.event_type)}}</td><td class="af-number">{{decimal(e.fundamental_change)}}</td><td>{{term(e.expected_direction)}}</td><td>{{e.evidence_count??'—'}}</td><td class="af-number">{{decimal(e.cost_usd,6)}}</td></tr></tbody></table></div>
       <p v-else>没有已授权且可核验的事件结论。</p>

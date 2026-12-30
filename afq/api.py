@@ -22,6 +22,7 @@ from fastapi import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from . import ai_api, ai_research
 from . import data_browser, browser_management, browser_export
 from . import jobs, paper_api, automation, auto_api, market, center, center_api, center_push
 from . import (factor_api, strategy_api, backtest_api, profit_api, autonomous_api,
@@ -47,6 +48,7 @@ async def lifespan(_app):
     collector = asyncio.create_task(market.serve(stop))
     workers = [asyncio.create_task(center.serve(stop, fast)) for fast in (False, True)]
     workers.append(asyncio.create_task(center_push.serve(stop)))
+    workers.append(asyncio.create_task(ai_research.serve(stop)))
     workers.append(asyncio.create_task(center_api.center_kpis.serve(stop)))
     if os.getenv("AFQ_DELAYED_SIP") == "1":
         workers.append(asyncio.create_task(center_push.serve(stop, "delayed_sip")))
@@ -759,6 +761,7 @@ def evidence(rid: str):
     )
 
 
+api.include_router(ai_api.router)
 api.include_router(runtime_api.router)
 api.include_router(autonomous_api.router)
 api.include_router(profit_api.router)

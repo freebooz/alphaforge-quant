@@ -505,8 +505,8 @@ def worker():
     from . import runtime_control, backtest_jobs, profit_jobs, strategy_jobs, factor_jobs
     handlers = dict(training=run_one, backtest=backtest_jobs.process, profit=profit_jobs.idle,
                     strategy=strategy_jobs.idle, factor=factor_jobs.idle)
-    if os.getenv("AFQ_OPENAI_ENABLED") == "1":
-        threading.Thread(target=event_worker, name="model-events", daemon=True).start()
+    # A dashboard grant can arrive after worker startup. tick() checks it before any I/O.
+    threading.Thread(target=event_worker, name="model-events", daemon=True).start()
     delay = 2
     while True:
         try:

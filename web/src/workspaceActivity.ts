@@ -114,7 +114,7 @@ export function changes(...keys:string[]){
 }
 
 export type Topic='data'|'training'|'factor'|'strategy'|'profit'|'backtest'|'simulation'|'evolution'
-  |'model_quality'|'model_summary'|'model_readiness'
+  |'ai'|'model_quality'|'model_summary'|'model_readiness'
 
 // Subscribers own their initial load. Vue disposes the subscription with the view.
 // A burst while a refresh is running requires just one trailing refresh.

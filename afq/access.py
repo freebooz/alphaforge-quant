@@ -48,7 +48,11 @@ def authenticate(request: Request, authorization: str = Header(default="")):
     if request.method != "GET":
         allowed = {"research", "dev"}
         path = request.url.path.rstrip("/")
-        if path.startswith("/api/v1/runtime/"):
+        if path == "/api/v1/ai/pause":
+            allowed.add("risk")
+        elif path == "/api/v1/ai/review":
+            allowed.add("validator")
+        elif path.startswith("/api/v1/runtime/"):
             allowed = {"research", "dev"}
         elif path.startswith("/api/v1/trading/"):
             allowed = {"trader", "dev"}

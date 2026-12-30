@@ -11,7 +11,6 @@ import math
 import os
 import random
 import re
-import sqlite3
 import time
 from typing import Literal
 from uuid import uuid4
@@ -19,7 +18,7 @@ from uuid import uuid4
 import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import center_rights, jobs
+from . import center_rights, jobs, ai_service
 from .data import digest, utc
 from .jobs import sql
 
@@ -101,6 +100,11 @@ class Config:
     max_input: int
     max_output: int
     interval: int
+    revision: int = 0
+    single: int = 0
+    daily_calls: int = 0
+    daily_tokens: int = 0
+    concurrency: int = 0
 
     def price(self, inputs, cached, outputs):
         # USD per million tokens is numerically equal to micro-USD per token.
@@ -115,7 +119,13 @@ class Config:
         return self.price(self.max_input, 0, self.max_output)
 
 
-def _config():
+def _config(db=None):
+    if db is None:
+        with jobs.connect() as conn:
+            return _config(conn)
+    managed = ai_service.event_config(db)
+    if managed is not None:
+        return managed
     if os.getenv("AFQ_OPENAI_ENABLED") != "1":
         return None, "DISABLED", "未授权付费调用"
     if os.getenv("AFQ_OPENAI_RETENTION_ACK") != "1":
@@ -372,17 +382,7 @@ def _extract(response, event):
 
 
 def _ledger(db, stamp):
-    row = sql(
-        db,
-        """SELECT count(*) AS calls,
-        coalesce(sum(CASE WHEN c.started>=? THEN coalesce(r.cost,c.reserved) ELSE 0 END),0) AS day,
-        coalesce(sum(coalesce(r.cost,c.reserved)),0) AS month,
-        coalesce(sum(CASE WHEN r.cost IS NULL THEN c.reserved ELSE 0 END),0) AS held
-        FROM model_event_calls c LEFT JOIN model_event_results r ON r.call_id=c.id
-        WHERE c.started>=?""",
-        (stamp[:10], stamp[:7]),
-    ).fetchone()
-    return {k: int(v) for k, v in dict(row).items()}
+    return ai_service.usage(db, "OpenAI", stamp)
 
 
 def _circuit(db, now):
@@ -408,14 +408,11 @@ def _key(cfg, event):
 def _reserve(cfg, event, attempt):
     # Commit before network I/O. Crashes leave a visible hold and block replay.
     with jobs.connect() as db:
-        if isinstance(db, sqlite3.Connection):
-            db.execute("BEGIN IMMEDIATE")
-        else:
-            db.execute("SELECT pg_advisory_xact_lock(45510377)")
+        ai_service.lock(db)
         stamp = utc()
         now = _time(stamp)
         key = _key(cfg, event)
-        if not _allowed(event["provider"]) or _config()[0] != cfg:
+        if not _allowed(event["provider"]) or _config(db)[0] != cfg:
             return _fallback("BLOCKED")
         last = sql(
             db,
@@ -440,10 +437,7 @@ def _reserve(cfg, event, attempt):
         ).fetchone():
             return _fallback("THROTTLED")
         used = _ledger(db, stamp)
-        if (
-            used["day"] + cfg.reserve > cfg.day
-            or used["month"] + cfg.reserve > cfg.month
-        ):
+        if ai_service.denied(cfg, used):
             return _fallback("BUDGET")
         uid = uuid4().hex
         tariff = _json(
@@ -612,14 +606,14 @@ def _analyze(event, cfg):
     body = _request(event, cfg)
     if not body:
         return _fallback("INPUT_LIMIT")
-    key = os.getenv("OPENAI_API_KEY", "")
+    key = ai_service.event_key(cfg)
     if not key or not re.fullmatch(r"[\x21-\x7E]+", key):
         return _fallback("NO_SERVER_KEY")
     return _perform(cfg, event, body, key)
 
 
 def status(db) -> dict:
-    cfg, state, reason = _config()
+    cfg, state, reason = _config(db)
     stamp = utc()
     used = _ledger(db, stamp)
     permitted = [s for s in SOURCES if _allowed(s)]
@@ -627,9 +621,7 @@ def status(db) -> dict:
         state, reason = "BLOCKED", "没有取得外部分析授权的数据来源"
     elif cfg and _circuit(db, _time(stamp)):
         state, reason = "CIRCUIT_OPEN", "连续失败，暂停调用"
-    elif cfg and (
-        used["day"] + cfg.reserve > cfg.day or used["month"] + cfg.reserve > cfg.month
-    ):
+    elif cfg and ai_service.denied(cfg, used):
         state, reason = "BUDGET", "剩余预算不足以预留下一次分析"
     events = []
     for row in sql(
@@ -700,7 +692,7 @@ def tick() -> dict:
     cfg, state, _ = _config()
     if not cfg:
         return _fallback(state)
-    if not os.getenv("OPENAI_API_KEY"):
+    if not ai_service.event_key(cfg):
         return _fallback("NO_SERVER_KEY")
     with jobs.connect() as db:
         if not any(_allowed(s) for s in SOURCES):

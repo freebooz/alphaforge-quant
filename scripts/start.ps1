@@ -39,7 +39,7 @@ function Initialize-AfqConfig {
     }
     $lines = [IO.File]::ReadAllLines($path)
     $changed = $false
-    foreach ($key in 'POSTGRES_PASSWORD','AFQ_API_PASSWORD','AFQ_WORKER_PASSWORD','AFQ_TOKEN') {
+    foreach ($key in 'POSTGRES_PASSWORD','AFQ_API_PASSWORD','AFQ_WORKER_PASSWORD','AFQ_TOKEN','AFQ_AI_MASTER') {
         $entries = @($lines -cmatch "^\s*(?:export\s+)?$key\s*=")
         if ($entries.Count -gt 1) { throw "Duplicate $key in .env" }
         if (!$entries.Count) {
