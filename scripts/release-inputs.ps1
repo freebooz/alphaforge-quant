@@ -1,5 +1,6 @@
 # Fingerprint the files used by the Docker build and the Compose deployment.
 function Get-AfqReleaseFingerprint {
+    param([hashtable]$Cache)
     $root = Split-Path -Parent $PSScriptRoot
     $names = @('Dockerfile','.dockerignore','compose.yaml','compose.override.yaml','.env','.env.example',
         'Cargo.toml','Cargo.lock','requirements.txt','scripts/start.ps1','scripts/release-inputs.ps1',
@@ -21,10 +22,18 @@ function Get-AfqReleaseFingerprint {
     $sha = [Security.Cryptography.SHA256]::Create()
     try {
         $parts = foreach ($file in ($files | Sort-Object FullName)) {
+            $key = $file.FullName
+            $stamp = "$($file.LastWriteTimeUtc.Ticks):$($file.Length)"
+            if ($null -ne $Cache -and $Cache[$key].Stamp -eq $stamp) {
+                $Cache[$key].Part
+                continue
+            }
             $stream = [IO.File]::OpenRead($file.FullName)
             try {
-                $file.FullName.Substring($root.Length) + '=' + [BitConverter]::ToString($sha.ComputeHash($stream))
+                $part = $file.FullName.Substring($root.Length) + '=' + [BitConverter]::ToString($sha.ComputeHash($stream))
             } finally { $stream.Dispose() }
+            if ($null -ne $Cache) { $Cache[$key] = @{Stamp=$stamp; Part=$part} }
+            $part
         }
         return [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes(($parts -join "|")))).Replace('-','')
     } finally { $sha.Dispose() }

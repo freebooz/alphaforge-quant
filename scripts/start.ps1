@@ -118,6 +118,12 @@ if (!$gpuWorker -and !$isolated -and !$env:COMPOSE_FILE -and (Test-Path -Literal
         Write-Output 'Worker GPU monitoring enabled (Rust NVML, utility only).'
     }
 }
+# Gate only the short replacement phase. Leave in-flight work and builds alone.
+$updateLock = $null
+try {
+if (!$isolated) {
+    $updateLock = [IO.File]::Open("$PWD\.dev\service-update.lock",'OpenOrCreate','ReadWrite','None')
+}
 if ($Automatic) {
     if ($revision -ne (Get-AfqReleaseFingerprint)) { throw 'Source changed while building. Will publish the new revision.' }
     $dbRunning = Invoke-AfqDocker compose ps --status running -q db
@@ -131,6 +137,9 @@ if ($Automatic) {
     }
 }
 Invoke-AfqDocker compose up -d --no-build --pull never --wait --wait-timeout 240
+} finally {
+    if ($updateLock) { $updateLock.Dispose() }
+}
 function Get-AfqReadyUrl {
     if ($isolated) {
         Invoke-AfqDocker compose exec -T api python -m afq.smoke --read-only
@@ -177,6 +186,6 @@ if (!$Offline -and !$isolated) {
     $deploymentLock.Dispose()
 }
 if ($Watch) {
-    Start-Process -FilePath powershell.exe -ArgumentList @('-NoProfile','-ExecutionPolicy','Bypass','-File',('"' + $PSScriptRoot + '\watch.ps1"')) -WorkingDirectory $PWD -WindowStyle Hidden
+    & "$PSScriptRoot\watch.ps1" -Background
 }
 if ($OpenBrowser) { Start-Process -FilePath $base }

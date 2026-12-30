@@ -2,6 +2,7 @@ $ErrorActionPreference = 'Stop'
 $register = Join-Path $PSScriptRoot 'register-agent-bridge.ps1'
 if (!(Test-Path -LiteralPath $register)) {throw 'No repeated recovery trigger registered'}
 $definition = & $register -DefinitionOnly
+if ((Split-Path -Leaf $definition.Actions[0].Execute) -ne 'pythonw.exe' -or $definition.Actions[0].Arguments -ne '-m automation.executor') {throw 'Expected a windowless executor'}
 $triggers = @($definition.Triggers)
 if (!($triggers | Where-Object { $_.CimClass.CimClassName -eq 'MSFT_TaskLogonTrigger' })) {throw 'Missing user logon trigger'}
 $periodic = @($triggers | Where-Object { $_.Repetition.Interval -and !$_.Repetition.Duration })

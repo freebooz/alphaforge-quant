@@ -17,6 +17,6 @@ $task = Get-ScheduledTask -TaskName $AfqTask -ErrorAction SilentlyContinue
 if ($task) {
     if ($task.State -ne 'Running') {Start-ScheduledTask -TaskName $AfqTask}
 } else {
-    Start-Process -FilePath powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile','-File',('"' + $PSScriptRoot+'\host-bridge.ps1"')) -WorkingDirectory $AfqRoot
+    & "$PSScriptRoot\host-bridge.ps1"
 }
 $state.scheduler

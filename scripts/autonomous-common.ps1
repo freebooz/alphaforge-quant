@@ -3,6 +3,11 @@ $AfqRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $AfqRoot
 $AfqPython = Join-Path $AfqRoot '.venv\Scripts\python.exe'
 if (!(Test-Path -LiteralPath $AfqPython)) { $AfqPython = (Get-Command python.exe).Source }
+function Get-AfqPythonWindowless {
+    $exe = Join-Path (Split-Path -Parent $AfqPython) 'pythonw.exe'
+    if (!(Test-Path -LiteralPath $exe -PathType Leaf)) { throw "Missing windowless Python: $exe" }
+    return $exe
+}
 $AfqEndpoint = 'http://127.0.0.1:8888/api/v1/autonomous'
 $AfqTask = 'AlphaForge-Quant-AgentBridge-v3'
 $AfqAgentRoot = Join-Path $AfqRoot '.dev\agent-service'

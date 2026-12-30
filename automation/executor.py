@@ -1,6 +1,8 @@
 """Trusted Windows bridge. No Docker socket, SQL connection or project credentials go to agents."""
 
 import json
+import logging
+from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
 import queue
@@ -167,8 +169,16 @@ def resources():
     )
 
 
+LOG = logging.getLogger("afq.bridge")
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+
+def run_child(*args, **kwargs):
+    return subprocess.run(*args, creationflags=NO_WINDOW, **kwargs)
+
+
 def dispatch(request):
-    p = subprocess.run(
+    p = run_child(
         COMPOSE,
         input=encode(request).encode(),
         capture_output=True,
@@ -176,6 +186,8 @@ def dispatch(request):
         cwd=ROOT.parent,
     )
     if p.returncode:
+        if b"not running" in (p.stderr or b"").lower():
+            raise RuntimeError("SCHEDULER_NOT_RUNNING")
         raise RuntimeError("BRIDGE_UNAVAILABLE")
     result = json.loads(p.stdout)
     if "error" in result:
@@ -188,6 +200,7 @@ def test_container(path=None, file=None):
     service = (
         subprocess.check_output(
             ["docker", "compose", "--profile", "autonomous", "ps", "-q", "scheduler"],
+            creationflags=NO_WINDOW,
             timeout=15,
             cwd=ROOT.parent,
         )
@@ -198,7 +211,8 @@ def test_container(path=None, file=None):
         raise RuntimeError("IMAGE_UNAVAILABLE")
     image = (
         subprocess.check_output(
-            ["docker", "inspect", "--format", "{{.Image}}", service], timeout=15
+            ["docker", "inspect", "--format", "{{.Image}}", service], timeout=15,
+            creationflags=NO_WINDOW,
         )
         .decode()
         .strip()
@@ -229,7 +243,7 @@ def test_container(path=None, file=None):
 
 
 def regression_tests(image, cmd, suites):
-    test = subprocess.run(
+    test = run_child(
         cmd
         + [
             "-m",
@@ -292,7 +306,7 @@ def compare_ledger(task):
             ) != sha(source):
                 raise ValueError("SHADOW_IMAGE_CHANGED")
             cmd.insert(2, "--interactive")
-            proc = subprocess.run(
+            proc = run_child(
                 cmd + ["-m", "automation.ledger_shadow"],
                 input=body,
                 capture_output=True,
@@ -335,7 +349,7 @@ def _verify_mounted(task, source, file):
         failures = set(task["observation"].get("failed_tests", []))
         result["reproduced"] = bool(failures and failures.issubset(result["failures"]))
         return result
-    p = subprocess.run(
+    p = run_child(
         cmd + ["-m", "automation.trace_check"], capture_output=True, timeout=155
     )
     if p.returncode:
@@ -343,7 +357,7 @@ def _verify_mounted(task, source, file):
     checks = json.loads(p.stdout)
     regression = None
     if task["kind"] != "BASELINE":
-        test = subprocess.run(
+        test = run_child(
             cmd
             + [
                 "-m",
@@ -406,11 +420,13 @@ class AgentExecutor:
                 )
         self.proc = None
         self.version = None
+        self.capability_until = 0.0
+        self.preflight = None
         self.task = None
         self.last_errors = []
 
     def cli(self, *args):
-        return subprocess.run(
+        return run_child(
             [self.exe, *args],
             env=environment(),
             capture_output=True,
@@ -422,13 +438,15 @@ class AgentExecutor:
         if not self.exe:
             return "EXECUTOR_UNAVAILABLE"
         try:
+            if time.monotonic() < self.capability_until:
+                return "AVAILABLE"
             flags = self.cli("exec", "--help").stdout.decode()
             self.version = self.cli("--version").stdout.decode().strip()
-            return (
-                "AVAILABLE"
-                if all(f in flags for f in OPTIONS)
-                else "EXECUTOR_UNAVAILABLE"
-            )
+            if not self.version or not all(f in flags for f in OPTIONS):
+                return "EXECUTOR_UNAVAILABLE"
+            # Only CLI features are stable. Check authentication on every claim.
+            self.capability_until = time.monotonic() + 300
+            return "AVAILABLE"
         except (OSError, subprocess.SubprocessError):
             return "EXECUTOR_UNAVAILABLE"
 
@@ -679,14 +697,19 @@ class AgentExecutor:
 
     def run_once(self):
         self.recover()
-        status = self.check_capabilities()
-        if status == "AVAILABLE":
-            status = self.check_authentication()
+        capability = self.check_capabilities()
+        auth = self.check_authentication() if capability == "AVAILABLE" else None
+        status = auth or capability
+        snapshot = resources()
+        if self.preflight:
+            self.preflight.write_text(encode(dict(path=self.exe, version=self.version,
+                capability=capability, authentication=auth, resources=snapshot)), encoding="utf8")
+            self.preflight = None
         task = self.rpc(
             dict(
                 op="claim",
                 auth=status,
-                resources=resources(),
+                resources=snapshot,
                 probe=True,
                 ledger_shadow=True,
             )
@@ -720,7 +743,7 @@ class AgentExecutor:
             request["error"] = (
                 reason if re.fullmatch("[A-Z_]{3,64}", reason) else "INVALID_RESULT"
             )
-            print(task["kind"], request["error"], flush=True)
+            LOG.warning("task=%s error=%s", task["kind"], request["error"])
         finally:
             self.cancel()
         request["meta"] = self.meta
@@ -753,7 +776,7 @@ class DockerRecovery:
         )
         try:
             if (
-                subprocess.run(
+                run_child(
                     ["docker", "info", "--format", "{{.OSType}}"], timeout=15, **silent
                 ).returncode
                 == 0
@@ -762,7 +785,7 @@ class DockerRecovery:
             if now < self.next_start or not self.enabled():
                 return False
             self.next_start = now + 300
-            started = subprocess.run(
+            started = run_child(
                 ["docker", "desktop", "start", "--timeout", "180"],
                 timeout=205,
                 **silent,
@@ -770,6 +793,30 @@ class DockerRecovery:
             return self.enabled() and started.returncode == 0
         except (OSError, subprocess.SubprocessError):
             return False
+
+
+def service_updating(directory):
+    # The publisher exclusively opens this file only for the handover, not the build.
+    try:
+        with (directory.parent / "service-update.lock").open("rb"):
+            return False
+    except FileNotFoundError:
+        return False
+    except PermissionError:
+        return True
+
+
+def retry_reason(exc):
+    # Never log a command line, request data, or raw child output.
+    if isinstance(exc, subprocess.TimeoutExpired):
+        return f"TIMEOUT_{exc.timeout}s"
+    if isinstance(exc, RuntimeError) and re.fullmatch("[A-Z_]{3,64}", str(exc)):
+        return str(exc)
+    return type(exc).__name__
+
+
+def retry_delay(failures):
+    return min(CFG["poll_seconds"] * 2 ** min(failures - 1, 3), 120)
 
 
 def main():
@@ -805,26 +852,53 @@ def main():
         except OSError:
             handle.close()
             return
+        if not supervisor.enabled():
+            return
+        handler = RotatingFileHandler(stop.parent / "bridge.log", maxBytes=512_000,
+                                      backupCount=3, encoding="utf-8")
+        handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+        LOG.addHandler(handler)
+        LOG.setLevel(logging.INFO)
+        (stop.parent / "daemon.pid").write_text(str(os.getpid()), encoding="ascii")
+        executor.preflight = stop.parent / "preflight.json"
+        LOG.info("started pid=%d", os.getpid())
     check_engine = True
+    failures = 0
+    previous = None
     while not stop.exists():
         if supervisor and not supervisor.enabled():
             return
+        if supervisor and service_updating(stop.parent):
+            if previous != "SERVICE_UPDATE":
+                LOG.info("waiting for service update")
+                previous = "SERVICE_UPDATE"
+            time.sleep(2)
+            continue
+        delay = CFG["poll_seconds"]
         try:
             if supervisor and check_engine and not supervisor.ready(time.monotonic()):
-                ran = False
-            else:
-                ran = executor.run_once()
-                check_engine = False
+                raise RuntimeError("ENGINE_UNAVAILABLE")
+            ran = executor.run_once()
+            check_engine = False
+            if previous:
+                LOG.info("reconnected after=%s failures=%d", previous, failures)
+            failures = 0
+            previous = None
         except (RuntimeError, OSError, ValueError, subprocess.SubprocessError) as exc:
             if "--once" in sys.argv:
                 raise
-            print("bridge retry", type(exc).__name__, flush=True)
+            failures += 1
+            delay = retry_delay(failures)
+            reason = retry_reason(exc)
+            if reason != previous or failures % 10 == 0:
+                LOG.warning("retry reason=%s failures=%d delay=%ds", reason, failures, delay)
+            previous = reason
             check_engine = True
             ran = False
         if "--once" in sys.argv or stop.exists():
             return
         if not ran:
-            for _ in range(CFG["poll_seconds"]):
+            for _ in range(delay):
                 if stop.exists():
                     return
                 time.sleep(1)
