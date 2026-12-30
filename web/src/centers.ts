@@ -7,7 +7,7 @@ export const centerPages = new Set<Page>(centers.map(group => group.items[0][0])
 export const shortcuts = [overview.items[0], pages.find(([id]) => id === "runtime")!] as const
 
 const icons: Partial<Record<Page,string>> = {
-  market:"trend", sources:"drive", prices:"calendar", quality:"check", snapshots:"box",
+  "data-center":"data",browser:"layers",market:"trend", sources:"drive", prices:"calendar", quality:"check", snapshots:"box",
   factors:"flask", samples:"layers", jobs:"cpu", models:"box", forecast:"trend",
   strategy:"target", portfolio:"layers", backtest:"chart", profit:"bars", shadow:"clock", admission:"check",
   account:"layers", plan:"calendar", signals:"signal", journal:"file", risk:"shield",

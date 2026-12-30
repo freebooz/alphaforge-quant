@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { timeNo } from "./display"
 import { ref, onMounted, computed, watch } from "vue";
+import {onKpi} from './workspaceActivity'
+import DataBrowser from './DataBrowser.vue'
+import SnapshotTools from './SnapshotTools.vue'
+import MarketInventory from './MarketInventory.vue'
+import DataStatus from './DataStatus.vue'
+import CenterGovernance from './CenterGovernance.vue'
+import {dataLink,quoteLink,issueText,params} from './dataNav'
 import MarketData from "./MarketData.vue";
 import CollectionCenter from "./CollectionCenter.vue";
 import Quotes from "./Quotes.vue";
@@ -21,6 +28,9 @@ const props = defineProps<{
   archive?: Archive;
   report?: Report;
   page: Page;
+  tab:string;
+  scope:string;
+  browseId:string;
   editable: boolean;
 }>();
 const emit = defineEmits<{ select: [id: string, created?: string]; create: [] }>();
@@ -33,23 +43,27 @@ const source = ref(""),
   note = ref(""),
   busy = ref(false);
 
+const loaded=ref(false)
+const asof=params().get('at')
 async function load() {
   error.value = "";
   try {
     const [arr, alerts] = await Promise.all([
-      props.api<Snapshot[]>("snapshots"),
-      props.api<{ id: string; error: string }[]>("quality-issues"),
+      ["browser","prices","market","snapshots","sources"].includes(props.page)?props.api<Snapshot[]>("snapshots"):[],
+      props.tab==="issues"?props.api<{ id: string; error: string }[]>("quality-issues"):[],
     ]);
     list.value = arr;
     issues.value = alerts;
   } catch (e) {
     error.value = String(e);
-  }
+  } finally {loaded.value=true}
 }
 onMounted(load);
+onKpi(['data','model_readiness'],()=>{if(!busy.value&&loaded.value&&!asof)return load()})
 const base=computed(()=>list.value.find(s=>s.snapshot===props.selected));
 const from=ref(""),to=ref(""),symbols=ref<string[]>([]);
-watch(base,s=>{
+watch(()=>base.value?.snapshot,()=>{
+  const s=base.value;
   if(s){from.value=s.start;to.value=s.end;symbols.value=s.symbols.filter(x=>x!=="SPY")}
 });
 async function freezeDataset(){
@@ -81,12 +95,12 @@ async function upload() {
     );
     note.value =
       "已校验 " + item.rows.toLocaleString() + " 条记录，快照 " + timeNo(item.snapshot,item.created);
+    await load();
     const current = list.value.find(s => s.snapshot === item.snapshot)
     if (current?.training_restriction) note.value += "。仅可浏览，" + current.training_restriction;
     else if (current && trainable(current)) emit("select", item.snapshot, item.created);
     else if (!current) note.value += "。请刷新列表确认快照状态。";
     else note.value += "。已入库，样本规模未满足训练条件。";
-    await load();
   } catch (e) {
     await load();
     error.value = String(e);
@@ -105,18 +119,17 @@ function trainable(item: Snapshot) {
 }
 </script>
 <template>
-  <MarketData v-if="page === 'quality'" :api="api" :editable="editable" />
-  <EquityArchive v-if="page === 'market'" :api="api" />
-  <ReviewSeries v-if="page === 'prices'" :api="api" />
-  <Quotes
-    v-if="page === 'prices' || page === 'market'"
-    :api="api"
-    :page="page"
-    :key="page"
-    :list="list"
-    :sid="selected || report?.snapshot.snapshot"
-  />
-  <template v-if="page === 'market'">
+ <div class="db-view">
+  <DataBrowser :editable="editable" v-if="page==='browser'||tab==='asof'||tab==='parts'||tab==='events'||page==='market'&&tab==='index'" :tab="tab" :api="api" :list="list" :scope="scope" :asof="tab==='asof'" :ingest="tab==='parts'"/>
+  <MarketInventory :editable="editable" v-if="page==='market'&&['all','us','pool','etf'].includes(tab)||tab==='gaps'" :api="api" :tab="tab"/>
+  <DataStatus v-if="['live','providers','quota','tasks','backfill','issues','repair'].includes(tab)" :tab="tab" :page="page" :api="api" :editable="editable"/>
+  <MarketData v-if="tab==='cn'||tab==='checks'" :cn="tab==='cn'" :api="api" :editable="editable"/>
+  <section class="card" v-if="tab==='score'||tab==='uses'"><CenterGovernance :api="api" :editable="editable"/></section>
+  <SnapshotTools v-if="loaded&&page==='snapshots'&&['detail','compare','lineage'].includes(tab)" :tab="tab" :api="api" :selected="browseId||selected" :list="list"/>
+  <Quotes v-if="loaded&&(page==='prices'&&!['live','events'].includes(tab)||page==='market'&&tab==='all'&&!asof)" :api="api" :scope="scope" :page="page" :tab="tab" :archive-available="archive?.available" :list="list" :sid="browseId||selected||report?.snapshot.snapshot"/>
+  <EquityArchive v-if="page==='market'&&['all','us','delisted'].includes(tab)&&!asof" :api="api" :delisted="tab==='delisted'"/>
+  <ReviewSeries v-if="tab==='cn'||tab==='history'&&!asof" :api="api"/>
+  <template v-if="page==='market'&&tab==='pool'&&!asof">
     <section v-if="archive?.available" class="card">
       <div class="top">
         <h2>历史行情归档</h2>
@@ -146,8 +159,8 @@ function trainable(item: Snapshot) {
     <p v-else class="notice">本地未配置历史归档，可导入已授权的日线文件。</p>
     <DynamicPools :api="api"
   /></template>
-  <CollectionCenter v-if="page === 'sources'" :api="api" :editable="editable" @ready="id => { emit('select', id); load() }"/>
-  <section v-if="page === 'sources'" class="card">
+  <CollectionCenter v-if="['providers','diff','quota'].includes(tab)" :initial-tab="tab==='diff'?'质量核验':tab==='quota'?'调度与额度':'证券覆盖'" :api="api" :editable="editable" @ready="id => { emit('select', id); load() }"/>
+  <section v-if="tab==='providers'" class="card">
     <h2>导入日线</h2>
     <p>
       使用 UTF-8 CSV，美元未复权价格，至少三只股票和
@@ -187,12 +200,13 @@ function trainable(item: Snapshot) {
     </form>
     <p v-if="!editable">仅研究身份可导入已授权文件。</p>
     <p class="notice" v-if="note">{{ note }}</p>
-    <a class="link" href="#/quality">登记或修订跨市场分区</a>
+    <a class="link" href="#/snapshots">可用快照</a>
+    <a class="link" href="#/quality?tab=checks">登记或修订跨市场分区</a>
   </section>
   <p v-if="error" class="alert">
     {{ error }} <button class="plain" @click="load">重试</button>
   </p>
-  <section v-if="page === 'snapshots' || page === 'sources'" class="card">
+  <section v-if="page==='snapshots'&&tab==='list'" class="card">
     <div class="top">
       <h2>数据快照</h2>
       <button class="plain" @click="load" :disabled="busy">刷新</button>
@@ -236,7 +250,7 @@ function trainable(item: Snapshot) {
             :key="s.snapshot"
             :class="{ chosen: selected === s.snapshot }"
           >
-            <td tabindex="0" :title="s.snapshot">{{ timeNo(s.snapshot,s.created) }}</td>
+            <td tabindex="0" :title="s.snapshot"><a class="link" :href="dataLink('snapshots','detail',{sid:s.snapshot})">{{ timeNo(s.snapshot,s.created) }}</a>　<a class="link" :href="quoteLink(s.symbols[0],s.snapshot)">行情</a></td>
             <td>
               <span class="truncate" :title="s.source" tabindex="0">{{
                 s.source
@@ -271,7 +285,7 @@ function trainable(item: Snapshot) {
     </div>
     <p v-else>尚无已发布的快照。</p>
   </section>
-  <section class="card" v-if="page === 'quality'">
+  <section class="card" v-if="tab==='issues'">
     <div class="top">
       <h2>历史隔离记录</h2>
       <button class="plain" @click="load">刷新</button>
@@ -279,9 +293,10 @@ function trainable(item: Snapshot) {
     <details v-if="issues.length">
       <summary>历史隔离记录 · {{ issues.length }} 条</summary>
       <p v-for="i in issues" :key="i.id">
-        <small>{{ i.id }}</small> {{ i.error }}
+        <small>{{ i.id }}</small> {{ issueText(i.error) }}
       </p>
     </details>
     <p v-else-if="!error">未发现历史隔离记录。</p>
   </section>
+ </div>
 </template>

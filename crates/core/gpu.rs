@@ -61,6 +61,8 @@ type Index = unsafe extern "C" fn(u32, *mut Device) -> i32;
 type Uuid = unsafe extern "C" fn(*const c_char, *mut Device) -> i32;
 type Rates = unsafe extern "C" fn(Device, *mut Utilization) -> i32;
 type Memory = unsafe extern "C" fn(Device, *mut Info) -> i32;
+type Temperature = unsafe extern "C" fn(Device, u32, *mut u32) -> i32;
+type Power = unsafe extern "C" fn(Device, *mut u32) -> i32;
 type Name = unsafe extern "C" fn(Device, *mut c_char, u32) -> i32;
 #[repr(C)]
 #[derive(Default)]
@@ -85,6 +87,8 @@ struct Nvml {
     rates: Rates,
     memory: Memory,
     name: Name,
+    temperature: Option<Temperature>,
+    power: Option<Power>,
 }
 
 impl Nvml {
@@ -103,7 +107,13 @@ impl Nvml {
                 unsafe { std::mem::transmute::<*mut c_void, $ty>(addr) }
             }};
         }
+        let temperature = unsafe { loader::symbol(h, c"nvmlDeviceGetTemperature") };
+        let power = unsafe { loader::symbol(h, c"nvmlDeviceGetPowerUsage") };
         Some(Self {
+            temperature: (!temperature.is_null())
+                .then(|| unsafe { std::mem::transmute::<*mut c_void, Temperature>(temperature) }),
+            power: (!power.is_null())
+                .then(|| unsafe { std::mem::transmute::<*mut c_void, Power>(power) }),
             init: symbol!(c"nvmlInit_v2", Init),
             shutdown: symbol!(c"nvmlShutdown", Init),
             count: symbol!(c"nvmlDeviceGetCount_v2", Count),
@@ -152,6 +162,38 @@ impl Nvml {
             }
         }
         out
+    }
+}
+
+/// Additional adapter counters, preserving the existing GPU ABI.
+#[no_mangle]
+pub extern "C" fn afq_adapter_counter(index: u32) -> i64 {
+    static NVML: OnceLock<Option<Nvml>> = OnceLock::new();
+    let Some(n) = NVML.get_or_init(Nvml::load) else {
+        return -1;
+    };
+    unsafe {
+        if (n.init)() != 0 {
+            return -1;
+        }
+        let mut d = null_mut();
+        let mut value = 0;
+        let mut count = 0;
+        let result = if (n.count)(&mut count) == 0 && count == 1 && (n.index)(0, &mut d) == 0 && !d.is_null() {
+            match index {
+                0 => n.temperature.map(|f| f(d, 0, &mut value)),
+                1 => n.power.map(|f| f(d, &mut value)),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        (n.shutdown)();
+        if result == Some(0) {
+            i64::from(value)
+        } else {
+            -1
+        }
     }
 }
 

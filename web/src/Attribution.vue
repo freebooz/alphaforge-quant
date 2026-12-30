@@ -71,9 +71,9 @@ async function load(e: Event) {
           <tbody>
             <tr v-for="r in data.annual" :key="r.year">
               <td>{{ r.first }} 至 {{ r.last }}</td>
-              <td>{{ pct(r.net) }}</td>
-              <td>{{ pct(r.equal) }}</td>
-              <td>{{ pct(r.excess) }}</td>
+              <td class="af-number">{{ pct(r.net) }}</td>
+              <td class="af-number">{{ pct(r.equal) }}</td>
+              <td class="af-number">{{ pct(r.excess) }}</td>
               <td>{{ r.trades }}</td>
               <td>{{ r.costs_usd.toFixed(2) }}</td>
             </tr>

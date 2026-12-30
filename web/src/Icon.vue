@@ -1,6 +1,12 @@
 <script setup lang="ts">
 defineProps<{ name:string }>();
 const paths:Record<string,string>={
+pause:'M8 4h1v16H8zM15 4h1v16h-1z',
+refresh:'M20 5v5h-5M4 19v-5h5M20 10a8 8 0 0 0-14-3M4 14a8 8 0 0 0 14 3',
+zoomIn:'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15 15l6 6M7 10h6m-3-3v6',
+zoomOut:'M10 3a7 7 0 1 0 0 14 7 7 0 1 0 0-14M15 15l6 6M7 10h6',
+info:'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M12 11v5m0-9v.5',
+dashboard:'M3.5 18a10 10 0 1 1 17 0H3.5ZM12 5v2M5.5 10l1.6 1M18.5 10l-1.6 1M12 16l3-6M12 16h.01',
 collapse:'M12 6l-6 6 6 6m6-12-6 6 6 6',
 bars:'M4 3v17h17M9 15V9m5 6V4m5 11v-4',
 trend:'M2 18l7-7 4 4 9-10m-7 0h7v7',

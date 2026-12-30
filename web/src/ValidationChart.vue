@@ -1,18 +1,35 @@
 <script setup lang="ts">
+import {chartTheme} from "./chartTheme"
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { init, use, type ECharts } from 'echarts/core'
+import { LabelLayout } from 'echarts/features'
 import { BarChart, LineChart } from 'echarts/charts'
 import { DataZoomComponent, GridComponent, LegendComponent, MarkAreaComponent, MarkLineComponent, MarkPointComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { Detail } from './validationKpi'
 import { money } from './research'
-use([BarChart,LineChart,GridComponent,TooltipComponent,LegendComponent,DataZoomComponent,MarkAreaComponent,MarkLineComponent,MarkPointComponent,CanvasRenderer])
-const props=defineProps<{detail:Detail;kind:'nav'|'return'|'excess'|'drawdown'|'cost';title:string}>()
+use([LabelLayout,BarChart,LineChart,GridComponent,TooltipComponent,LegendComponent,DataZoomComponent,MarkAreaComponent,MarkLineComponent,MarkPointComponent,CanvasRenderer])
+const props=defineProps<{detail:Detail;kind:'nav'|'return'|'excess'|'drawdown'|'cost';title:string;expanded?:boolean;group?:string;hiddenSeries?:string}>()
 const box=ref<HTMLElement>()
 let chart:ECharts|undefined, observer:ResizeObserver
+let start=0,end=100
+function zoom(factor:number){
+  const width=Math.min(100,Math.max(100/Math.max(1,props.detail.curve.length-1),(end-start)*factor))
+  start=Math.max(0,Math.min(100-width,(start+end-width)/2))
+  end=start+width
+  chart?.dispatchAction({type:'dataZoom',start,end})
+}
+defineExpose({zoom})
 function draw(){
-  if(!box.value?.clientWidth)return
-  chart??=init(box.value)
+  if(!box.value?.clientWidth||!box.value.clientHeight)return
+  if(!chart){
+    chart=init(box.value,chartTheme())
+    if(props.group)chart.group=props.group
+    chart.on('datazoom',()=>{
+      const range=(chart?.getOption().dataZoom as {start:number;end:number}[])?.[0]
+      if(range){start=range.start;end=range.end}
+    })
+  }
   chart.resize()
   const d=props.detail, kind=props.kind
   const axis={axisLabel:{color:'#a2bbda',hideOverlap:true},axisLine:{lineStyle:{color:'#315888'}}}
@@ -45,30 +62,55 @@ function draw(){
     return
   }
   const drawdown=kind==='drawdown',nav=kind==='nav',excess=kind==='excess'
-  const n=(value:number)=>Number((nav?value:(value-1)*100).toFixed(nav?5:3))
-  const line={type:'line',showSymbol:false,lineStyle:{width:2},symbol:'circle'}
-  const color=drawdown?'#ffab92':'#59d9ff'
+  const compact=box.value.clientWidth<470
+  const n=(value:number)=>nav?value:(value-1)*100
+  const format=(v:number)=>v==null?'—':nav?v.toFixed(4):v.toFixed(2)+'%'
+  const palette=chartTheme().color
+  const color=drawdown?palette[5]:palette[0]
+  const gradient=(rgb:string,alpha:number)=>({type:'linear',x:0,y:0,x2:0,y2:1,colorStops:[
+    {offset:0,color:'rgba('+rgb+','+alpha+')'},{offset:1,color:'rgba('+rgb+',0.015)'}]})
   const marks=[{name:'降仓',value:d.reduce},{name:'冻结',value:d.freeze}].filter(v=>v.value!=null)
   const trough=d.curve.reduce((a,b)=>a.drawdown>=b.drawdown?a:b)
   const peak=d.curve.filter(p=>p.day<=trough.day&&p.drawdown===0).at(-1)||d.curve[0]
-  const series:Record<string,unknown>[]=[{...line,name:drawdown?'窗口回撤':excess?'超额收益':'策略',
-    color,areaStyle:{color,opacity:0.10},
-    data:d.curve.map(p=>drawdown?-Number((100*p.drawdown).toFixed(3)):excess?n(1+p.nav-p.benchmark!):n(p.nav)),
-    ...(drawdown?{markPoint:{symbol:'circle',symbolSize:7,label:{show:false},data:[{type:'min'}]},
-     markArea:trough.drawdown>0?{silent:true,itemStyle:{color:'#ff9d961c'},data:[[{xAxis:peak.day},{xAxis:trough.day}]]}:undefined,
-     markLine:{symbol:'none',silent:true,label:{position:'insideEndTop',formatter:'{b}',color:'#ffd391'},
-      data:marks.map(m=>({name:m.name,yAxis:-100*m.value!,lineStyle:{color:'#eca665',type:'dashed'}}))}}:{})}]
-  if(!drawdown&&!excess&&d.benchmark)series.push({...line,name:d.benchmarks?.[d.benchmark]||'基准',color:'#ffd391',
-    lineStyle:{width:1.5,type:'dashed'},data:d.curve.map(p=>n(p.benchmark!))})
-  chart.setOption({...common,xAxis:{...axis,type:'category',boundaryGap:false,axisLabel:{...axis.axisLabel,showMaxLabel:false},data:d.curve.map(p=>p.day)},
-    yAxis:{...common.yAxis,...(drawdown?{max:0,min:(r:{min:number})=>Math.min(-1,r.min*1.07,-(d.freeze||0)*107)}:{}),
-      axisLabel:{...axis.axisLabel,formatter:nav?'{value}':'{value}%'}},
-    dataZoom:[{type:'inside',zoomOnMouseWheel:'ctrl'},{type:'slider',bottom:3,height:17,showDetail:false,
-      borderColor:'#315888',fillerColor:'#318efa45',dataBackground:{lineStyle:{color},areaStyle:{color}}}],
-    series},true)
+  const line={type:'line',showSymbol:false,lineStyle:{width:1.9},symbol:'circle',clip:true}
+  const endMarker=(ink:string,background:string,last:number|null|undefined)=>({
+    endLabel:{show:!compact,color:'#fff',backgroundColor:background,padding:[4,5],borderRadius:4,
+      fontWeight:600,formatter:({value}: {value:number})=>(!nav&&value>0?'+':'')+format(value)},
+    labelLayout:{moveOverlap:'shiftY'},
+    markPoint:{symbol:'circle',symbolSize:9,label:{show:false},itemStyle:{color:ink,borderColor:'#fff',borderWidth:1},
+      data:last==null?[]:[{coord:[d.curve.at(-1)!.day,last]}]}
+  })
+  const values=d.curve.map(p=>drawdown?-100*p.drawdown:excess?p.benchmark==null?null:100*(p.nav-p.benchmark):n(p.nav))
+  const series:Record<string,unknown>[]=[{...line,name:drawdown?'策略回撤':excess?'超额收益':nav?'策略净值':'策略收益',
+    color,areaStyle:{origin:drawdown?'end':'start',color:drawdown?gradient('255,145,10',.68):gradient('5,171,255',.36)},
+    data:values,
+    ...(drawdown?{markPoint:{symbol:'circle',symbolSize:9,itemStyle:{borderWidth:1,borderColor:'#fff'},
+      label:{show:true,position:'top',color:'#fff',backgroundColor:'#b36100',borderRadius:4,padding:[3,5],
+        formatter:({value}:{value:number})=>format(value)},data:[{type:'min',precision:4}]},
+     markArea:trough.drawdown>0?{silent:true,itemStyle:{color:'#ffab120a'},data:[[{xAxis:peak.day},{xAxis:trough.day}]]}:undefined,
+     markLine:{symbol:'none',silent:true,label:{position:'insideEndTop',formatter:'{b}',color:'#ffcc77'},
+      data:marks.map(m=>({name:m.name,yAxis:-100*m.value!,lineStyle:{color:'#eba958',type:'dashed'}}))}}:
+      endMarker(color,'#0073b8',values.at(-1)))}]
+  if(!drawdown&&!excess&&d.benchmark)series.push({...line,name:d.benchmarks?.[d.benchmark]||'基准',color:palette[1],
+    data:d.curve.map(p=>p.benchmark==null?null:n(p.benchmark)),...endMarker(palette[1],'#896222',d.curve.at(-1)?.benchmark==null?null:n(d.curve.at(-1)!.benchmark!))})
+  const gridLine={show:true,lineStyle:{color:'#23598b',type:'dashed'}}
+  const axisStyle={show:true,onZero:false,lineStyle:{color:'#a1bee2'}}
+  const tick={...axis.axisLabel,color:'#cfdef6',fontSize:13}
+  const zoomRange={start,end,minValueSpan:d.curve.length>1?1:0,filterMode:'filter'}
+  chart.setOption({...common,legend:{show:false},grid:{left:compact?60:72,right:compact?35:78,top:16,bottom:props.expanded?72:32,outerBoundsMode:'none'},
+    tooltip:{...common.tooltip,axisPointer:{type:'cross'},valueFormatter:format,backgroundColor:'#041c39',borderColor:'#3476bc',textStyle:{color:'#eef7ff'}},
+    xAxis:{type:'category',boundaryGap:false,axisLine:axisStyle,splitLine:gridLine,
+      axisLabel:{...tick,showMaxLabel:true,margin:10},data:d.curve.map(p=>p.day)},
+    yAxis:{...common.yAxis,splitNumber:compact?4:6,axisLine:axisStyle,splitLine:gridLine,
+      ...(drawdown?{max:0,min:(r:{min:number})=>Math.floor(Math.min(-1,r.min*1.04,-(d.freeze||0)*100,-(d.reduce||0)*100))}:{}),
+      axisLabel:{...tick,formatter:format}},
+    dataZoom:[{...zoomRange,type:'inside',zoomOnMouseWheel:'ctrl'},{...zoomRange,type:'slider',show:!!props.expanded,bottom:3,height:20,
+      showDetail:false,borderColor:'#315888',fillerColor:'#318efa45',dataBackground:{lineStyle:{color},areaStyle:{color}}}],
+    series:series.filter(s=>s.name!==props.hiddenSeries)},true)
 }
 onMounted(()=>{observer=new ResizeObserver(draw);observer.observe(box.value!);draw()})
-watch(()=>[props.detail,props.kind],draw)
+watch(()=>props.detail,()=>{start=0;end=100;draw()})
+watch(()=>[props.kind,props.expanded,props.hiddenSeries],draw)
 onBeforeUnmount(()=>{observer?.disconnect();chart?.dispose()})
 </script>
 <template><div ref="box" class="validation-chart" role="img" :aria-label="title"></div></template>

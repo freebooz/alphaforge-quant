@@ -462,8 +462,18 @@ def alerts(objects, issues):
     }
     result = [dict(x, state="INVALID_EVIDENCE", env="evidence") for x in issues]
     isolated = {x["id"] for x in issues}
+    expiry_limit = (datetime.fromisoformat(data.utc()).date() + timedelta(days=7)).isoformat()
     for obj in objects:
-        if obj["id"] in isolated or obj["env"] not in ("observe", "forward"):
+        if obj["id"] in isolated:
+            continue
+        if obj["env"] == "paper":
+            expiry = obj.get("expires_at")
+            if expiry and expiry[:10] <= expiry_limit:
+                result.append(dict(id=obj["id"], env="paper", state="EXPIRING",
+                                   reason="正式模拟准入即将到期，需复核续期", day=expiry[:10],
+                                   version=obj.get("version")))
+            continue
+        if obj["env"] not in ("observe", "forward"):
             continue
         if (
             obj["state"] in important
@@ -482,11 +492,16 @@ def alerts(objects, issues):
             elif obj.get("watch") == "WATCHLIST" and obj["state"] not in important:
                 item.update(state="WATCHLIST")
             result.append(item)
+    rank = {"INVALID_EVIDENCE": 0, "SUSPENDED": 0, "RESTRICTED": 0,
+            "EXPIRING": 1, "WARNING": 1, "warning": 1}
+    result.sort(key=lambda x: x.get("day") or "", reverse=True)
+    result.sort(key=lambda x: rank.get(x["state"], 2))
     return result
 
 
 def snapshot(db, environment, source, strategy_id, benchmark, window, period):
     now = data.utc()
+    recent = (datetime.fromisoformat(now) - timedelta(hours=24)).isoformat()
     since = (
         (datetime.fromisoformat(now) - timedelta(days=period)).isoformat()
         if period
@@ -502,6 +517,21 @@ def snapshot(db, environment, source, strategy_id, benchmark, window, period):
           WHERE state IN ('running','queued','paused') ORDER BY created DESC""",
         )
     ]
+    failures = [
+        dict(t) for t in sql(
+            db,
+            """SELECT id,state,created,changed,sid,note,elapsed FROM strategy_runs
+            WHERE state='failed' AND changed>=? ORDER BY changed DESC LIMIT 20""",
+            (recent,),
+        )
+    ]
+    failed_count = sql(
+        db, "SELECT count(*) AS n FROM strategy_runs WHERE state='failed' AND changed>=?",
+        (recent,),
+    ).fetchone()["n"]
+    last_success = sql(
+        db, "SELECT changed FROM strategy_runs WHERE state='done' ORDER BY changed DESC LIMIT 1",
+    ).fetchone()
     entries = studies(db, issues)
     oos = cohort(entries, since)
     candidates = validation_center.candidates(db)
@@ -582,6 +612,9 @@ def snapshot(db, environment, source, strategy_id, benchmark, window, period):
         active=len(enabled),
         running=sum(t["state"] == "running" for t in tasks),
         queued=sum(t["state"] == "queued" for t in tasks),
+        paused=sum(t["state"] == "paused" for t in tasks),
+        failed_24h=failed_count,
+        last_success=last_success["changed"] if last_success else None,
         oos=oos,
         observing=sum(
             v["state"] == "SHADOW_APPROVED" and bool(v["required"]) for v in candidates
@@ -592,8 +625,26 @@ def snapshot(db, environment, source, strategy_id, benchmark, window, period):
         stages=stages,
         study_count=len(entries),
     )
+    latest_forward = next(
+        (v for v in sorted(candidates, key=lambda c: c["reviewed_at"] or "", reverse=True)
+         if v["released"] and v["reviewed_at"]), None
+    )
+    latest_paper = next(
+        (v for v in sorted(candidates, key=lambda c: (c["paper"] or {}).get("day") or "", reverse=True)
+         if v["paper"] and v["paper"].get("day")), None
+    )
     return dict(
         as_of=now,
+        evidence=dict(
+            research=(
+                dict(stamped=entries[0]["stamped"], day=next(
+                    (r["day"] for r in entries[0]["rows"]["validation"]), None
+                )) if entries else None
+            ),
+            forward=(dict(stamped=latest_forward["reviewed_at"], day=latest_forward["latest_day"])
+                     if latest_forward else None),
+            paper=(dict(day=latest_paper["paper"]["day"]) if latest_paper else None),
+        ),
         environment=environment,
         period=period,
         window=window,
@@ -603,6 +654,7 @@ def snapshot(db, environment, source, strategy_id, benchmark, window, period):
         detail=detail,
         alerts=warnings,
         tasks=tasks,
+        recent_failures=failures,
         catalog=[
             {k: v[k] for k in ("code", "name", "revision", "id", "stamp", "enabled")}
             for v in catalog

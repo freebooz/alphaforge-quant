@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import {onMounted, ref} from 'vue'
+import {onKpi} from './workspaceActivity'
+import BrowseGrid from './BrowseGrid.vue'
 import type {Api} from './research'
 
 type Partition = {
@@ -9,15 +11,16 @@ type Partition = {
 }
 type Bar = {symbol:string; status:string; member:boolean; eligible:boolean; close:number|null; available_at:string}
 type Quality = {stream:string;cutoff:string;expected:number;received:number;eligible:number;missing:string[];revisions:Record<string,string>}
-const auditSource=ref(""), auditMarket=ref("XNYS")
+const auditSource=ref("")
 const quality=ref<Quality>(),startDay=ref(""),endDay=ref(""),asOf=ref("")
-const props = defineProps<{api:Api;editable:boolean}>()
+const props = defineProps<{api:Api;editable:boolean;cn?:boolean}>()
+const auditMarket=ref(props.cn?"XSHE":"XNYS")
 const endpoint = "data/partitions"
 const market=ref("XSHE"), day=ref(""), source=ref(""), symbols=ref(""), previous=ref("")
 const file=ref<File>(), consent=ref(false), busy=ref(false), error=ref("")
 const partitions=ref<Partition[]>([]), proof=ref<{manifest:Partition;rows:Bar[]}>()
 async function load(){
-  partitions.value=(await props.api<{partitions:Partition[]}>(endpoint)).partitions
+  partitions.value=(await props.api<{partitions:Partition[]}>(endpoint)).partitions.filter(p=>!props.cn||["XSHG","XSHE"].includes(p.market))
 }
 async function safely(action:()=>Promise<void>){
   if(busy.value)return
@@ -60,10 +63,11 @@ async function publish(){
   await inspect(result.snapshot)
 }
 onMounted(()=>safely(load))
+onKpi(['data'],()=>safely(load))
 </script>
 <template>
 <section class="card" data-testid="market-data">
-  <div class="top"><h2>跨市场日线分区</h2>
+  <div class="top"><h2>{{cn?'A 股日线分区':'跨市场日线分区'}}</h2>
     <button class="plain" :disabled="busy" @click="safely(load)">刷新分区</button>
   </div>
   <p>逐日保存原始文件、成分资格及停牌状态。分区仅供数据核验，不触发下单或增加前瞻天数。深市暂按沪市交易日历校验。</p>
@@ -72,7 +76,7 @@ onMounted(()=>safely(load))
     <p class="fields">date,symbol,open,high,low,close,volume,member,status,available_at</p>
     <p>使用 UTF-8 CSV。成分填 1 或 0，交易状态填 open、halt、prelisting 或 delisted。非交易记录量价留空，可见时间须含时区并晚于或等于收盘。</p>
     <form class="row" @submit.prevent="safely(publish)">
-      <select aria-label="交易市场" v-model="market"><option value="XSHE">深市</option><option value="XSHG">沪市</option><option value="XNYS">美股</option></select>
+      <select aria-label="交易市场" v-model="market"><option value="XSHE">深市</option><option value="XSHG">沪市</option><option v-if="!cn" value="XNYS">美股</option></select>
       <input type="date" aria-label="分区交易日" v-model="day" required>
       <input v-model.trim="source" placeholder="分区来源" aria-label="分区来源" minlength="2" maxlength="64" required>
       <input v-model.trim="symbols" placeholder="应到代码，逗号分隔" aria-label="应到代码" required>
@@ -83,7 +87,7 @@ onMounted(()=>safely(load))
     </form>
   </details>
   <form v-if="partitions.length" class="row" @submit.prevent="safely(audit)">
-    <label>市场<select v-model="auditMarket" aria-label="核对市场"><option>XNYS</option><option>XSHG</option><option>XSHE</option></select></label>
+    <label>市场<select v-model="auditMarket" aria-label="核对市场"><option v-if="!cn">XNYS</option><option>XSHG</option><option>XSHE</option></select></label>
     <label>来源<input aria-label="核对来源" v-model.trim="auditSource" required></label>
     <label>从<input type="date" aria-label="核对起日" v-model="startDay" required></label>
     <label>至<input type="date" aria-label="核对止日" v-model="endDay" required></label>
@@ -104,9 +108,7 @@ onMounted(()=>safely(load))
   <p v-else-if="!busy">暂无已登记分区。</p>
   <div v-if="proof">
     <p>校验通过 · {{proof.manifest.snapshot}} · {{proof.manifest.currency}} · 父快照 {{proof.manifest.parent||"无"}} · SHA-256 {{proof.manifest.sha256}}</p>
-    <div class="scroll"><table><thead><tr><th>代码</th><th>状态</th><th>收盘</th><th>当日可用</th><th>可见时间（UTC）</th></tr></thead>
-    <tbody><tr v-for="b in proof.rows.slice(0,50)" :key="b.symbol"><td>{{b.symbol}}</td><td>{{b.status}}</td><td>{{b.close??"—"}}</td><td>{{b.eligible?"是":"否"}}</td><td>{{b.available_at}}</td></tr></tbody></table></div>
-    <small>预览前 50 行，共 {{proof.rows.length}} 行。</small>
+    <BrowseGrid :rows="proof.rows" :fields="{symbol:'代码',status:'状态',close:'收盘',eligible:'当日可用',available_at:'可见时间（UTC）'}"/>
   </div>
 </section>
 </template>

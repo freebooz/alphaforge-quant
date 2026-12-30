@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import {onBeforeUnmount,onMounted,ref,watch} from "vue"
 import type {Api} from "./research"
+import {codeFor,quoteLink} from './dataNav'
 import Drawer from "./Drawer.vue"
 import EquityHistory from "./EquityHistory.vue"
 import { securityName, venue, type EquityList, type EquitySelection } from "./equities"
 
-type Security={code:string;name?:string;exchange?:string;identity_status:string;first_day?:string;last_day?:string;priced_days?:number;history?:EquitySelection}
+type Security={code:string;alias?:string;name?:string;exchange?:string;identity_status:string;first_day?:string;last_day?:string;priced_days?:number;history?:EquitySelection}
 type Detail={membership:unknown[];events:unknown[];gaps:{start_day:string;end_day:string;missing:number}[]}
 const props=defineProps<{api:Api}>()
 const input=ref<HTMLInputElement>()
@@ -15,6 +16,7 @@ let detailsRequest:AbortController|undefined
 function shortcut(e:KeyboardEvent){
  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"&&!document.querySelector("dialog[open]")){
   e.preventDefault()
+  open.value=true
   input.value?.focus()
  }
 }
@@ -34,7 +36,7 @@ watch([term,open], async ([query,visible],_,cleanup)=>{
  cleanup(()=>req.abort())
  busy.value=true
  try{
-  const q=encodeURIComponent(query)
+  const code=codeFor(query).toUpperCase(), q=encodeURIComponent(code)
   const [coverage,history]=await Promise.allSettled([
    props.api<{items:Security[]}>("center/coverage?q="+q+"&page=0",{signal:req.signal}),
    props.api<EquityList>("center/equities?q="+q+"&size=8",{signal:req.signal})
@@ -46,8 +48,10 @@ watch([term,open], async ([query,visible],_,cleanup)=>{
    const archived=history.value.items.map(item=>({
     code:item.code,name:securityName(item),exchange:venue(item.exchange),identity_status:"历史日线 · "+item.last,history:{item,snapshot}
    }))
-   matches.value=[...archived,...rows].sort((a,b)=>Number(b.code===query.toUpperCase())-Number(a.code===query.toUpperCase()))
+   matches.value=[...archived,...rows].sort((a,b)=>Number(b.code===code)-Number(a.code===code))
   }else matches.value=rows
+  const rank=(v:Security)=>Number(v.code===code)*4+(v.history?2:v.first_day?1:0)
+  matches.value.sort((a,b)=>rank(b)-rank(a))
   if(coverage.status==="rejected"||history.status==="rejected")error.value="部分来源暂不可用，请稍后重试"
  }catch{
   if(!req.signal.aborted) error.value="证券查询失败，请重试"
@@ -62,6 +66,7 @@ function closeDetail(){
 }
 async function choose(row:Security){
  open.value=false
+ if(row.first_day&&!row.history){chosen.value=undefined;location.hash=quoteLink(row.code);return}
  chosen.value=row
  error.value=""
  detail.value=undefined
@@ -86,12 +91,13 @@ function step(by:number){
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
       <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/>
     </svg>
-    <input ref="input" v-model.trim="term" aria-label="全局证券搜索" placeholder="证券代码或名称" maxlength="64"
+    <input ref="input" v-model.trim="term" aria-label="全局证券搜索" placeholder="代码、名称或拼音" maxlength="64"
       role="combobox" :aria-controls="open?'af-matches':undefined" :aria-expanded="open"
       :aria-activedescendant="open&&matches[index]?'af-opt-'+index:undefined" autocomplete="off"
-      @focus="open=true" @input="open=true" @keydown.down.prevent="step(1)" @keydown.up.prevent="step(-1)"
+      @focus="open=true" @click="open=true" @input="open=true" @keydown.down.prevent="step(1)" @keydown.up.prevent="step(-1)"
       @keydown.enter.prevent="open&&matches[index]&&choose(matches[index])"/>
     <kbd>Ctrl K</kbd>
+    <button v-if="open" class="close-search" type="button" aria-label="关闭搜索" title="关闭搜索" @mousedown.prevent @click="open=false">×</button>
     <div v-if="open" class="af-pop" id="af-matches" role="listbox">
       <small v-if="!term">输入证券代码或名称检索</small>
       <small v-else-if="busy">检索中…</small>
@@ -99,7 +105,7 @@ function step(by:number){
       <small v-if="error">{{error}}</small>
       <button v-for="(r,i) in matches" :key="i" :id="'af-opt-'+i" class="af-result" role="option"
         :aria-selected="index===i" @mousedown.prevent @click="choose(r)">
-        <strong>{{r.code}}　{{r.name}}</strong><small>{{r.exchange}} {{r.identity_status}}</small>
+        <strong>{{r.code}}　{{r.alias||''}} {{r.name}}</strong><small>{{r.exchange}} {{r.identity_status}}</small>
       </button>
     </div>
   </div>

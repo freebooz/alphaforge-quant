@@ -26,19 +26,51 @@ def url(key):
     raise ValueError("未登记的官方数据路由")
 
 
+def bls_series(raw, key):
+    from .collector_io import Wait
+
+    if not isinstance(raw, dict) or key[4:] not in BLS:
+        raise ValueError("BLS 回执无效")
+    if raw.get("status") != "REQUEST_SUCCEEDED":
+        # HTTP 200 can still be a quota denial. Do not log the message (may contain a key).
+        message = str(raw.get("message", "")).casefold()
+        if any(
+            s in message
+            for s in ("daily threshold", "daily limit", "quota", "too many requests")
+        ):
+            raise Wait(429, 86400)
+        if "registration key" in message:
+            raise Wait(403, 86400)
+        raise ValueError("BLS 请求被拒绝")
+    result = raw.get("Results")
+    series = result.get("series") if isinstance(result, dict) else None
+    if (
+        not isinstance(series, list)
+        or len(series) != 1
+        or not isinstance(series[0], dict)
+        or series[0].get("seriesID") != key[4:]
+    ):
+        raise ValueError("BLS 序列不符")
+    points = series[0].get("data")
+    if (
+        not isinstance(points, list)
+        or not points
+        or any(
+            not isinstance(p, dict)
+            or not all(isinstance(p.get(k), str) for k in ("year", "period", "value"))
+            for p in points
+        )
+    ):
+        raise ValueError("BLS 观测字段缺失")
+    return points
+
+
 def macro(path, key):
     raw = json.loads(path.read_bytes())
     if key.startswith("bls/"):
-        series = raw["Results"]["series"]
-        if (
-            raw.get("status") != "REQUEST_SUCCEEDED"
-            or len(series) != 1
-            or series[0]["seriesID"] != key[4:]
-        ):
-            raise ValueError("BLS 序列不符")
         rows = []
         missing = set()
-        for point in series[0]["data"]:
+        for point in bls_series(raw, key):
             month = point["period"]
             if month == "M13":
                 continue

@@ -107,15 +107,15 @@ onMounted(load);
               <td>{{ p.train_samples ?? "—" }}</td>
               <td>{{ p.predictions ?? "—" }}</td>
               <td>{{ p.actuals ?? "—" }}</td>
-              <td>{{ decimal(p.auc) }}</td>
-              <td>{{ decimal(p.rank_ic) }}</td>
-              <td>{{ pct(p.up_share) }}</td>
+              <td class="af-number">{{ decimal(p.auc) }}</td>
+              <td class="af-number">{{ decimal(p.rank_ic) }}</td>
+              <td class="af-number">{{ pct(p.up_share) }}</td>
               <td :class="{ minus: p.degenerate }">
                 {{ p.degenerate == null ? "—" : p.degenerate ? "是" : "否" }}
               </td>
-              <td>{{ pct(p.net_return) }}</td>
-              <td>{{ pct(p.equal_return) }}</td>
-              <td>{{ pct(p.max_drawdown) }}</td>
+              <td class="af-number">{{ pct(p.net_return) }}</td>
+              <td class="af-number">{{ pct(p.equal_return) }}</td>
+              <td class="af-number">{{ pct(p.max_drawdown) }}</td>
               <td :class="{ minus: p.blocked }">
                 <span class="truncate" tabindex="0" :title="p.blocked">{{
                   p.blocked || "否"
@@ -126,8 +126,8 @@ onMounted(load);
                   p.replay_match == null ? "—" : p.replay_match ? "是" : "否"
                 }}
               </td>
-              <td>{{ decimal(p.seconds, 1) }}</td>
-              <td>{{ decimal(p.peak_mb, 1) }}</td>
+              <td class="af-number">{{ decimal(p.seconds, 1) }}</td>
+              <td class="af-number">{{ decimal(p.peak_mb, 1) }}</td>
             </tr>
           </tbody>
         </table>

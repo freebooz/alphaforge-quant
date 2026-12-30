@@ -345,15 +345,15 @@ onBeforeUnmount(() => {
             <td :class="r.metrics.net_return < 0 ? 'minus' : 'plus'">
               {{ pct(r.metrics.net_return, true) }}
             </td>
-            <td>{{ pct(r.metrics.cagr) }}</td>
-            <td>{{ pct(r.metrics.max_drawdown) }}</td>
+            <td class="af-number">{{ pct(r.metrics.cagr) }}</td>
+            <td class="af-number">{{ pct(r.metrics.max_drawdown) }}</td>
             <td>{{ r.metrics.sharpe?.toFixed(2) ?? "—" }}</td>
             <td>{{ r.metrics.orders }}</td>
             <td>{{ r.metrics.trades }}</td>
             <td>{{ r.metrics.round_trips }}</td>
-            <td>{{ pct(r.metrics.win_rate) }}</td>
-            <td>{{ money(r.metrics.cost_usd) }}</td>
-            <td>{{ money(r.metrics.unresolved) }}</td>
+            <td class="af-number">{{ pct(r.metrics.win_rate) }}</td>
+            <td class="af-number">{{ money(r.metrics.cost_usd) }}</td>
+            <td class="af-number">{{ money(r.metrics.unresolved) }}</td>
             <td>{{ r.risks.join("、") || "—" }}</td>
           </tr>
         </tbody>
@@ -445,11 +445,11 @@ onBeforeUnmount(() => {
           <tbody>
             <tr v-for="(v, k) in row.stress">
               <td>{{ stressNames[k] }}</td>
-              <td>{{ pct(v.net_return) }}</td>
-              <td>{{ pct(v.max_drawdown) }}</td>
-              <td>{{ pct(v.fill_rate) }}</td>
-              <td>{{ money(v.cost_usd) }}</td>
-              <td>{{ money(v.final_usd) }}</td>
+              <td class="af-number">{{ pct(v.net_return) }}</td>
+              <td class="af-number">{{ pct(v.max_drawdown) }}</td>
+              <td class="af-number">{{ pct(v.fill_rate) }}</td>
+              <td class="af-number">{{ money(v.cost_usd) }}</td>
+              <td class="af-number">{{ money(v.final_usd) }}</td>
             </tr>
           </tbody>
         </table>
@@ -503,7 +503,7 @@ onBeforeUnmount(() => {
               <td>{{ v.samples }}</td>
               <td>{{ v.validation.join(" — ") }}</td>
               <td>{{ v.test.join(" — ") }}</td>
-              <td>{{ pct(row.windows[i]) }}</td>
+              <td class="af-number">{{ pct(row.windows[i]) }}</td>
             </tr>
           </tbody>
         </table>
@@ -643,12 +643,12 @@ onBeforeUnmount(() => {
                 <tr v-for="(v, k) in frame.holdings">
                   <td>{{ k }}</td>
                   <td>{{ v[0] }}</td>
-                  <td>{{ money(v[2] / v[0] / 100) }}</td>
+                  <td class="af-number">{{ money(v[2] / v[0] / 100) }}</td>
                   <td v-for="i in [0, 3, 2, 1]">
                     {{ frame.bars[k] ? money(frame.bars[k][i] / 100) : "—" }}
                   </td>
                   <td>{{ frame.bars[k]?.[4] ?? "—" }}</td>
-                  <td>{{ money(v[1] / 100) }}</td>
+                  <td class="af-number">{{ money(v[1] / 100) }}</td>
                   <td>{{ v[3] ? "隔离" : "持有" }}</td>
                 </tr>
               </tbody>
@@ -656,7 +656,7 @@ onBeforeUnmount(() => {
           </div>
           <div class="top">
             <h3>当日决策与成交 <small v-if="position>=0">事件 {{ position+1 }} / {{ events?.length }}</small></h3>
-            <input placeholder="代码、订单、信号或原因" v-model="filter" />
+            <input type="search" placeholder="代码、订单、信号或原因" v-model="filter" />
           </div>
           <div class="scroll">
             <table>

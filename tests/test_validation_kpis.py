@@ -1,8 +1,9 @@
 import json
+from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from afq import data, jobs, strategy_continuous, strategy_jobs
+from afq import data, jobs, strategy_continuous, strategy_jobs, validation_kpis
 from afq import validation_metrics as stats
 from afq.api import app
 from .test_pipeline import TOKEN, local_env
@@ -51,6 +52,8 @@ def test_no_data_access_and_sealing(tmp_path, monkeypatch):
     response = api.get(URL).raise_for_status()
     assert response.headers["cache-control"] == "no-store"
     assert response.json()["summary"]["oos"]["rate"] is None
+    assert response.json()["summary"]["last_success"] is None
+    assert response.json()["evidence"]["forward"] is None
     assert response.json()["selected"] is None
     run = "b" * 32
     with jobs.connect() as db:
@@ -92,6 +95,38 @@ def test_no_data_access_and_sealing(tmp_path, monkeypatch):
     assert response.json()["detail"]["sealed"]
     assert not response.json()["detail"]["curve"]
     assert response.json()["summary"]["alert_count"] == 1
+
+
+def test_task_counts_use_persisted_state_and_change_time(tmp_path, monkeypatch):
+    local_env(monkeypatch, tmp_path)
+    jobs.migrate()
+    now = datetime.fromisoformat(data.utc())
+    recent = (now - timedelta(hours=2)).isoformat()
+    old = (now - timedelta(hours=26)).isoformat()
+    with jobs.connect() as db:
+        for state, changed in (("running", recent), ("queued", recent),
+                               ("paused", recent), ("failed", recent),
+                               ("failed", old), ("done", old)):
+            jobs.sql(db, """INSERT INTO strategy_runs
+                (id,created,changed,sid,cfg,state,note,attempts)
+                VALUES(?,?,?,?,?,?,?,?)""",
+                (state + changed, old, changed, "snapshot", "{}", state,
+                 "持久化任务状态", 0))
+    result = client().get(URL).raise_for_status().json()
+    summary = result["summary"]
+    assert (summary["running"], summary["queued"], summary["paused"]) == (1, 1, 1)
+    assert summary["failed_24h"] == 1
+    assert summary["last_success"] == old
+    assert len(result["recent_failures"]) == 1
+    assert result["evidence"]["research"] is None
+
+
+def test_expiring_paper_admission_is_an_action_item():
+    expiry = (datetime.fromisoformat(data.utc()).date() + timedelta(days=3)).isoformat()
+    result = validation_kpis.alerts([dict(id="paper", env="paper", expires_at=expiry)], [])
+    assert result == [dict(id="paper", env="paper", state="EXPIRING",
+                           reason="正式模拟准入即将到期，需复核续期", day=expiry,
+                           version=None)]
 
 
 def test_sealed_history_and_isolated_portfolio(tmp_path, monkeypatch):

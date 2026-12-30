@@ -8,7 +8,7 @@ export const units:Record<string,string[]> = {
 }
 type Entry={key:string;at:string;state:string;name:string;note:string}
 export type Snapshot=Runtime & {
-  activity:Entry[]; collection:Record<string,number>;scheduler:string|null;trend_bucket:number|null
+  validation_revision?:Record<string,string|null>;kpi_revisions?:Record<string,string>;activity:Entry[]; collection:Record<string,number>;scheduler:string|null;trend_bucket:number|null
   resources:Runtime['resources'] & Ops & {time:number|null;cpu_utilization:number|null}
 }
 type Status='连接中'|'已连接'|'重连中'|'已挂起'
@@ -106,8 +106,31 @@ export function changes(...keys:string[]){
   return computed(()=>{
     const s=snapshot.value
     if(!s||status.value!=='已连接')return ''
+    if(s.kpi_revisions)return keys.map(k=>s.kpi_revisions![k]||'').join('|')
     return JSON.stringify([s.version,s.centers.filter(c=>keys.includes(c.key)),
       s.activity.filter(e=>keys.includes(e.key)),keys.includes('data')&&[s.collection,s.trend_bucket],
       keys.includes('simulation')&&s.trading,keys.includes('evolution')&&s.scheduler])
   })
+}
+
+export type Topic='data'|'training'|'factor'|'strategy'|'profit'|'backtest'|'simulation'|'evolution'
+  |'model_quality'|'model_summary'|'model_readiness'
+
+// Subscribers own their initial load. Vue disposes the subscription with the view.
+// A burst while a refresh is running requires just one trailing refresh.
+export function onKpi(topics:Topic[], read:()=>unknown){
+  let pending=false,reading=false,disposed=false
+  const revision=changes(...topics)
+  const consume=async()=>{
+    if(disposed||!revision.value||document.hidden)return
+    if(reading){pending=true;return}
+    reading=true
+    try{await read()}
+    finally{
+      reading=false
+      if(pending){pending=false;void consume()}
+    }
+  }
+  const unsubscribe=watch(revision,consume,{flush:'post'})
+  onBeforeUnmount(()=>{disposed=true;unsubscribe()})
 }

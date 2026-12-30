@@ -125,8 +125,51 @@ def evaluate(report, scope, window, regime):
     return rows, samples
 
 
+def sealed_diagnostics(report):
+    """Original test statistics only. Never infer forward outcomes from a replay."""
+    d = report.get("diagnostics") or {}
+    fields = ("count", "hit_rate", "up_share", "predicted_up_share", "majority_accuracy",
+              "balanced_accuracy", "mcc", "auc", "brier", "mae", "logloss", "below_q10")
+    metrics = {key: d.get(key) for key in fields}
+    metrics["rank_ic"] = (d.get("rank_ic") or {}).get("ensemble")
+    folds = []
+    suggestions = []
+    for model in report.get("models") or []:
+        info = model.get("diagnostics") or {}
+        issues = []
+        share = info.get("predicted_up_share")
+        if share in (0, 1):
+            issues.append("方向单一")
+        elif share is not None and min(share, 1-share) < 0.01:
+            issues.append("少数方向不足 1%")
+        if info.get("hit_rate") is not None and info.get("majority_accuracy") is not None:
+            if info["hit_rate"] <= info["majority_accuracy"]:
+                issues.append("未超过多数类基线")
+        if issues:
+            suggestions.append("按时间折核对标签分布，固定样本对照类别加权与多数类基线，比较平衡准确率和 MCC")
+        folds.append(dict(name=model.get("model"), count=info.get("count"),
+                          share=share, accuracy=info.get("hit_rate"), issues=issues))
+    blockers = (report.get("validation") or {}).get("blockers") or []
+    if blockers:
+        suggestions.append("冻结原始成本和容量假设，复测净超额、回撤及压力情景")
+    if not suggestions and (report.get("gate") or {}).get("status") == "rejected":
+        suggestions.append("复核拒绝原因与样本覆盖，登记独立对照实验后再评估")
+    return dict(metrics=metrics, folds=folds, blockers=blockers,
+                suggestions=list(dict.fromkeys(suggestions)))
+
+
 def quality(report, horizon, scope, window, regime, other=None):
     plan = report["protocol"].get("learning") or {}
+    version = report["protocol"].get("version")
+    if not plan and version in {"AFM-1.0-price-v1", "AFM-1.1-price-v2", "AFM-1.2-pit-v3"}:
+        if scope != "historical" or regime != -1 or horizon != report["protocol"].get("horizon"):
+            raise ValueError("历史协议仅支持原始周期的封存历史评估")
+        if window not in (0, 60):
+            raise ValueError("历史协议不支持重新切分窗口")
+        return dict(legacy=True, run_id=report["run_id"], protocol=version, scope=scope, horizon=horizon,
+                    window=0, as_of=utc(), matrix=[], selected=None,
+                    mismatch="历史协议缺少可配对的逐样本证据" if other else None,
+                    **sealed_diagnostics(report))
     if horizon not in plan.get("periods", []):
         raise ValueError("预测周期不可用")
     rows, samples = evaluate(report, scope, window, regime)

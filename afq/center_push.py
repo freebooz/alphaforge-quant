@@ -121,6 +121,7 @@ async def collect(names, stop, feed="iex"):
                 )
             )
         )
+        await asyncio.to_thread(socket_event, feed, "sent", names)
         while not stop.is_set() and names == await asyncio.to_thread(targets):
             batch = []
             end = time.monotonic() + 5

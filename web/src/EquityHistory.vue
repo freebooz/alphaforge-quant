@@ -13,6 +13,7 @@ type Bar = {
 const props = defineProps<{ api: Api; selection: EquitySelection }>()
 defineEmits<{ close: [] }>()
 const { item, snapshot } = props.selection
+const start=ref(item.first)
 const date = ref(item.last), busy = ref(false), failed = ref(false)
 const result = ref<{ items: Bar[]; earlier: string | null }>()
 const basis: Record<string, string> = {
@@ -27,7 +28,7 @@ async function load(end: string) {
   failed.value = false
   result.value = undefined
   try {
-    const params = new URLSearchParams({ symbol: item.code, snapshot, end })
+    const params = new URLSearchParams({ symbol: item.code, snapshot, start:start.value, end })
     const data = await props.api<NonNullable<typeof result.value>>("center/equities/bars?" + params, { signal: req.signal })
     if (!req.signal.aborted) result.value = data
   } catch {
@@ -48,10 +49,11 @@ onBeforeUnmount(() => request?.abort())
     <p>{{ item.first }} 至 {{ item.last }}　共 {{ count(item.rows) }} 条，量价完整 {{ count(item.full) }} 条，待核实 {{ count(item.gaps) }} 个交易日。</p>
     <p class="notice">仅供历史浏览 · 美元 · 原始缺项显示为“—”。各来源的复权口径可能不同。</p>
     <form class="row" @submit.prevent="load(date)">
+      <label>起始日 <input type="date" v-model="start" :min="item.first" :max="date" required /></label>
       <label>截至 <input type="date" v-model="date" :min="item.first" :max="item.last" required /></label>
       <button :disabled="busy">查询日线</button>
       <button class="plain" type="button" :disabled="!result?.earlier" @click="result?.earlier && load(result.earlier)">更早 50 条</button>
-      <button class="link" type="button" @click="load(item.last)">回到最新</button>
+      <button class="link" type="button" @click="start=item.first;load(item.last)">回到最新</button>
     </form>
     <p v-if="busy" role="status">正在校验历史分区…</p>
     <p v-else-if="failed" class="alert" role="alert">无法核验该版本的行情，请刷新目录后重试。</p>

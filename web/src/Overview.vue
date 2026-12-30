@@ -42,15 +42,15 @@ const pool=computed(()=>{
 <thead><tr><th>阶段</th><th>样本外区间</th><th>净盈亏 (USD)</th><th>净收益</th><th>同池等权</th><th>超额 (pp)</th><th>区间回撤</th><th>操作</th></tr></thead>
 <tbody><tr v-for="(s,i) in rows" :key="i">
 <td>{{s.title}}</td><td>{{s.first}} 至 {{s.last}}</td>
-<td :class="tone(s.gain)">{{s.gain>0?'+':''}}{{money(s.gain)}}</td><td>{{pct(s.net,true)}}</td>
-<td>{{s.equal==null?'不可比':pct(s.equal,true)}}</td><td :class="tone(s.diff)">{{pp(s.diff)}}</td><td>{{pct(s.dd)}}</td>
+<td :class="tone(s.gain)">{{s.gain>0?'+':''}}{{money(s.gain)}}</td><td class="af-number">{{pct(s.net,true)}}</td>
+<td>{{s.equal==null?'不可比':pct(s.equal,true)}}</td><td :class="tone(s.diff)">{{pp(s.diff)}}</td><td class="af-number">{{pct(s.dd)}}</td>
 <td><button class="link" @click="segment=i">查看 <Icon name="right"/></button></td></tr></tbody></table></div>
 <div class="top footnote"><small>{{comparablePair(report.backtest)?(rows.length-1)+' 段回测中有 '+count+' 段跑赢等权':'组合冻结或无成交，回测超额不可比'}}，历史模拟独立计算。</small><button class="link" @click="$emit('profit')">计算口径 <Icon name="help"/></button></div>
 </template>
 <template v-else-if="tab===1">
 <div class="scroll"><table>
 <thead><tr><th><select aria-label="筛选策略" v-model="filter"><option v-for="(item,i) in ['全部策略','两期盈利','两期跑赢等权','两期回撤低于冻结线']" :key="i" :value="i">{{item}}</option></select></th><th>回测净收益</th><th>回测超额 (pp)</th><th>回测回撤</th><th>模拟净收益</th><th>模拟超额 (pp)</th><th>模拟回撤</th><th>操作</th></tr></thead>
-<tbody><tr v-for="s in pool" :key="s.key"><td>{{names[s.key]}}</td><td :class="tone(s.a.net_return)">{{pct(s.a.net_return,true)}}</td><td>{{pp(s.back)}}</td><td>{{pct(s.a.max_drawdown)}}</td><td :class="tone(s.z.net_return)">{{pct(s.z.net_return,true)}}</td><td>{{pp(s.paper)}}</td><td>{{pct(s.z.max_drawdown)}}</td><td><button class="link" @click="strategy=s.key">曲线 ›</button></td></tr></tbody>
+<tbody><tr v-for="s in pool" :key="s.key"><td>{{names[s.key]}}</td><td :class="tone(s.a.net_return)">{{pct(s.a.net_return,true)}}</td><td class="af-number">{{pp(s.back)}}</td><td class="af-number">{{pct(s.a.max_drawdown)}}</td><td :class="tone(s.z.net_return)">{{pct(s.z.net_return,true)}}</td><td class="af-number">{{pp(s.paper)}}</td><td class="af-number">{{pct(s.z.max_drawdown)}}</td><td><button class="link" @click="strategy=s.key">曲线 ›</button></td></tr></tbody>
 </table></div><p v-if="!pool.length">没有同时满足条件的策略。</p>
 </template>
 <JobsTable v-else :jobs="jobs.slice(0,4)" :rid="report.run_id" @open="$emit('open',$event)"/>

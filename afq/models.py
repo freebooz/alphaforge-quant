@@ -17,6 +17,8 @@ from .data import HORIZON, WINDOW, save, load, digest
 from . import resources
 from .outcomes import design, logistic, ridge, scaler, predict_targets
 
+EARLY_STOP_PATIENCE = 5
+
 
 class Tiny(nn.Module):
     def __init__(self, width=32):
@@ -313,8 +315,9 @@ class Forecast:
             self.history, self.best_epoch = saved["history"], saved["best_epoch"]
             self.resumed_epochs = len(self.history)
             best, wait, state = saved["best"], saved["wait"], saved["state"]
+        train_samples, validation_samples = int(active[train].sum()), int(active[val].sum())
         for epoch in range(len(self.history), epochs):
-            if wait >= 5:
+            if wait >= EARLY_STOP_PATIENCE:
                 break
             check()
             started = time.perf_counter()
@@ -396,9 +399,12 @@ class Forecast:
                     resumed=self.resumed_epochs,
                     checkpoint=bool(self.checkpoint),
                     wait=wait,
+                    patience=EARLY_STOP_PATIENCE,
+                    train_samples=train_samples,
+                    validation_samples=validation_samples,
                     lr=self.history[-1]["lr"],
                     seconds=elapsed,
-                    samples_per_second=float(active[train].sum() / elapsed),
+                    samples_per_second=train_samples / elapsed,
                     device=device.type,
                     gpu_mb=resources.native.allocated_mb() if amp else None,
                 )

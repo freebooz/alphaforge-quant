@@ -1,0 +1,53 @@
+:root {
+  --ui-track:var(--dq-bg-modal);
+  --ui-thumb:color-mix(in srgb,var(--dq-scroll) 72%,var(--dq-primary-light));
+}
+html,body,body * {
+  scrollbar-width:thin !important;
+  scrollbar-color:var(--ui-thumb) var(--ui-track) !important;
+}
+@supports selector(::-webkit-scrollbar) {
+  /* Chromium uses native painting instead of the pseudo elements when these aren't auto. */
+  html,body,body * {scrollbar-width:auto !important;scrollbar-color:auto !important}
+  ::-webkit-scrollbar {width:8px;height:8px}
+  ::-webkit-scrollbar-track,::-webkit-scrollbar-corner {background:var(--ui-track)}
+  ::-webkit-scrollbar-thumb {
+    background:var(--ui-thumb);border:1px solid var(--ui-track);border-radius:8px;
+    min-height:26px;min-width:26px
+  }
+  ::-webkit-scrollbar-thumb:hover {background:var(--dq-primary-light)}
+  ::-webkit-scrollbar-thumb:active {background:var(--dq-primary)}
+}
+.dq-shell:has(.dq-centers) {--header-h:64px}
+.dq-shell>header .wrap.top .dq-centers {
+  font-size:16px;
+  min-width:0;flex:0 1 auto;gap:clamp(2px,.4vw,8px);overflow-x:auto;
+  overscroll-behavior-inline:contain;justify-content:flex-start;
+}
+.dq-shell>header .dq-centers :is(button,a) {
+  width:clamp(76px,6vw,104px);height:56px;grid-template-rows:28px 22px;font-size:16px;font-weight:600;align-content:center;
+  white-space:nowrap;line-height:1.2;letter-spacing:0;border-radius:7px;
+}
+.dq-shell>header .wrap.top .dq-centers .icon {width:23px;height:23px}
+.dq-shell>header .dq-centers [aria-label]::after {content:none}
+.dq-shell>header .wrap.top .af-search {min-width:0}
+/* A wide sidebar can leave the toolbar narrower than the viewport suggests. */
+@media(min-width:901px) {
+  .dq-shell>header {container:toolbar / inline-size}
+  .dq-shell>header .wrap.top .af-search {container:security-search / inline-size}
+  @container toolbar (max-width:910px) {
+    .dq-shell>header .wrap.top:has(.dq-centers) {gap:6px}
+    .dq-shell>header .wrap.top .dq-centers {gap:2px}
+    .dq-shell>header .dq-centers :is(button,a) {width:72px}
+    .dq-shell>header .top .dq-account {max-width:clamp(100px,100cqi - 620px,172px)}
+    .dq-shell>header .top .af-search .af-pop {inset-inline:auto 0;max-width:100vw}
+  }
+  @container security-search (max-width:212px) {
+    .dq-shell>header .af-search kbd {display:none}
+    .dq-shell>header .af-search input {padding-right:8px!important}
+  }
+}
+@media(max-width:660px) {
+  .dq-shell>header .wrap.top .dq-centers {flex:1;gap:0}
+  .dq-shell>header .dq-centers :is(button,a) {width:76px;height:52px}
+}

@@ -248,12 +248,13 @@ export const groups = [
     label: "数据管理中心",
     icon: "data",
     items: [
-      ["data-center", "数据管理中心"],
+      ["data-center", "数据总览"],
+      ["browser", "数据浏览器"],
       ["market", "市场与证券"],
-      ["sources", "数据源与采集"],
       ["prices", "行情与事件"],
-      ["quality", "时序数据治理"],
-      ["snapshots", "数据快照"],
+      ["sources", "数据源与采集"],
+      ["quality", "数据质量与治理"],
+      ["snapshots", "数据快照与版本"],
     ],
   },
   {

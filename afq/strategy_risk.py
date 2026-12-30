@@ -70,6 +70,10 @@ def lot(cash, room, budget, ask, loss, capacity, fee=FEE):
     )
 
 
+DRAWDOWN_WARNING = 0.05
+DAILY_WARNING = 0.01
+
+
 def brake(nav, peak, prior, week, month, streak, emergency=False):
     if emergency:
         return "紧急停止", 0.0
@@ -87,7 +91,7 @@ def brake(nav, peak, prior, week, month, streak, emergency=False):
         return "连续亏损暂停", 0.0
     if nav <= peak * (1 - LIMITS.reduce):
         return "回撤降仓", 0.5
-    if nav <= peak * 0.95 or nav <= prior * 0.99:
+    if nav <= peak * (1 - DRAWDOWN_WARNING) or nav <= prior * (1 - DAILY_WARNING):
         return "回撤或日亏损预警", 0.75
     return "", 1.0
 

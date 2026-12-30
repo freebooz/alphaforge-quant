@@ -2,14 +2,15 @@
 import { useNumber } from "./display"
 const numberOf = useNumber()
 import {computed,ref,watch} from 'vue'
+import {changes} from './workspaceActivity'
 import EquityChart from './EquityChart.vue'
 import Icon from './Icon.vue'
-import {type Account,type Api,type Report,type Workbench,type GlobalRisk,pct,pp,excess,limit,version,stages,gates} from './research'
+import {type Account,type Api,type Report,type Workbench,type GlobalRisk,pct,pp,excess,limit,version,stages} from './research'
 const props=defineProps<{api:Api;report:Report;bench:Workbench;risk?:GlobalRisk}>()
 const account=ref<Account>()
 const issue=ref('')
 let generation=0
-watch(()=>props.bench,async()=>{
+watch([()=>props.bench,()=>props.report.run_id,changes('simulation','model_quality')],async()=>{
   const seq=++generation
   try{
     const data=await props.api<Account>('paper/'+props.report.run_id+'/forward')
@@ -22,7 +23,7 @@ const perf=computed(()=>strategy.value.metrics)
 const diff=computed(()=>excess(r.value.backtest))
 const days=computed(()=>account.value?.initialized?account.value.qualified_days:account.value?0:null)
 const stage=computed(()=>props.bench.registry.find(a=>a.run_id===r.value.run_id)?.state)
-const stateLabel=computed(()=>stage.value?stages[stage.value]||stage.value:gates[r.value.gate.status]||r.value.gate.status)
+const stateLabel=computed(()=>stage.value?stages[stage.value]||stage.value:'未登记 · 历史只读')
 const shadow=computed(()=> (days.value??'—')+' / '+props.bench.required_days)
 const frozen=computed(()=>!!(props.risk?.frozen||account.value?.frozen_reason))
 const spark=computed(()=>{
@@ -75,7 +76,7 @@ const alerts=computed(()=>{
     <div class="scroll" tabindex="0"><table><thead><tr><th>环境</th><th>窗口</th><th>净收益</th><th>基准状态</th><th>执行状态</th><th>详情</th></tr></thead>
     <tbody>
     <tr v-for="phase in (['backtest','paper'] as const)" :key="phase">
-      <td>{{phase==='backtest'?'滚动样本外':'历史模拟'}}</td><td>{{r[phase].dates.length}} 日</td><td>{{pct(r[phase].strategies.ensemble.metrics.net_return,true)}}</td>
+      <td>{{phase==='backtest'?'滚动样本外':'历史模拟'}}</td><td>{{r[phase].dates.length}} 日</td><td class="af-number">{{pct(r[phase].strategies.ensemble.metrics.net_return,true)}}</td>
       <td>{{r[phase].strategies.equal.frozen?'等权冻结':r[phase].strategies.equal.metrics.trades?'等权已成交':'等权未成交'}}</td>
       <td><span v-if="r[phase].strategies.ensemble.frozen" class="flag coral">已冻结</span><span v-else class="flag mint">{{phase==='backtest'?'已复算':'独立记账'}}</span></td>
       <td><a class="link" :href="phase==='backtest'?'#/backtest':'#/journal'">{{phase==='backtest'?'验证':'对账'}}<Icon name="arrow"/></a></td>

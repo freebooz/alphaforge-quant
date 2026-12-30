@@ -79,13 +79,13 @@ watch([horizon,day,variant],load,{immediate:true});
           <th>预期收益</th><th>超额</th><th>波动</th><th>最大回撤</th><th>区间下界</th><th>区间上界</th>
           <th>真实收益</th><th>实际减预测</th><th>行情截止</th><th>信号到期</th></tr></thead>
         <tbody><tr v-for="r in rows" :key="r.id">
-          <td>{{r.position}}</td><td><button class="link" @click="detail=r">{{r.symbol}}</button></td><td>{{decimal(r.price,2)}}</td>
-          <td>{{pct(r.up)}}</td><td>{{pct(r.flat)}}</td><td>{{pct(r.down)}}</td>
-          <template v-if="v5"><td>{{r.status}}</td><td>{{decimal(r.priority)}}</td><td>{{pct(r.band)}}</td><td>{{pct(r.extreme)}}</td><td>{{pct(r.stop)}}</td><td>{{pct(r.illiquid)}}</td><td>{{pct(r.q50)}}</td></template>
-          <td>{{pct(r.return,true)}}</td>
-          <td>{{pct(r.excess,true)}}</td><td>{{pct(r.volatility)}}</td><td>{{pct(r.drawdown)}}</td>
-          <td>{{pct(r.lower)}}</td><td>{{pct(r.upper)}}</td><td>{{r.actual?pct(r.actual.observed_return):"待到期"}}</td>
-          <td>{{pct(r.actual?.error,true)}}</td><td>{{when(r.as_of)}}</td><td>{{when(r.expires_at)}}</td>
+          <td>{{r.position}}</td><td><button class="link" @click="detail=r">{{r.symbol}}</button></td><td class="af-number">{{decimal(r.price,2)}}</td>
+          <td class="af-number">{{pct(r.up)}}</td><td class="af-number">{{pct(r.flat)}}</td><td class="af-number">{{pct(r.down)}}</td>
+          <template v-if="v5"><td>{{r.status}}</td><td class="af-number">{{decimal(r.priority)}}</td><td class="af-number">{{pct(r.band)}}</td><td class="af-number">{{pct(r.extreme)}}</td><td class="af-number">{{pct(r.stop)}}</td><td class="af-number">{{pct(r.illiquid)}}</td><td class="af-number">{{pct(r.q50)}}</td></template>
+          <td class="af-number">{{pct(r.return,true)}}</td>
+          <td class="af-number">{{pct(r.excess,true)}}</td><td class="af-number">{{pct(r.volatility)}}</td><td class="af-number">{{pct(r.drawdown)}}</td>
+          <td class="af-number">{{pct(r.lower)}}</td><td class="af-number">{{pct(r.upper)}}</td><td>{{r.actual?pct(r.actual.observed_return):"待到期"}}</td>
+          <td class="af-number">{{pct(r.actual?.error,true)}}</td><td>{{when(r.as_of)}}</td><td>{{when(r.expires_at)}}</td>
         </tr></tbody>
       </table>
     </div><p v-else>当日没有符合筛选条件的有效成分。</p>
@@ -106,14 +106,14 @@ watch([horizon,day,variant],load,{immediate:true});
         <h3>{{detail.blend_horizon}} 日交易模型 · 独立于当前周期三分类</h3>
         <p>正收益概率 {{pct(detail.probability)}} · 融合收益 {{pct(detail.blended,true)}} · 模型分歧 {{pct(detail.disagreement)}}</p>
         <div class="scroll"><table aria-label="主周期融合贡献"><thead><tr><th>模型</th><th>实际权重</th><th>预期收益</th><th>加权贡献</th></tr></thead>
-          <tbody><tr v-for="(w,k) in detail.mix" :key="k"><td>{{term(k)}}</td><td>{{pct(w)}}</td><td>{{pct(detail.experts?.[k])}}</td><td>{{pct(detail.experts?w*detail.experts[k]:null,true)}}</td></tr></tbody>
+          <tbody><tr v-for="(w,k) in detail.mix" :key="k"><td>{{term(k)}}</td><td class="af-number">{{pct(w)}}</td><td class="af-number">{{pct(detail.experts?.[k])}}</td><td class="af-number">{{pct(detail.experts?w*detail.experts[k]:null,true)}}</td></tr></tbody>
         </table></div>
         <ModelDiagnostics :key="detail.id" :report="report" :api="api" :symbol="detail.symbol" :period="batch.horizon" :variant="variant"/>
       </template>
       <p>截距 {{pct(detail.intercept,true)}} 与所有特征贡献之和为 {{pct(detail.return,true)}}。贡献来自标准化后的 Ridge（岭回归），仅解释收益估计。</p>
       <p v-if="detail.actual">{{detail.actual.exit}} 到期 · 方向{{detail.actual.correct?'命中':'未命中'}} · {{detail.actual.covered?'区间内':'区间外'}} · 实际波动 {{pct(detail.actual.volatility)}} · 实际回撤 {{pct(detail.actual.drawdown)}} · 第 {{detail.actual.duration}} 日{{['先触止损','到期','先触止盈'][detail.actual.event+1]}}</p>
       <div class="scroll"><table aria-label="逐因子贡献"><thead><tr><th>因子</th><th>原始值</th><th>收益贡献</th></tr></thead>
-      <tbody><tr v-for="item in detail.effects" :key="item.name"><td>{{factorName(item.name)}}</td><td>{{decimal(item.value,6)}}</td><td>{{pct(item.effect,true)}}</td></tr></tbody></table></div>
+      <tbody><tr v-for="item in detail.effects" :key="item.name"><td>{{factorName(item.name)}}</td><td class="af-number">{{decimal(item.value,6)}}</td><td class="af-number">{{pct(item.effect,true)}}</td></tr></tbody></table></div>
     </Drawer>
   </template>
 </section>

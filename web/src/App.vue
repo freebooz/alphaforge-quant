@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { provideNumbers, timeNo } from "./display"
-import {computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
+import {defineAsyncComponent,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
 import CenterActivity from './CenterActivity.vue'
 import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
 import ModuleCenter from './ModuleCenter.vue'
-import DataCenterOverview from './DataCenterOverview.vue'
-import IndependentCenter from './IndependentCenter.vue'
-import ValidationDashboard from './ValidationDashboard.vue'
+const DataCenterOverview=defineAsyncComponent(()=>import('./DataCenterOverview.vue'))
+const IndependentCenter=defineAsyncComponent(()=>import('./IndependentCenter.vue'))
+const ValidationDashboard=defineAsyncComponent(()=>import('./ValidationDashboard.vue'))
 import WorkspaceMenu from './WorkspaceMenu.vue'
 import { centerPages } from './centers'
 import StudioCopyright from './StudioCopyright.vue'
@@ -19,25 +19,29 @@ import type {Trading} from './runtime'
 import MarketOverview from './MarketOverview.vue'
 import Overview from './Overview.vue'
 import SystemOverview from './SystemOverview.vue'
-import DataWorkbench from './Workbench.vue'
+const DataWorkbench=defineAsyncComponent(()=>import('./Workbench.vue'))
+import {sections,dataLink,currentQuery} from './dataNav'
+import './data-workspace.css'
 import AutomationPanel from './AutomationPanel.vue'
 import BacktestPanel from './BacktestPanel.vue'
-import HistoricalCenter from './HistoricalCenter.vue'
-import ModelPanel from './ModelPanel.vue'
-import ModelCenterV5 from './ModelCenterV5.vue'
+const HistoricalCenter=defineAsyncComponent(()=>import('./HistoricalCenter.vue'))
+const ModelPanel=defineAsyncComponent(()=>import('./ModelPanel.vue'))
+const ModelCenterV5=defineAsyncComponent(()=>import('./ModelCenterV5.vue'))
 import ModelTrainingLive from './ModelTrainingLive.vue'
-import ModelNetwork from './ModelNetwork.vue'
-import FactorLab from './FactorLab.vue'
-import StrategyCenter from './StrategyCenter.vue'
-import StrategyContinuous from './StrategyContinuous.vue'
+import TrainingSetup from './TrainingSetup.vue'
+import TrainingReadiness from './TrainingReadiness.vue'
+import TrainingReplay from './TrainingReplay.vue'
+const FactorLab=defineAsyncComponent(()=>import('./FactorLab.vue'))
+const StrategyCenter=defineAsyncComponent(()=>import('./StrategyCenter.vue'))
+const StrategyContinuous=defineAsyncComponent(()=>import('./StrategyContinuous.vue'))
 import './workflow.css'
 import ValidationPanel from './ValidationPanel.vue'
-import ProfitCenter from './ProfitCenter.vue'
-import AccountPanel from './AccountPanel.vue'
-import SimulationCenter from './SimulationCenter.vue'
+const ProfitCenter=defineAsyncComponent(()=>import('./ProfitCenter.vue'))
+const AccountPanel=defineAsyncComponent(()=>import('./AccountPanel.vue'))
+const SimulationCenter=defineAsyncComponent(()=>import('./SimulationCenter.vue'))
 import Operations from './Operations.vue'
 import JobsTable from './JobsTable.vue'
-import DecisionReview from './DecisionReview.vue'
+const DecisionReview=defineAsyncComponent(()=>import('./DecisionReview.vue'))
 import {groups,pages,states,exportRun,pct,money,type Workbench,type Job,type Page,type Run,type Report,type Evidence,type Ledger,type Archive,type GlobalRisk,type Ops} from './research'
 import './theme.css'
 import './validation.css'
@@ -47,6 +51,7 @@ import './motion.css'
 import './shell.css'
 import './overview-shell.css'
 import './model-workspace.css'
+import './financial-interface.css'
 
 const props=defineProps<{token:string; username:string; environment:string; role:Workbench["role"]}>()
 const emit=defineEmits<{home:[];logout:[];expired:[]}>()
@@ -76,6 +81,7 @@ const epochs=ref(5), annualCost=ref(""),offline=ref(false),useArchive=ref(true),
 const lookback=ref(60), bandBp=ref(12)
 const selectedCreated=ref<string>()
 function selectSnapshot(id:string, created?:string){
+ browseId.value=id
  selected.value=id
  selectedCreated.value=created
 }
@@ -95,11 +101,41 @@ const link=(id:Page)=>"#/"+id
 const runtimeBar=ref<InstanceType<typeof RuntimeControl>>()
 const trading=ref<Trading>()
 const panelSection=ref('')
+const dataTab=computed(()=>{const tabs=sections[page.value]||{};return Object.hasOwn(tabs,panelSection.value)?panelSection.value:page.value==='prices'?'history':Object.keys(tabs)[0]||''})
+const dataRoute=ref(location.hash),browseId=ref('')
+watch(currentQuery,hash=>{
+ const [route,query]=hash.split('?')
+ const key=route==='#/snapshots'?'sid':'snapshot'
+ if(['#/prices','#/market','#/snapshots'].includes(route)){
+  const id=new URLSearchParams(query).get(key)
+  if(id&&/^[a-f0-9]{20}$/.test(id))browseId.value=id
+ }
+},{immediate:true})
+function tabLink(key:string){
+ const q=new URLSearchParams(currentQuery.value.split('?')[1])
+ const kept:Record<string,string>={}
+ for(const k of page.value==='prices'?['symbol','snapshot','from','to','days','compare','at','period','basis','overlay','metric']:page.value==='snapshots'?['sid']:[]){
+   if(q.get(k))kept[k]=q.get(k)!
+ }
+ return dataLink(page.value,key,kept)
+}
 const studyId=ref(''),portfolioId=ref('')
+const requestedRun=ref(''),requestedAccount=ref('')
+function chooseRun(id:string){
+ if(requestedRun.value){
+  location.hash=link(page.value)+'?run='+encodeURIComponent(id)
+ }else void guard(()=>openReport(id))
+}
 const standalone=computed(()=>['data-center','strategy','portfolio','validation-center'].includes(page.value))
 function go(id:Page){location.hash=link(id)}
-function openTraining(){location.hash='#/runtime?tab=training'}
+function openTraining(){location.hash='#/jobs?tab=create'}
+const modelLinks=[
+ ['研发总览','model-center'],['因子研究','factors'],['样本与标签','samples'],['模型训练','jobs'],
+ ['实验评估','model-center?tab=quality'],['模型管理','models'],['预测与核验','forecast']
+]
+const modelSection=computed(()=>page.value==='model-center'&&panelSection.value==='quality'?'model-center?tab=quality':page.value)
 function route(){
+ currentQuery.value=dataRoute.value=location.hash
  const [raw,query]=location.hash.slice(2).split('?')
  const legacy=raw==='trade-control'?'trade':raw==='schedule'?'schedule':''
  const id=legacy?'runtime':raw
@@ -109,6 +145,14 @@ function route(){
  const identifier=(field:string)=>{const value=params.get(field)||'';return !value||/^[0-9a-f]{32}$/.test(value)?value:'invalid'}
  studyId.value=identifier('study')
  portfolioId.value=identifier('book')
+ const pin=(key:string)=>params.has(key)?(params.getAll(key).length===1&&identifier(key)||'invalid'):''
+ const nextRun=['shadow','admission','account'].includes(id)?pin('run'):''
+ requestedAccount.value=(['account','signals','journal','risk','trading-center'].includes(id)||(id==='runtime'&&panelSection.value==='accounts'))?pin('account'):''
+ if(nextRun!==requestedRun.value){
+  generation++
+  if(nextRun!==report.value?.run_id)run.value=undefined
+  requestedRun.value=nextRun
+ }
  if(legacy)window.history.replaceState(null,'','#/runtime?tab='+legacy)
  page.value=pages.find(p=>p[0]===id)?.[0]??"overview"
  requestRefresh()
@@ -159,11 +203,13 @@ async function openReport(id:string){
  const [item,ledger,evidence]=await Promise.all([
   api<Report>("evaluations/"+id),api<Ledger>("paper/"+id+"/ledger"),api<Evidence>("evaluations/"+id+"/evidence")
  ])
- if(seq===generation)run.value={report:item,ledger,evidence}
+ if(seq!==generation)return
+ if(item.run_id!==id)throw Error("实验编号与返回的报告不一致，已停止展示。")
+ run.value={report:item,ledger,evidence}
 }
 async function inspect(id:string){
  await openReport(id)
- location.hash=link('backtest')
+ location.hash='#/model-center?tab=quality'
 }
 async function refresh(){
  if(page.value==='data-center'){
@@ -180,8 +226,13 @@ async function refresh(){
  const [list,archive,bench]=await Promise.all([api<Job[]>("jobs"),api<Archive>("history"),api<Workbench>("workbench")])
  jobs.value=list;history.value=archive;workbench.value=bench;online.value=true
  const id=success.value[0]?.run_id
- if(id&&id!==latest&&!standalone.value){
-  if(!latest||currentJob.value===success.value[0]?.id||report.value?.run_id===latest)await openReport(id)
+ if(requestedRun.value){
+  const wanted=requestedRun.value
+  if(wanted==='invalid')throw Error('实验编号无效，请从验证列表重新选择。')
+  try{await openReport(wanted)}
+  catch{throw Error('无法核验指定实验 '+wanted+' 的报告、账本或证据，请检查来源及访问权限。')}
+ }else if(id&&(!run.value||id!==latest)&&!standalone.value){
+  if(!run.value||!latest||currentJob.value===success.value[0]?.id||report.value?.run_id===latest)await openReport(id)
   latest=id
  }
  const [sys,stop]=await Promise.allSettled([api<Ops>("operations"),api<GlobalRisk>("risk/global")])
@@ -228,14 +279,15 @@ onBeforeUnmount(()=>{
 })
 </script>
 <template>
-<div class="dq-shell">
+<div class="dq-shell" :style="{'--dq-expanded-width':workspaceMenu ? workspaceMenu.width+'px' : undefined}">
   <WorkspaceMenu ref="workspaceMenu" :current="page" @choose="go"/>
-  <TerminalBar :page="page" :wall="wall" :role="role" :username="username" :api="api"
+  <TerminalBar :page="page" :center="group.icon" :wall="wall" :role="role" :username="username" :api="api" @choose="go"
+    :compact="workspaceMenu?.compact" :folded="workspaceMenu?.folded" @fold="workspaceMenu?.toggleFold()"
     @menu="workspaceMenu?.open()" @home="emit('home')" @logout="emit('logout')"
     @fullscreen="guard(fullscreen)"/>
   <main class="dq-workspace terminal" ref="contentArea" tabindex="0" aria-label="中心内容"
     :class="{wall,overview:page==='overview'}">
-  <CenterActivity v-if="online" :key="group.icon" :icon="page==='runtime'?'grid':group.icon"/>
+  <CenterActivity v-if="online&&page!=='validation-center'" :read-only="page==='overview'||page==='data-center'" :key="group.icon" :icon="page==='runtime'?'grid':group.icon"/>
   <RuntimeControl v-if="online&&workbench&&['runtime','account','signals','journal'].includes(page)"
     ref="runtimeBar" :api="api" :role="workbench.role" :page="page" :section="panelSection"
     @trading="trading=$event" @refresh="guard(refresh)" v-slot="{tab,offline:unavailable,runtime}">
@@ -244,7 +296,7 @@ onBeforeUnmount(()=>{
    <FactorLab v-if="tab==='factors'" :api="api" :editable="editable" control-panel/>
    <StrategyCenter v-if="tab==='strategy'" :api="api" :editable="editable" :seed="selected||report?.snapshot.snapshot||''" :runtime="runtime" :unavailable="unavailable" control-panel/>
    <StrategyContinuous v-if="tab==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable" :unavailable="unavailable" control-panel/>
-   <SimulationCenter v-if="tab==='accounts'" :api="api" page="account" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" control-panel @changed="runtimeBar?.refresh()"/>
+   <SimulationCenter v-if="tab==='accounts'" :key="requestedAccount" :requested-account="requestedAccount" :api="api" page="account" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" control-panel @changed="runtimeBar?.refresh()"/>
    <template v-if="tab==='risk'">
     <select v-if="success.length&&report" aria-label="选择风控实验" :disabled="busy" :value="report.run_id" @change="(e)=>guard(()=>openReport((e.target as HTMLSelectElement).value))">
      <option v-for="j in success" :key="j.id" :value="j.run_id!">{{numberOf(j.id)}}</option>
@@ -253,23 +305,10 @@ onBeforeUnmount(()=>{
    </template>
    <AutomationPanel v-if="tab==='plan'" :api="api" :seed="selected||report?.snapshot.snapshot||''" :epochs="epochs" :annual-cost="cost" :expand="true" :editable="editable" @changed="guard(refresh)"/>
    <template v-if="tab==='training'">
-    <section class="card training-form">
-     <div class="top"><h2>实验参数</h2><a href="#/snapshots" class="link">选择训练快照 <Icon name="right"/></a></div>
-     <p v-if="selected">已选训练输入 <span :title="selected" tabindex="0">{{timeNo(selected,selectedCreated)}}</span> <button class="link" @click="selected=''">取消选择</button></p>
-     <form v-if="editable" class="row" @submit.prevent="guard(start)">
-      <label>训练轮数 <input type="number" v-model.number="epochs" min="1" max="50" required/></label>
-      <ModelNetwork v-model="network"/>
-      <label>时序窗口（日） <input type="number" v-model.number="lookback" min="5" max="60" required/></label>
-      <label>震荡阈值（±基点） <input type="number" v-model.number="bandBp" min="12" max="500" required/></label>
-      <label>年度运营费（美元） <input aria-label="年度增量运营费" v-model="annualCost" inputmode="numeric" placeholder="未登记" size="9" maxlength="9" pattern="[0-9]{1,9}"/></label>
-      <label v-if="!selected&&history?.available"><input type="checkbox" v-model="useArchive"/> 归档子集</label>
-      <label v-if="!selected&&(!history?.available||!useArchive)"><input type="checkbox" v-model="offline"/> 仅用缓存</label>
-      <button :disabled="busy||!!active||!!cost&&cost>100000000||!!(!selected&&useArchive&&history?.training_restriction)" :title="active?'已有训练任务进行中':busy?'正在处理请求':cost!=null&&cost>100000000?'年度增量运营费超出允许范围':'启动实验'">启动实验</button>
-     </form>
-     <p v-else>需要研究权限才能提交新任务。</p>
-     <p v-if="!selected&&useArchive&&history?.training_restriction" class="notice">归档仅供浏览，{{history.training_restriction}}。<a href="#/sources" class="link">核对数据来源</a></p>
-     <p v-else-if="!selected"><small>{{history?.available&&useArchive?'使用历史归档的预选研究池。':'使用 LEAN（引擎示例）样本。'}} 启动时冻结参数，已有结果不受影响。</small></p>
-    </section>
+    <TrainingSetup :api="api" :editable="editable" :busy="busy" :active="!!active" :history="history" :cost="cost"
+     :selected-created="selectedCreated" v-model:selected="selected" v-model:epochs="epochs" v-model:network="network"
+     v-model:lookback="lookback" v-model:band-bp="bandBp" v-model:annual-cost="annualCost"
+     v-model:use-archive="useArchive" v-model:offline="offline" @create="guard(start)"/>
     <section class="card training-form"><h2>实验队列</h2><div v-if="active" class="row"><strong>{{states[active.state]}} · {{active.note}}</strong><button v-if="editable" class="plain" :disabled="busy" @click="guard(()=>stop(active!.id))">取消任务</button></div>
      <p>{{network?'V5 核验 1、3、5、10、20、60、120、250 日预测，至少需要 2100 个交易日。相同快照与配置复用已登记任务。':'兼容训练核验 1、3、5、10、20、60 日预测，至少需要 1437 个交易日。'}} 恢复前会核验最近完整轮次的检查点。</p>
      <JobsTable :jobs="jobs" :rid="report?.run_id" :editable="editable&&!busy" @control="(id,action)=>guard(()=>trainingControl(id,action))" @open="id=>guard(()=>inspect(id))"/></section>
@@ -283,17 +322,26 @@ onBeforeUnmount(()=>{
    </section>
    <p v-if="error" class="alert" role="alert">{{error}}</p>
    <SystemOverview v-if="online&&workbench&&page==='overview'" :api="api" :environment="environment"/>
+   <section v-else-if="requestedRun&&report?.run_id!==requestedRun" class="card" role="status">
+    <p>{{busy?'正在核验指定实验…':'指定实验不可用，已停止显示其他实验的记录。'}}</p>
+    <a class="link" href="#/validation-center">返回策略验证列表</a>
+   </section>
    <template v-else-if="online&&workbench&&page!=='runtime'">
+    <nav v-if="group.icon==='model'" class="db-tabs" aria-label="研发功能">
+     <a v-for="[label,path] in modelLinks" :key="path" :href="'#/'+path" :aria-current="modelSection===path?'page':undefined">{{label}}</a>
+    </nav>
     <div class="top title" v-if="!centerPages.has(page)">
      <div>
       <h1>{{selectedPage[1]}}</h1>
       <small v-if="page==='factors'">全局实验选择仅用于底部封存记录，研究使用工作台内的快照。</small>
       <small v-else-if="page==='strategy'">按封存研究批次核对规则、验证区间和决策记录</small>
       <small v-else-if="page==='portfolio'">独立虚拟账本 · 不会向模拟交易账户发单</small>
-      <small v-else-if="report" :title="report.snapshot.snapshot" tabindex="0">实验快照 {{timeNo(report.snapshot.snapshot,report.snapshot.created)}}　截至 {{report.snapshot.end}}</small>
+      <small v-else-if="page==='risk'">持续模拟账户与历史实验分别核算。实验选择仅影响历史实验记录。</small>
+      <small v-else-if="report&&group.icon!=='data'" :title="report.snapshot.snapshot" tabindex="0">{{requestedRun?'实验 '+requestedRun+' · ':''}}实验快照 {{timeNo(report.snapshot.snapshot,report.snapshot.created)}}　截至 {{report.snapshot.end}}</small>
      </div>
-     <div v-if="!standalone&&success.length&&report" class="row tools">
-      <select aria-label="选择实验" :disabled="busy" :value="report?.run_id" @change="(e)=>guard(()=>openReport((e.target as HTMLSelectElement).value))">
+     <div v-if="group.icon!=='data'&&!standalone&&success.length&&report" class="row tools">
+      <select aria-label="选择实验" :disabled="busy" :value="report?.run_id" @change="(e)=>chooseRun((e.target as HTMLSelectElement).value)">
+       <option v-if="requestedRun&&!success.some(j=>j.run_id===requestedRun)" :value="requestedRun">{{requestedRun}}</option>
        <option v-for="j in success" :key="j.id" :title="j.run_id!" :value="j.run_id!">{{numberOf(j.id)}}</option>
       </select>
       <button v-if="run" class="plain" @click="exportRun(run)"><Icon name="downfile"/>{{page==='factors'?'导出实验报告':'导出报告'}}</button>
@@ -304,20 +352,31 @@ onBeforeUnmount(()=>{
      <strong>{{states[active.state]}} · {{active.note}}</strong><a class="link" href="#/runtime?tab=training">前往控制面板</a>
     </div>
     <p class="alert" v-if="!standalone&&jobs[0]?.state==='failed'">最近训练任务失败 · {{jobs[0].note}}</p>
+    <nav v-if="group.icon==='data'&&page!=='data-center'" class="db-tabs" :aria-label="selectedPage[1]">
+     <a v-for="(label,key) in sections[page]" :key="key" :href="tabLink(String(key))" :aria-current="key===dataTab?'page':undefined">{{label}}</a>
+    </nav>
     <DataCenterOverview v-if="page==='data-center'" :api="api" :open-events="openDataEvents"/>
-    <SimulationCenter v-else-if="page==='trading-center'" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>
+    <SimulationCenter v-else-if="page==='trading-center'" :key="requestedAccount" :requested-account="requestedAccount" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>
     <ValidationDashboard v-else-if="page==='validation-center'" :api="api"/>
     <ModuleCenter v-else-if="centerPages.has(page)&&page!=='model-center'" :group="group" :jobs="jobs" :report="report" :ops="liveOps" :risk="risk"/>
     <IndependentCenter v-if="page==='validation-center'" :api="api"/>
-    <ModelCenterV5 v-if="page==='model-center'" :key="report?.run_id" :report="report" :api="api" :ops="liveOps" :completed="success" @open="id=>guard(()=>openReport(id))"/>
+    <ModelCenterV5 v-if="page==='model-center'" :evaluation="panelSection==='quality'" :key="(report?.run_id||'')+panelSection" :report="report" :api="api" :ops="liveOps" :completed="success" @open="id=>guard(()=>openReport(id))"/>
+    <TrainingReplay v-if="report&&['jobs','model-center','models'].includes(page)" :api="api" :job="success.find(j=>j.run_id===report?.run_id)"/>
     <StrategyCenter v-if="page==='strategy'" :key="studyId+panelSection" :api="api" :editable="editable" :seed="selected" :initial-study="studyId" :section="panelSection"/>
     <StrategyContinuous v-if="page==='portfolio'" :key="studyId+portfolioId" :api="api" :study="studyId" :portfolio="portfolioId" :editable="editable"/>
-    <ModelTrainingLive v-if="page==='jobs'" :api="api" compact/>
+    <TrainingReadiness v-if="page==='samples'" :api="api"/>
+    <template v-if="page==='jobs'">
+    <TrainingSetup :api="api" :editable="editable" :busy="busy" :active="!!active" :history="history" :cost="cost"
+     :selected-created="selectedCreated" v-model:selected="selected" v-model:epochs="epochs" v-model:network="network"
+     v-model:lookback="lookback" v-model:band-bp="bandBp" v-model:annual-cost="annualCost"
+     v-model:use-archive="useArchive" v-model:offline="offline" @create="guard(start)"/>
+     <ModelTrainingLive :api="api" compact/>
+    </template>
     <section v-if="page==='jobs'" class="card training-form">
      <div class="top"><h2>实验队列</h2><a class="link" href="#/runtime?tab=training">控制面板 · 模型训练</a></div>
-     <JobsTable :jobs="jobs" :rid="report?.run_id" @open="id=>guard(()=>inspect(id))"/>
+     <JobsTable :jobs="jobs" :rid="report?.run_id" :editable="editable&&!busy" @control="(id,action)=>guard(()=>trainingControl(id,action))" @open="id=>guard(()=>inspect(id))"/>
     </section>
-    <DataWorkbench v-if="group.icon==='data'&&!centerPages.has(page)" :key="page" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
+    <DataWorkbench v-if="group.icon==='data'&&!centerPages.has(page)" :key="dataRoute" :tab="dataTab" :browse-id="browseId" :scope="role+'.'+username" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
     <Operations v-else-if="group.icon==='panel'&&!centerPages.has(page)" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="liveOps" @open="id=>guard(()=>inspect(id))"/>
     <FactorLab v-else-if="page==='factors'" :api="api" :editable="editable"/>
     <ProfitCenter v-else-if="page==='profit'" :api="api" :editable="editable"/>
@@ -325,12 +384,15 @@ onBeforeUnmount(()=>{
      <a class="link" href="#/runtime?tab=plan">控制面板 · 模拟计划</a>
      <AutomationPanel :api="api" :seed="selected||report?.snapshot.snapshot||''" :epochs="epochs" :annual-cost="cost" :expand="true" :editable="false"/>
     </template>
-    <DecisionReview v-else-if="page==='risk'||page==='admission'" :key="page+report?.run_id" :page="page" :api="api" :bench="workbench" :report="report" :risk="risk" @changed="runtimeBar?.refresh();guard(refresh)"/>
+    <template v-else-if="page==='risk'||page==='admission'">
+     <SimulationCenter v-if="page==='risk'" :key="requestedAccount" :requested-account="requestedAccount" :page="page" :api="api" :editable="false" :can-trade="false"/>
+     <DecisionReview :key="page+report?.run_id" :page="page" :api="api" :bench="workbench" :report="report" :risk="risk" @changed="runtimeBar?.refresh();guard(refresh)"/>
+    </template>
     <HistoricalCenter v-else-if="page==='backtest'" :api="api" :editable="editable">
       <BacktestPanel v-if="report&&run" :key="report.run_id" :api="api" :report="report" :selected="selected" :editable="editable&&report.protocol.version===workbench.protocol" :fills="run.ledger.events.filter(e=>e.quantity)"/>
     </HistoricalCenter>
     <template v-else-if="['account','signals','journal'].includes(page)">
-     <SimulationCenter :key="page" :trade="trading" @changed="runtimeBar?.refresh()" :api="api" :page="page" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)"/>
+     <SimulationCenter :key="page+requestedAccount" :requested-account="requestedAccount" :trade="trading" @changed="runtimeBar?.refresh()" :api="api" :page="page" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)"/>
      <h2 v-if="report&&run">日线实验与原始前瞻记录</h2>
      <AccountPanel v-if="report&&run" :key="page+report.run_id" :api="api" :page="page" :run="run" :selected="selected" :editable="editable" :bench="workbench"/>
     </template>

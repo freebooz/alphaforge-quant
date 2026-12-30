@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import {chartTheme} from "./chartTheme"
 import { ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { init, use, type ECharts } from "echarts/core";
-import { LineChart } from "echarts/charts";
+import { LineChart,BarChart } from "echarts/charts";
 import {
   TooltipComponent,
   GridComponent,
@@ -9,7 +10,7 @@ import {
 } from "echarts/components";
 import { CanvasRenderer } from "echarts/renderers";
 use([
-  LineChart,
+  LineChart, BarChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
@@ -20,19 +21,25 @@ const props = defineProps<{
   series: Record<string, number[]>;
   label?: string;
   precision?: number;
+  bars?:boolean;
+  markers?:Record<string,string>;
 }>();
+const emit=defineEmits<{inspect:[day:string]}>()
 const box = ref<HTMLElement>();
 let chart: ECharts | undefined, observer: ResizeObserver;
 function draw() {
   if (!box.value?.clientWidth) return;
-  chart ??= init(box.value);
+  if(!chart){
+    chart=init(box.value,chartTheme())
+    chart.on("click",event=>{if(props.markers?.[event.name])emit('inspect',event.name)})
+  }
   chart.resize();
   chart.setOption(
     {
       animation: false,
-      color: ["#32d3e5", "#e7b75a", "#7b91ff"],
+      ...(props.label?.includes('回撤')?{color:[chartTheme().color[5]]}:{}),
       tooltip: {
-        trigger: "axis",
+        trigger: "axis",renderMode:"richText",
         confine: true,
         valueFormatter: (n: number) => n == null ? '—' : n.toFixed(props.precision ?? 2),
       },
@@ -41,7 +48,7 @@ function draw() {
       xAxis: {
         data: props.days,
         type: "category",
-        boundaryGap: false,
+        boundaryGap: !!props.bars,
         axisLabel: { color: "#b6cfea", hideOverlap: true },
       },
       yAxis: {
@@ -50,11 +57,17 @@ function draw() {
         axisLabel: { color: "#b6cfea" },
         splitLine: { lineStyle: { color: "#224974" } },
       },
-      series: Object.entries(props.series).map(([name, data]) => ({
-        type: "line",
+      series: Object.entries(props.series).map(([name, data],line) => ({
+        type: props.bars?"bar":"line",
         name,
-        data,
-        showSymbol: data.length === 1,
+        data: props.markers&&line===0?data.map((value,i)=>{
+          const label=props.markers?.[props.days[i]]
+          const color=value<0?'#ff9298':'#37dbb9'
+          return {value,symbolSize:label?10:data.length===1?6:0,itemStyle:label?{color:'#ffcc70'}:props.bars?{color}:undefined,
+                  label:label?{show:true,formatter:label,color:'#ffdb91',position:'top',fontSize:10}:undefined}
+        }):data,
+        labelLayout:{hideOverlap:true},
+        showSymbol:!!props.markers&&line===0||data.length===1,
       })),
     },
     true,
@@ -64,7 +77,7 @@ onMounted(() => {
   observer = new ResizeObserver(draw);
   observer.observe(box.value!);
 });
-watch(() => props.series, draw);
+watch([() => props.series,()=>props.markers], draw);
 onBeforeUnmount(() => {
   observer.disconnect();
   chart?.dispose();

@@ -1,0 +1,134 @@
+/* Shared workspace surfaces and type roles. Components keep their own geometry. */
+.dq-shell {
+  --dq-page-padding-y:12px;
+  --dq-card-gap:clamp(10px,.85vw,16px);
+  --dq-card-padding:clamp(12px,1vw,18px);
+  --dq-control:34px;
+  background:var(--dq-bg-app);
+}
+.dq-shell>header,.dq-shell .dq-rail-brand {border-bottom:1px solid var(--dq-border-card)}
+.dq-shell .wrap.dq-footer {border-top:1px solid var(--dq-border-card);font-weight:500;font-size:15px}
+.dq-shell .dq-sidebar .dq-item[aria-current] .icon {color:white}
+.dq-shell .dq-sidebar:not(.dq-folded) .dq-item[aria-current]::before {display:none}
+.dq-shell .dq-sidebar .dq-subpages .dq-item {font-weight:500;color:var(--dq-text-secondary)}
+.dq-shell .dq-sidebar .dq-subpages .dq-item[aria-current] {font-weight:600;color:#fff}
+.dq-shell .dq-menu-head {font-size:16px}
+.dq-shell .dq-brand,.af-portal .dq-brand {font-size:20px}
+.dq-shell .dq-brand span,.af-portal .dq-brand span {font-size:16px;letter-spacing:0}
+.dq-shell .dq-sidebar .dq-rail-brand {padding-inline:10px}
+.dq-shell .dq-sidebar.dq-slim:not(.dq-folded) .dq-subpages .dq-item {gap:4px;padding-inline:3px}
+.dq-shell .dq-sidebar.dq-slim .dq-subpages .dq-item span {white-space:normal;overflow-wrap:anywhere}
+.dq-shell .dq-sidebar.dq-slim .dq-brand {letter-spacing:0;gap:5px}
+.dq-shell .dq-sidebar.dq-slim .dq-menu-head {margin-inline:3px;white-space:normal}
+.dq-shell .wrap .af-search input:not([type=checkbox]) {border:1px solid var(--dq-border-input);font-size:15px}
+@media(min-width:901px){
+  .dq-shell {grid-template-areas:"rail head" "rail body" "foot foot";--footer-h:44px}
+  .dq-shell .dq-footer :is(.dq-clock,.dq-mode) {padding-left:18px;border-left:1px solid var(--dq-border-strong)}
+}
+@media(max-width:600px){
+  .dq-shell .wrap.dq-footer {white-space:normal;line-height:1.25;gap:3px 6px}
+  .dq-shell {--footer-h:64px}
+}
+@media(max-width:400px){
+  .dq-shell .wrap.dq-footer {grid-template-columns:auto auto}
+  .dq-shell .dq-footer .dq-clock {grid-column:1/-1}
+  .dq-shell .wrap.dq-footer .dq-copyright {display:none}
+}
+@container toolbar (min-width:1190px){
+  .dq-shell>header .wrap.top .af-search {max-width:min(29%,440px)}
+}
+
+.dq-workspace.terminal {font:var(--dq-body-size)/1.5 var(--dq-font-sans);font-variant-numeric:tabular-nums}
+.dq-shell .dq-workspace.terminal .wrap h1 {font-size:var(--dq-h1);font-weight:700;color:var(--dq-title)}
+.dq-shell .dq-workspace.terminal .wrap h2 {font-size:var(--dq-h2);color:var(--dq-title)}
+.dq-shell .dq-workspace.terminal .wrap h3 {font-size:var(--dq-h3);font-weight:600}
+.dq-workspace.terminal .wrap .card h2:before {content:none}
+.dq-workspace.terminal .wrap .card:not(.dash .card),.dq-workspace.terminal .center-activity,
+.dq-workspace.terminal .wrap .dc button.dc-metric,.dq-workspace.terminal .wrap .model-workspace-panel,
+.dq-workspace.terminal .wrap .sim-metric,.dq-workspace.terminal .model-workspace .kpi-row > * {
+  border-radius:var(--dq-radius-md);border:1px solid var(--dq-border-card);box-shadow:none;background-color:var(--dq-bg-card)
+}
+.dq-workspace.terminal .wrap .card:not(.dash .card) {padding:var(--dq-card-padding)}
+.dq-workspace.terminal .wrap .card .card {box-shadow:none;background-color:var(--dq-bg-card-secondary)}
+.dq-workspace.terminal .wrap .card .top {row-gap:8px}
+.dq-workspace.terminal small {font-size:13px;line-height:1.5}
+.dq-workspace.terminal :is(code,pre,.fields) {font:14px/1.55 var(--dq-font-code)}
+.dq-workspace.terminal .wrap .top.title {align-items:center;gap:10px 16px}
+.dq-workspace.terminal :is(.top,.row,.tools,.filters) > * {min-width:0;max-width:100%}
+.dq-workspace.terminal .wrap :is(.tabs,.row,.filters,.tools) {flex-wrap:wrap}
+.dq-shell .dq-workspace.terminal .wrap :is(.tools,.filters,.toolbar,.row) > button:not(.link,.explain,.icon-only),
+.dq-workspace.terminal .wrap .tabs button {font-size:15px;font-weight:500}
+.dq-shell .dq-workspace.terminal .wrap :is(select,input:not([type=checkbox],[type=radio],[type=range])) {
+  font-family:var(--dq-font-sans);font-size:15px;max-width:100%;border-radius:var(--dq-radius-sm)
+}
+.dq-workspace.terminal .wrap :is(input,textarea)::placeholder {color:var(--dq-text-muted)}
+.dq-workspace.terminal .wrap :is(input,select,textarea):disabled {opacity:1;color:var(--dq-text-disabled);background-color:var(--dq-bg-disabled)}
+.dq-workspace.terminal .wrap button:disabled {opacity:.78;cursor:not-allowed}
+.dq-workspace.terminal .wrap :is(input,textarea,select):focus-visible {outline:2px solid var(--dq-border-focus);outline-offset:1px}
+.dq-workspace.terminal .wrap :is(.tabs,.segment,.rc-tabs,.db-tabs) :is(a,button) {font-size:15px;min-height:34px;line-height:1.4}
+.dq-workspace.terminal .wrap :is(.tabs,.segment,.rc-tabs,.db-tabs) :is([aria-selected=true],[aria-pressed=true],[aria-current=page],.chosen) {background:var(--dq-nav-selected);color:#fff}
+.dq-workspace.terminal .wrap button:is(.plain,.chosen) {border-radius:var(--dq-radius-sm)}
+.dq-workspace.terminal .wrap button.plain:hover:enabled {background:var(--dq-bg-input-hover);border-color:var(--dq-border-focus)}
+.dq-workspace.terminal .wrap option {background:var(--dq-bg-dropdown);color:var(--dq-text-primary)}
+.dq-workspace.terminal :is(.minus,.negative) {color:var(--dq-profit-negative)}
+.dq-workspace.terminal :is(.plus,.positive) {color:var(--dq-profit-positive)}
+.dq-workspace.terminal .wrap .alert {border-left:3px solid var(--dq-danger);color:#ffd4ce}
+.dq-workspace.terminal .wrap .notice {background:var(--dq-bg-info);color:var(--dq-text-primary)}
+.dq-workspace.terminal :is(.chart-empty,.sim-empty) {background:var(--dq-bg-card-secondary);color:var(--dq-text-tertiary);border-radius:6px}
+dialog:not(.dq-sidebar) {max-width:100vw;max-height:100dvh;color:var(--dq-text-primary);background-color:var(--dq-bg-modal);font-family:var(--dq-font-sans)}
+dialog::backdrop {background-color:var(--dq-bg-overlay)}
+dialog.drawer .drawer-head {border-bottom:1px solid var(--dq-border-card)}
+dialog.drawer .drawer-head h2 {font-size:21px}
+dialog.drawer .drawer-body {font-size:15px}
+.dq-workspace.terminal .scroll,.drawer .scroll {min-width:0;max-width:100%;overflow:auto;overscroll-behavior-inline:contain}
+.dq-workspace.terminal .scroll :is(th,td),.drawer .scroll :is(th,td) {
+  height:var(--dq-row);padding:6px 12px;line-height:1.45;vertical-align:middle;font-size:14px;
+  border-bottom:1px solid var(--dq-border-subtle);font-variant-numeric:tabular-nums lining-nums;
+}
+.dq-workspace.terminal .scroll th,.drawer .scroll th {
+  font-size:15px;font-weight:600;background:var(--dq-bg-table-header);color:var(--dq-text-primary);
+  position:sticky;top:0;z-index:1
+}
+.dq-workspace.terminal .scroll tbody tr:not(.chosen,.focus,[aria-selected=true]):nth-child(even),
+.drawer .scroll tbody tr:nth-child(even) {background-color:var(--dq-bg-table-row-alt)}
+.dq-workspace.terminal .scroll tbody tr:hover,.drawer .scroll tbody tr:hover {background-color:var(--dq-bg-table-hover)}
+.dq-workspace.terminal .scroll tbody tr:is(.chosen,.focus,[aria-selected=true]) {background-color:var(--dq-bg-table-selected)}
+.dq-workspace.terminal .scroll .af-number,.drawer .scroll .af-number {text-align:right;font-family:var(--dq-font-number)}
+.dq-workspace.terminal .scroll :is(td,th) button {font-size:14px;line-height:1.4}
+.dq-workspace.terminal .wrap .overview-center h3 {font-size:19px}
+.dq-workspace.terminal .overview-center dl>div,.dq-workspace.terminal .wf-stat div {background:var(--dq-bg-card-secondary)}
+.dq-workspace.terminal .overview-center dd {font-size:17px;line-height:1.35}
+.dq-workspace.terminal .overview-center .center-state {border-radius:5px}
+.dq-workspace.terminal .wrap .dc-metric .dc-title,.dq-workspace.terminal .sim-dashboard .sim-metric span {font-size:16px;font-weight:600}
+.dq-workspace.terminal .dc .dc-metric strong,.dq-workspace.terminal .sim-dashboard .sim-metric b,
+.dq-workspace.terminal .model-workspace .kpi-row strong {font-size:24px;line-height:1.25;font-weight:600}
+.dq-workspace.terminal .dc .dc-metric[data-tier="1"] strong,.dq-workspace.terminal .performance-grid .important strong,
+.dq-workspace.terminal .sim-dashboard .sim-metric[data-core-kpi] b {
+  font:700 var(--dq-metric-size)/1.2 var(--dq-font-number);letter-spacing:-.02em;font-variant-numeric:tabular-nums
+}
+.dq-workspace.terminal .sim-dashboard .sim-metrics {grid-template-columns:repeat(4,minmax(0,1fr))}
+.dq-workspace.terminal .sim-dashboard .sim-metric small {font-size:13px}
+@media(max-width:1250px){
+  .dq-workspace.terminal .sim-dashboard .sim-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:570px){
+  .dq-workspace.terminal .sim-dashboard .sim-metrics {grid-template-columns:minmax(0,1fr)}
+}
+
+
+@container toolbar (max-width:950px) {
+  .dq-shell>header .wrap.top .af-search {min-width:184px}
+  .dq-shell>header .wrap.top .dq-centers {flex:1 1 auto}
+}
+.dq-workspace.terminal .wrap .dc button.dc-tab[aria-current] {color:white}
+.dq-workspace.terminal .validation-head .center-activity {border-color:transparent;background:transparent}
+.dq-workspace.terminal .validation-head .center-activity:has(details[open],.ca-warning) {background:var(--dq-bg-card);border-color:var(--dq-border-card)}
+.dq-workspace.terminal .validation-head .center-activity summary {gap:6px}
+.dq-workspace.terminal .wrap .db-tabs :is(a,button)[aria-current] {color:white}
+.dq-workspace.terminal .wrap .dc .dc-gate strong,.dq-workspace.terminal .wrap .dc .dc-delta {font-size:13px}
+.dq-workspace.terminal .wrap .sim-metric,
+.dq-workspace.terminal .model-workspace .kpi-row > * {background:var(--dq-bg-card-secondary)}
+.dq-workspace.terminal .wrap .sim-dashboard .sim-metric {padding:12px}
+.dq-workspace.terminal .wrap .sim-dashboard .sim-line :is(button,select) {font-size:14px}
+.dq-workspace.terminal .wrap .sim-dashboard .sim-line h3 {font-size:19px}
+.dq-workspace.terminal .wrap .sim-workspace .sim-dashboard .sim-area {border-radius:6px;background:var(--dq-bg-card-secondary);border:1px solid var(--dq-border-card)}

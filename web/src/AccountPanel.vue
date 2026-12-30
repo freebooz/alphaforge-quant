@@ -280,8 +280,8 @@ async function preview() {
               <tbody>
                 <tr v-for="(s, i) in portfolio.axis" :key="s">
                   <td>{{ s }}</td>
-                  <td>{{ pct(portfolio.weights[i]) }}</td>
-                  <td>{{ pct(portfolio.risk_contribution[i]) }}</td>
+                  <td class="af-number">{{ pct(portfolio.weights[i]) }}</td>
+                  <td class="af-number">{{ pct(portfolio.risk_contribution[i]) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -349,13 +349,13 @@ async function preview() {
                     : money(r.expected_cost_cents / 100)
                 }}
               </td>
-              <td>{{ pct(r.probability) }}</td>
-              <td>{{ pct(r.expected_return) }}</td>
-              <td>{{ pct(r.expected_excess) }}</td>
-              <td>{{ pct(r.q10) }}</td>
-              <td>{{ pct(r.confidence) }}</td>
-              <td>{{ pct(r.uncertainty) }}</td>
-              <td>{{ decimal(r.score) }}</td>
+              <td class="af-number">{{ pct(r.probability) }}</td>
+              <td class="af-number">{{ pct(r.expected_return) }}</td>
+              <td class="af-number">{{ pct(r.expected_excess) }}</td>
+              <td class="af-number">{{ pct(r.q10) }}</td>
+              <td class="af-number">{{ pct(r.confidence) }}</td>
+              <td class="af-number">{{ pct(r.uncertainty) }}</td>
+              <td class="af-number">{{ decimal(r.score) }}</td>
               <td>{{ r.risk_check || "—" }}</td>
               <td>{{ r.market || "—" }}</td>
               <td>{{ r.name || "未登记" }}</td>
@@ -398,9 +398,9 @@ async function preview() {
             <tr v-for="r in records" :key="r.day">
               <td>{{ r.day }}</td>
               <td>{{ r.prospective ? "前瞻" : "补录" }}</td>
-              <td>{{ money(r.nav_cents / 100) }}</td>
-              <td>{{ money(r.cash_cents / 100) }}</td>
-              <td>{{ money(r.receivable_cents / 100) }}</td>
+              <td class="af-number">{{ money(r.nav_cents / 100) }}</td>
+              <td class="af-number">{{ money(r.cash_cents / 100) }}</td>
+              <td class="af-number">{{ money(r.receivable_cents / 100) }}</td>
               <td>{{ r.events.length }}</td>
               <td>{{ r.reconciled ? "一致" : "异常" }}</td>
               <td>{{ r.qualified ? "是" : "否" }}</td>
@@ -469,10 +469,10 @@ async function preview() {
               <td>{{ e.decision }}</td>
               <td>{{ e.symbol }}</td>
               <td>{{ e.quantity }}</td>
-              <td>{{ money(e.price_cents / 100) }}</td>
-              <td>{{ money(e.fee_cents / 100) }}</td>
-              <td>{{ money(e.impact_cents / 100) }}</td>
-              <td>{{ money(e.cash_cents / 100) }}</td>
+              <td class="af-number">{{ money(e.price_cents / 100) }}</td>
+              <td class="af-number">{{ money(e.fee_cents / 100) }}</td>
+              <td class="af-number">{{ money(e.impact_cents / 100) }}</td>
+              <td class="af-number">{{ money(e.cash_cents / 100) }}</td>
               <td><button class="link" @click="trace = e">追溯</button></td>
             </tr>
           </tbody>

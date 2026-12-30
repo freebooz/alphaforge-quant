@@ -1,16 +1,21 @@
 """Read models for a single paper account. Amounts are integer US cents."""
 
-from datetime import datetime
-from functools import lru_cache
 import time
 from contextlib import contextmanager
-import numpy as np
 from . import forward, jobs, runtime_control, sim_monitor, sim_store, trading_control
-from .data import utc, sessions
-from .sim_engine import totals, runtime_state, freshness, date_at, calendar, NY
+from .data import utc
+from .sim_engine import totals, runtime_state, freshness, date_at, calendar, millis
 from .sim_insights import portfolio, percentiles
-from .sim_kpi_events import cached, quality, ratio
-from .strategy_risk import LIMITS, brake
+from .sim_kpi_events import cached, ratio
+from .sim_kpi_analytics import (
+    comparison as comparison,
+    attribution,
+    choose,
+    curve_data,
+    trading_summary,
+)
+from .sim_kpi_evidence import evaluation, reference
+from .strategy_risk import LIMITS, brake, DRAWDOWN_WARNING
 
 
 @contextmanager
@@ -54,70 +59,68 @@ def valid(b, q, now):
     )
 
 
-@lru_cache(maxsize=64)
-def session_dates(start, end):
-    return tuple(sessions(start, end).index.strftime("%Y-%m-%d"))
-
-
-def contiguous(days):
-    return bool(days) and tuple(x["day"] for x in days) == session_dates(
-        days[0]["day"], days[-1]["day"]
-    )
-
-
-def comparison(days):
-    if len(days) < 2 or any(
-        not d.get("benchmark") or d["benchmark"] <= 0 for d in days
-    ):
-        return None
-    if not contiguous(days):
-        return None
-    first, last = days[0], days[-1]
-    return dict(
-        start=first["day"],
-        end=last["day"],
-        samples=len(days),
-        excess=(1 + last["net_return"]) / (1 + first["net_return"])
-        - last["benchmark"] / first["benchmark"],
-    )
-
-
-def limits(b, t, hold):
+def limits(b, t, hold, hits=None):
     nav = t["nav"]
     daily = max(0, 1 - nav / b["prior"])
     total = t["market"] + hold["pending"]
     cap = nav * LIMITS.gross * b["scale"]
     cash = t["available"] / nav
     rules = [
-        ("总仓位含挂买", total / nav, cap / nav),
-        ("最大单股", hold["largest"], LIMITS.single),
-        ("最大行业组", max(hold["sectors"].values(), default=0), LIMITS.sector),
+        ("gross", "总仓位含挂买", total / nav, cap / nav),
+        ("single", "最大单股", hold["largest"], LIMITS.single),
         (
+            "sector",
+            "最大行业组",
+            max(hold["sectors"].values(), default=0),
+            LIMITS.sector,
+        ),
+        (
+            "stop",
             "账户止损预算",
             (hold["stop_loss"] + hold["pending_loss"]) / nav,
             hold["budget"] / nav,
         ),
-        ("今日亏损", daily, LIMITS.daily),
-        ("本周亏损", max(0, 1 - nav / b["week"]), LIMITS.weekly),
-        ("本月亏损", max(0, 1 - nav / b["month"]), LIMITS.monthly),
-        ("回撤减仓线", t["current_dd"], LIMITS.reduce),
-        ("回撤冻结线", t["current_dd"], LIMITS.freeze),
-        ("连续亏损日", b["streak"], LIMITS.streak),
-        ("持仓数量", len(b["positions"]), LIMITS.names),
-        ("最低现金储备", cash, LIMITS.reserve),
+        ("daily", "今日亏损", daily, LIMITS.daily),
+        ("weekly", "本周亏损", max(0, 1 - nav / b["week"]), LIMITS.weekly),
+        ("monthly", "本月亏损", max(0, 1 - nav / b["month"]), LIMITS.monthly),
+        ("reduce", "回撤减仓线", t["current_dd"], LIMITS.reduce),
+        ("freeze", "回撤冻结线", t["current_dd"], LIMITS.freeze),
+        ("streak", "连续亏损日", b["streak"], LIMITS.streak),
+        ("names", "持仓数量", len(b["positions"]), LIMITS.names),
+        ("reserve", "最低现金储备", cash, LIMITS.reserve),
+        ("warning", "回撤预警线", t["current_dd"], DRAWDOWN_WARNING),
     ]
-    return [
-        dict(
-            label=k,
-            value=v,
-            limit=limit,
-            percent=i not in (9, 10),
-            use=(
-                max(0, 1 - v) / (1 - limit) if k == "最低现金储备" else ratio(v, limit)
-            ),
+    items = []
+    for code, label, value, limit in rules:
+        minimum = code == "reserve"
+        remaining = value - limit if minimum else limit - value
+        use = max(0, 1 - value) / (1 - limit) if minimum else ratio(value, limit)
+        level = (
+            "超限"
+            if remaining < -1e-10
+            else "达限"
+            if abs(remaining) < 1e-10
+            else "预警"
+            if (use or 0) >= 0.8
+            else "关注"
+            if (use or 0) >= 0.6
+            else "正常"
         )
-        for i, (k, v, limit) in enumerate(rules)
-    ]
+        items.append(
+            dict(
+                code=code,
+                label=label,
+                value=value,
+                limit=limit,
+                percent=code not in ("streak", "names"),
+                use=use,
+                remaining=remaining,
+                minimum=minimum,
+                level=level,
+                triggered=(hits or {}).get(code),
+            )
+        )
+    return items
 
 
 def live(uid):
@@ -129,6 +132,7 @@ def live(uid):
         control = runtime_control.read(db)
         enabled = runtime_control.permits(control, "simulation")
         permission = "OFF" if replay else trading_control.effective(db, b, stop)
+        blocked = sim_store.admission(db, b)
         status = market(b, now)
         fault = jobs.sql(
             db, "SELECT reason FROM sim_faults WHERE account=?", (uid,)
@@ -136,7 +140,8 @@ def live(uid):
         stats = h.summary(b)
         diff = any(stats["checks"].values())
         hold = portfolio([], b, t)
-        risk = limits(b, t, hold)
+        risk = limits(b, t, hold, h.rule_hits)
+        risk_map = {x["code"]: x for x in risk}
         reason, scale = brake(
             t["nav"], b["peak"], b["prior"], b["week"], b["month"], b["streak"]
         )
@@ -183,29 +188,107 @@ def live(uid):
             level = "预警"
         else:
             level = "正常"
-        aligned = [v for d, v in h.days.items() if d < b["day"]]
-        previous = aligned[-1]["net_return"] if aligned else 0
-        end = h.days.get(b["day"])
-        quote = quotes.get("SPY")
-        if end:
-            aligned.append(end)
-        elif (
-            status == "交易中"
-            and b["day"] == date_at(now)
-            and "SPY" in fresh
-            and not missing
-        ):
-            aligned.append(
-                dict(day=b["day"], net_return=t["net_return"], benchmark=quote["price"])
+        # Calendar alignment only changes at day rollover or a committed close.
+        day = b["day"]
+        if h.benchmark_cache is None or h.benchmark_cache[0] != day:
+            closed = [v for d, v in h.days.items() if d < day]
+            previous = closed[-1]["net_return"] if closed else 0
+            end = h.days.get(day) or dict(day=day, net_return=0, benchmark=1)
+            base = comparison([*closed, end])
+            h.benchmark_cache = (day, previous, base, closed[0] if closed else None)
+        _, previous, base, first = h.benchmark_cache
+        aligned = base if day in h.days else None
+        if status == "交易中":
+            if missing or day != date_at(now):
+                aligned = None
+            elif base and day not in h.days and "SPY" in fresh:
+                aligned = dict(
+                    base,
+                    excess=(1 + t["net_return"]) / (1 + first["net_return"])
+                    - quotes["SPY"]["price"] / first["benchmark"],
+                )
+        held = set(b["positions"])
+        signals = {}
+        for symbol, v in b["signals"].items():
+            ctx = v.get("context") or {}
+            if (
+                ctx.get("model", b["model"]) != b["model"]
+                or ctx.get("version", b["version"]) != b["version"]
+            ):
+                continue
+            valid_until = millis(v["expires_at"]) if v.get("expires_at") else 0
+            signals[symbol] = {
+                k: v.get(k)
+                for k in (
+                    "id",
+                    "delta",
+                    "reason",
+                    "approved",
+                    "accepted",
+                    "expires_at",
+                    "probability",
+                    "expected_return",
+                    "prediction_status",
+                    "order_id",
+                )
+            }
+            signals[symbol].update(
+                seq=(h.signals.get(v.get("id")) or {}).get("seq"),
+                target=(ctx.get("position") or {}).get("target_qty"),
+                valid=valid_until > now
+                and v.get("prediction_status", "可用") == "可用",
             )
-        else:
-            aligned = []
-        if status == "交易中" and (missing or b["day"] != date_at(now)):
-            aligned = []
+        series = attribution(b, t, h)
+        if (
+            diff
+            or unknown
+            or fault
+            or current in ("ERROR", "RECONCILING", "STOPPED")
+            or not enabled
+            or b["status"] in ("PAUSED", "ARCHIVED", "EMERGENCY_STOP")
+        ):
+            permission = "OFF"
+        elif permission == "PAPER_ENABLED" and (
+            blocked
+            or scale <= 0.5
+            or b["issues"]
+            or level == "行情降级"
+            or missing
+            and not replay
+        ):
+            permission = "REDUCE_ONLY"
         stats.update(
             metrics=t,
+            signals=signals,
+            prediction_coverage=ratio(
+                sum(
+                    s in watched and v["valid"] and v.get("probability") is not None
+                    for s, v in signals.items()
+                ),
+                len(watched),
+            ),
+            attribution=series,
+            capital=b["capital"],
+            initial=b["initial"],
+            net_deposits=b["deposit"] - b["withdrawal"],
+            remaining_daily=max(
+                0, round(b["prior"] * LIMITS.daily) - max(0, -t["today"])
+            ),
+            daily_amount=round(b["prior"] * LIMITS.daily),
+            blocked=blocked,
+            gap10=hold["gap10"],
+            stop_loss=hold["stop_loss"],
+            pending_loss=hold["pending_loss"],
+            pending_buy=hold["pending"],
+            drawdown_room=max(
+                0,
+                (LIMITS.reduce if t["current_dd"] < LIMITS.reduce else LIMITS.freeze)
+                - t["current_dd"],
+            ),
+            covered_positions=len(held & fresh),
+            streak=h.totals["streak"],
             today_rate=(1 + t["net_return"]) / (1 + previous) - 1,
-            comparison=comparison(aligned),
+            comparison=aligned,
             limits=risk,
             weights=hold["weights"],
             sectors=hold["sectors"],
@@ -247,7 +330,7 @@ def live(uid):
             single_limit=LIMITS.single,
             daily_limit=LIMITS.daily,
             drawdown_limit=LIMITS.freeze,
-            daily_use=risk[4]["use"],
+            daily_use=risk_map["daily"]["use"],
             position_limit=LIMITS.names,
             status=b["status"],
             last_review=b["last_review"],
@@ -288,6 +371,12 @@ def live(uid):
             for s, q in quotes.items()
             if s in watched
         }
+        stats["recent"] = [
+            x
+            for x in stats["recent"]
+            if x.get("model") in (None, b["model"])
+            and x.get("version") in (None, b["version"])
+        ]
         stats["orders"] = b["orders"]
         stats["latest_mark"] = next(reversed(h.marks.values()), None)
         return stats
@@ -300,7 +389,7 @@ def provider_budget(db):
     config, _, _ = model_events._config()
     row = jobs.sql(
         db,
-        """SELECT count(*) AS n,coalesce(sum(r.cost),0) AS paid,
+        """SELECT count(*) AS n,coalesce(sum(r.cost),0) AS paid,coalesce(sum(CASE WHEN r.state NOT IN ('COMPLETED','INSUFFICIENT') THEN 1 ELSE 0 END),0) AS failures,
         coalesce(sum(CASE WHEN r.cost IS NULL THEN c.reserved ELSE 0 END),0) AS held
         FROM model_event_calls c LEFT JOIN model_event_results r ON r.call_id=c.id
         WHERE c.started>=?""",
@@ -308,123 +397,114 @@ def provider_budget(db):
     ).fetchone()
     return dict(
         calls=row["n"],
+        failures=row["failures"],
+        remaining=max(0, config.day - row["paid"] - row["held"]) / model_events.MICRO
+        if config
+        else None,
         cost=row["paid"] / model_events.MICRO,
         held=row["held"] / model_events.MICRO,
         limit=config.day / model_events.MICRO if config else None,
     )
 
 
-def history(uid, window, start=None, end=None):
+def history(
+    uid, window, start=None, end=None, quality_window="20", period="all", compare=False
+):
     with account(uid) as (db, b, h, revision):
-        rows = list(h.days.values())
         t = totals(b)
-        if window == "today":
-            rows = list(h.marks.values())
-            for i, x in enumerate(rows):
-                rows[i] = dict(
-                    x, day=datetime.fromtimestamp(x["at"] / 1000, NY).strftime("%H:%M")
-                )
-        elif window == "custom":
-            if not start or not end or start > end:
-                raise ValueError("请指定有效的日期区间")
-            rows = [d for d in rows if start <= d["day"] <= end]
-        elif window == "year":
-            rows = [d for d in rows if d["day"][:4] == b["day"][:4]]
-        elif window != "all":
-            rows = rows[-int(window) :]
-        benchmark = (
-            all(x.get("benchmark") for x in rows) and len(rows) >= 2
-            if window == "today"
-            else comparison(rows) is not None
-        )
-        if rows:
-            base = 1 + rows[0]["net_return"]
-            peak = base
-            curve = []
-            for row in rows:
-                v = 1 + row["net_return"]
-                peak = max(peak, v)
-                index = (
-                    row["benchmark"] / rows[0]["benchmark"] - 1 if benchmark else None
-                )
-                curve.append(
-                    dict(
-                        day=row["day"],
-                        nav=row["nav"],
-                        gain=v / base - 1,
-                        profit=row["today"],
-                        drawdown=1 - v / peak,
-                        benchmark=index,
-                        excess=v / base - 1 - index if index is not None else None,
-                    )
-                )
+        data = curve_data(b, h, window, start, end)
+        if compare and window != "today":
+            data["reference"] = reference(db, b, h, *choose(b, h, window, start, end))
+        n = None if period == "all" else int(period)
+        trades = trading_summary(h, b, n)
+        if period == window:
+            summary = data
         else:
-            curve = []
-        keys = list(h.days)
-        if b["day"] not in h.days:
-            keys.append(b["day"])
-        outcomes = {
-            str(n): quality([x for d in keys[-n:] for x in h.results.get(d, [])])
-            for n in (20, 60, 120)
-        }
-        stats = {}
-        if len(rows) >= 21 and window != "today" and contiguous(rows):
-            returns = np.diff([1 + x["net_return"] for x in rows]) / np.array(
-                [1 + x["net_return"] for x in rows[:-1]]
-            )
-            vol = float(returns.std(ddof=1))
-            stats.update(
-                volatility=vol * np.sqrt(252),
-                sharpe=ratio(float(returns.mean()) * np.sqrt(252), vol),
-            )
-            if benchmark:
-                market_returns = np.diff([x["benchmark"] for x in rows]) / np.array(
-                    [x["benchmark"] for x in rows[:-1]]
-                )
-                active = returns - market_returns
-                te = float(active.std(ddof=1))
-                beta = ratio(
-                    float(np.cov(returns, market_returns)[0, 1]),
-                    float(market_returns.var(ddof=1)),
-                )
-                stats.update(
-                    tracking=te * np.sqrt(252),
-                    ir=ratio(float(active.mean()) * np.sqrt(252), te),
-                    beta=beta,
-                    alpha=float((returns.mean() - beta * market_returns.mean()) * 252)
-                    if beta is not None
-                    else None,
-                )
-        process = sim_monitor.snapshot(jobs.ROOT)
+            summary = curve_data(b, h, period)
+        trades.update(
+            samples=summary["samples"],
+            sharpe=summary["performance"].get("sharpe"),
+            excess=summary["performance"].get("excess"),
+            asof=summary["asof"],
+        )
         return dict(
             account=uid,
             revision=revision,
             seq=b["seq"],
             day=b["day"],
-            performance=stats,
-            provider=provider_budget(db),
-            curve=curve,
-            benchmark=benchmark,
-            events=list(h.markers),
-            quality=outcomes,
-            uptime=process["uptime_s"],
-            streams=process["streams"],
-            queues={
-                k: jobs.sql(db, q, args).fetchone()["n"]
-                for k, q, args in (
-                    ("incoming", "SELECT count(*) n FROM sim_inbox", ()),
-                    ("invalid", "SELECT count(*) n FROM sim_invalid_batches", ()),
-                    (
-                        "recovery",
-                        "SELECT count(*) n FROM sim_recovery WHERE account=?",
-                        (uid,),
-                    ),
-                    (
-                        "outbox",
-                        "SELECT count(*) n FROM sim_outbox WHERE account=? AND published IS NULL",
-                        (uid,),
-                    ),
-                )
-            },
+            model=b["model"],
+            version=b["version"],
+            generated=int(time.time() * 1000),
+            trades=trades,
+            **data,
+            **evaluation(db, b, h, quality_window),
             portfolio=portfolio(list(h.prices), b, t),
+            **health_data(db, uid),
         )
+
+
+def health(uid):
+    with jobs.connect() as db:
+        from .sim_api import snapshot_read
+        from fastapi import HTTPException
+
+        snapshot_read(db)
+        row = jobs.sql(
+            db, "SELECT revision FROM sim_accounts WHERE id=?", (uid,)
+        ).fetchone()
+        if not row:
+            raise HTTPException(404, "模拟账户不存在")
+        return dict(
+            account=uid,
+            revision=row["revision"],
+            generated=int(time.time() * 1000),
+            **health_data(db, uid),
+        )
+
+
+def health_data(db, uid):
+    state = jobs.sql(
+        db,
+        "SELECT paused,heartbeat,bridge,next_wake,reason FROM automation_state WHERE id=1",
+    ).fetchone()
+    tasks = [
+        dict(r)
+        for r in jobs.sql(
+            db,
+            """SELECT owner,kind,status,reason,due,updated_at,attempts FROM automation_tasks
+                WHERE status IN ('RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY','WAITING_FOR_BUDGET','WAITING_FOR_RESOURCE','WAITING_FOR_AUTH','COOLING_DOWN','BLOCKED','WAITING_FOR_APPROVAL')
+                ORDER BY updated_at DESC LIMIT 12""",
+        )
+    ]
+    success = jobs.sql(
+        db,
+        "SELECT MAX(updated_at) stamp FROM automation_tasks WHERE status IN ('COMPLETED','RELEASED')",
+    ).fetchone()["stamp"]
+    process = sim_monitor.snapshot(jobs.ROOT)
+    return dict(
+        scheduler=dict(state) if state else None,
+        tasks=tasks,
+        last_success=success,
+        provider=provider_budget(db),
+        failures=process["failures"],
+        timings=process["timings"],
+        uptime=process["uptime_s"],
+        streams=process["streams"],
+        queues={
+            k: jobs.sql(db, q, args).fetchone()["n"]
+            for k, q, args in (
+                ("incoming", "SELECT count(*) n FROM sim_inbox", ()),
+                ("invalid", "SELECT count(*) n FROM sim_invalid_batches", ()),
+                (
+                    "recovery",
+                    "SELECT count(*) n FROM sim_recovery WHERE account=?",
+                    (uid,),
+                ),
+                (
+                    "outbox",
+                    "SELECT count(*) n FROM sim_outbox WHERE account=? AND published IS NULL",
+                    (uid,),
+                ),
+            )
+        },
+    )

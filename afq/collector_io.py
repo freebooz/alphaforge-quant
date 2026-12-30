@@ -7,8 +7,41 @@ from uuid import uuid4
 from email.utils import parsedate_to_datetime
 
 import requests
+from contextvars import ContextVar
+from contextlib import contextmanager
 from .data import save, load, utc, digest
 from .history import checksum
+
+
+# Task-local counters only. Never store a URL, header, payload or exception text.
+_http_events = ContextVar("afq_collector_http", default=None)
+
+
+@contextmanager
+def measure_requests():
+    samples = []
+    token = _http_events.set(samples)
+    try:
+        yield samples
+    finally:
+        _http_events.reset(token)
+
+
+def _request(*args, **kwargs):
+    start = time.monotonic()
+    state = "error"
+    try:
+        response = requests.get(*args, **kwargs)
+        code = response.status_code
+        state = "ok" if code in (200, 206, 304) else str(code)
+        return response
+    except requests.Timeout:
+        state = "timeout"
+        raise
+    finally:
+        events = _http_events.get()
+        if events is not None:
+            events.append((state, round((time.monotonic()-start)*1000)))
 
 
 class Wait(Exception):
@@ -38,7 +71,7 @@ def receipt(root, key, url, headers=None, params=None, *, large=False):
     if large and state.exists() and partial.exists():
         offset = partial.stat().st_size
         h.update({"Range": f"bytes={offset}-", "If-Range": state.read_text()})
-    with requests.get(
+    with _request(
         url,
         headers=h,
         params=params,

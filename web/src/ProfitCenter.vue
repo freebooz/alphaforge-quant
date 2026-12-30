@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {onKpi} from "./workspaceActivity"
 import { timeNo } from "./display"
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue'
 import {type Api,pct,decimal,when,money} from './research'
@@ -48,7 +49,7 @@ async function downloadEvidence(){
   window.setTimeout(()=>URL.revokeObjectURL(link.href),1000)
  }catch(e){error.value=String(e)}finally{busy.value=false}
 }
-let timer:number, sequence=0
+let sequence=0
 async function open(id:string){
  pendingId.value=''
  detail.value=undefined
@@ -80,8 +81,9 @@ async function submit(repeat=false){
   await refresh()
  }catch(e){error.value=String(e)}finally{busy.value=false}
 }
-onMounted(()=>{refresh();timer=window.setInterval(refresh,15000)})
-onBeforeUnmount(()=>{clearInterval(timer);sequence++})
+onMounted(()=>{refresh()})
+onBeforeUnmount(()=>{sequence++})
+onKpi(['backtest', 'profit'],refresh)
 </script>
 <template>
 <div class="profit-center">

@@ -52,8 +52,10 @@ def connect():
         db = sqlite3.connect(ROOT / "jobs.db", timeout=20)
         db.row_factory = sqlite3.Row
     try:
-        with db:
+        from .sim_bus import transaction
+        with transaction(db) as prepare_notifications, db:
             yield db
+            prepare_notifications()
     finally:
         db.close()
 
@@ -292,6 +294,9 @@ def claim(job=None):
             "SELECT * FROM jobs WHERE (state='queued' OR (state='running' AND lease<?))"
         )
         args = [current]
+        # A queued GPU recovery must not silently run on CPU after a worker restart.
+        if os.getenv("AFQ_TRAIN_DEVICE") != "cuda":
+            query += " AND job_key NOT LIKE 'auto-gpu-v5-%'"
         if job:
             query += " AND id=?"
             args.append(job)
@@ -304,6 +309,10 @@ def claim(job=None):
         if not row:
             return None
         params = json.loads(row["params"])
+        if row["job_key"].startswith("auto-gpu-v5-"):
+            import torch
+            if not torch.cuda.is_available():
+                return None
         if params.get("network") and row["state"] == "running":
             attempts = sql(
                 db,
@@ -432,6 +441,13 @@ def run_one(jid=None):
     try:
         budget.check()
         from .pipeline import research
+
+        with connect() as db:
+            key = sql(db, "SELECT job_key FROM jobs WHERE id=?", (job,)).fetchone()["job_key"]
+        if key.startswith("auto-gpu-v5-"):
+            from .center_rights import snapshot as check_source
+            _, meta = snapshot(ROOT, params["local"], True)
+            check_source(meta, "automated")
 
         research(
             ROOT,

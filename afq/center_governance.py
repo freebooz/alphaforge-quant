@@ -586,8 +586,28 @@ def tick(db, force=False):
     crosscheck(db)
 
 
+def gap_causes(group):
+    """Partition the OHLCV shortfall without imputing unobserved membership."""
+    frame = group[group.expected > 0]
+    if frame.empty or not {"records", "observed", "ohlcv"} <= set(frame):
+        return None
+    if frame[["records", "observed", "ohlcv"]].isna().any().any():
+        return None
+    result = {}
+    for key, values in (("absent", frame.expected - frame.records),
+                        ("unpriced", frame.records - frame.observed),
+                        ("incomplete", frame.observed - frame.ohlcv)):
+        if (values < 0).any():
+            return None
+        gaps = values[values > 0]
+        result[key] = dict(records=int(gaps.sum()), days=len(gaps),
+                           first=gaps.index[0] if len(gaps) else None,
+                           last=gaps.index[-1] if len(gaps) else None)
+    return result
+
+
 @lru_cache(maxsize=4)
-def windows(root, sid, today):
+def windows(root, sid, today, *, extended=False):
     from .backtest_data import catalog
 
     meta, counts, day, last = catalog(root)
@@ -598,24 +618,37 @@ def windows(root, sid, today):
         "%Y-%m-%d"
     )
     out = []
-    for years in (1, 5, 10, 20, 30, 50):
-        first = str((pd.Timestamp(today) - pd.DateOffset(years=years)).date())
+    periods = [1, 5, 10, 20, 30, 50] if not extended else [-1, -5, -20, -60, 1, 3, 5, 10, 20, 30, 50]
+    for years in periods:
+        first = dates[max(years,-len(dates))] if years < 0 and len(dates) else str(start.date()) if years < 0 else str((pd.Timestamp(today) - pd.DateOffset(years=years)).date())
         group = counts.reindex(dates[dates >= first])
         complete = (group.expected > 0) & (group.ohlcv == group.expected)
         known = group.expected > 0
+        missing = known & ~complete
+        streak = missing.astype(int).groupby((~missing).cumsum()).sum()
         out.append(
             dict(
-                years=years,
+                years=years if years > 0 else None,
+                period=f"{years} 年" if years > 0 else f"{-years} 个交易日",
+                due=group.index[-1] if len(group) else None,
+                lag=int(len(group)-1-complete.to_numpy().nonzero()[0][-1]) if complete.any() else None,
+                gap_intervals=int((streak > 0).sum()),
+                longest_gap=int(streak.max()) if len(streak) else None,
+                missing_securities=None,
+                gap_causes=gap_causes(group),
                 first=first,
-                last_complete=last,
+                last_complete=group.index[complete][-1] if complete.any() else None,
+                dataset=sid,
+                through=dates[-1] if len(dates) else None,
                 days=len(group),
+                observed_days=int((known & (group.records>0)).sum()) if "records" in group else None,
                 complete=int(complete.sum()),
                 unknown_days=int((group.expected.isna() | (group.expected <= 0)).sum()),
                 expected=int(group.expected.sum()),
                 records=int(group.loc[known, "records"].sum()) if "records" in group else None,
                 priced=int(group.loc[known, "observed"].sum()) if "observed" in group else None,
                 latest=group.index[complete][-1] if complete.any() else None,
-                observed=int(group.ohlcv.sum()),
+                observed=int(group.loc[known, "ohlcv"].sum()),
                 scope="历史指数成分 · 非全市场",
             )
         )

@@ -24,6 +24,35 @@ def fraction(a, b):
     return round(a / b, 8) if b and a is not None else None
 
 
+def supply_checks(cfg):
+    """Expose only missing capabilities, never credentials or operator evidence."""
+    import os
+    from .center_rights import rights, REQUIRED, archive_download
+
+    purposes = ("factor", "training", "backtest", "validation")
+    checks = []
+    for name in ("local", "yahoo", "lean", "alpaca", "massive", "twelve"):
+        spec = rights(name)
+        needs = ["local", "retention", *purposes]
+        if name in vendors.KEYS:
+            needs.extend(sorted(REQUIRED))
+        if name == "alpaca":
+            needs.extend(("paper", "risk"))
+        missing = [k for k in dict.fromkeys(needs) if not spec["uses"].get(k)]
+        checks.append(dict(provider=name, missing=missing, expires=spec["expires"],
+                           registered=bool(spec["evidence"]), collect=spec["collect"],
+                           connected_source=name in vendors.allowed()))
+    realtime = []
+    if not cfg.get("enabled"):
+        realtime.append("采集已暂停")
+    if os.getenv("AFQ_PUSH") != "1":
+        realtime.append("未开启实时订阅")
+    if "alpaca" not in vendors.allowed():
+        realtime.append("Alpaca 来源、凭据或采集授权未就绪")
+    return dict(sources=checks, push_blockers=realtime, archive_download=archive_download(),
+                repair_sources=sorted(vendors.allowed() & {"alpaca", "massive", "twelve"}))
+
+
 def realtime(db, cfg, now):
     from .sim_runtime import coverage
 
@@ -32,12 +61,13 @@ def realtime(db, cfg, now):
     selected = set(plan["selected"])
     targets = selected | set(plan["uncovered"])
     held = set(plan["positions"])
+    orders = set(plan.get("orders", []))
     regular = bool(is_open(now))
     active = plan["enabled"] and bool(selected)
     heartbeat = now - state["stamp"] if state else None
     connected = bool(active and state.get("connected") and 0 <= heartbeat <= 15000)
     ack = set(state.get("confirmed", [])) & selected if connected else set()
-    seen, fresh, ages = set(), set(), []
+    seen, fresh = set(), set()
     halted = set(state.get("halted", [])) & targets if connected else set()
     for symbol, v in state.get("symbols", {}).items():
         if symbol not in selected or not connected or symbol in halted:
@@ -45,15 +75,45 @@ def realtime(db, cfg, now):
         if 0 <= now - v["received"] <= 60000:
             seen.add(symbol)
         age = now - min(v.get("q", 0), v.get("t", 0))
-        if v.get("q") and v.get("t"):
-            ages.append(age)
-        if regular and symbol in ack and 0 <= age <= TTL:
+        if regular and symbol in ack and symbol in seen and v.get("q") and v.get("t") and 0 <= age <= TTL:
             fresh.add(symbol)
+    sent = set(state["sent"]) & selected if connected and state.get("sent") is not None else None
+    names = {}
+    try:
+        directory = lake.latest(db, "directory")
+        if directory:
+            names = _symbol_names(jobs.ROOT, directory["id"], directory["files"]["data"])
+    except (KeyError, TypeError, ValueError, OSError):
+        pass
+    rows = []
+    stale = []
+    for symbol in sorted(targets, key=lambda s: (s not in (held | orders) - fresh, s not in held, s)):
+        v = state.get("symbols", {}).get(symbol, {}) if connected else {}
+        stamp = min(v.get("q", 0), v.get("t", 0))
+        age = now - stamp if stamp else None
+        if regular and age is not None and age > TTL:
+            stale.append(symbol)
+        reason = (
+            "未启用或未授权" if not plan["enabled"] else "未计划" if symbol not in selected
+            else "非正常交易时段" if not regular else "连接中断" if not connected
+            else "停牌" if symbol in halted else "未确认" if symbol not in ack
+            else "行情过期" if symbol in stale else "未接收" if symbol not in seen
+            else "缺少双边报价" if not v.get("q") else "缺少成交" if not v.get("t")
+            else "有效" if symbol in fresh else "时钟异常"
+        )
+        rows.append(dict(symbol=symbol,name=names.get(symbol), reasons=plan.get("reasons", {}).get(symbol, []),
+                         planned=symbol in selected, sent=symbol in sent if sent is not None else None,
+                         confirmed=symbol in ack, received=symbol in seen, age_ms=age, status=reason,
+                         exposed=symbol in held or symbol in orders, valid=symbol in fresh,
+                         **{k:v.get(k) for k in ("q","t","trade","ask","bid","delay","write_ms","committed")},
+                         received_at=v.get("received")))
+    measured = regular and active and connected
+    observed = measured and bool(seen)
     samples = [
         [x for at, x in state.get(k, []) if 0 <= now - at <= 60000 and x >= 0]
-        for k in ("latencies", "commits")
+        for k in ("latencies", "commits", "end_to_end")
     ]
-    latency, commit = map(metrics.percentiles, samples)
+    latency, commit, end_to_end = map(metrics.percentiles, samples)
     last = state.get("last")
     silence = now - (last or state.get("started", now))
     if not plan["enabled"]:
@@ -88,13 +148,25 @@ def realtime(db, cfg, now):
         target=len(targets),
         limit=plan["limit"],
         selected=len(selected),
+        sent=len(sent) if sent is not None else None,
         confirmed=len(ack),
+        confirmed_ratio=fraction(len(ack),len(selected)) if connected else None,
+        receive_ratio=fraction(len(ack & seen),len(ack)) if measured else None,
+        unreceived=sorted(ack-seen) if measured else [],
+        stale=stale, symbols=rows, end_to_end=end_to_end,
+        max_latency=max(samples[0], default=None), last_received=last,
+        last_valid=max((min(row["q"],row["t"]) for row in rows if row["valid"]),default=None),
+        held_ratio=fraction(len(held & fresh),len(held)) if observed else None,
+        order_ratio=fraction(len(orders & fresh),len(orders)) if observed else None,
+        orders=len(orders), order_fresh=len(orders & fresh),
+        order_missing=sorted(orders - fresh) if regular else [],
+        eligible=len(targets-halted),
         received=len(seen),
         fresh=len(fresh),
         missing=sorted(targets - halted - fresh) if regular else [],
         halted=sorted(halted),
         ratio=fraction(len(fresh), len(targets - halted))
-        if regular and active and state
+        if observed
         else None,
         held=len(held),
         held_fresh=len(fresh & held),
@@ -102,11 +174,11 @@ def realtime(db, cfg, now):
         affected_accounts=sum(
             bool(set(symbols) - fresh) for symbols in plan.get("exposure", {}).values()
         )
-        if regular and active and state
+        if regular
         else None,
         unconfirmed=sorted(selected - ack),
         unplanned=sorted(targets - selected),
-        max_age_ms=max(ages, default=None),
+        max_age_ms=max((row["age_ms"] for row in rows if row["valid"]),default=None),
         age_limit_ms=TTL,
         reconnects=state.get("reconnects", 0) if today else None,
         errors=state.get("errors") if today else None,
@@ -125,7 +197,7 @@ def history(archive):
     if not archive or not archive.get("archive"):
         return []
     try:
-        return gov.windows(jobs.ROOT, archive["archive"], str(center.dates()[1]))
+        return gov.windows(jobs.ROOT, archive["archive"], str(center.dates()[1]), extended=True)
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
@@ -207,10 +279,18 @@ def _listing(root, uid, signature):
     ) if "etf" in table else set()
 
 
+@lru_cache(maxsize=2)
+def _symbol_names(root, uid, signature):
+    m=dict(id=uid, files={"data":signature})
+    table=pd.read_parquet(lake.partfile(root / "center",m,"data",True))
+    return dict(zip(table["symbol"],table["name"].fillna("").astype(str)))
+
+
 def quality(db, feed, cfg):
     rows = query(
         db,
-        """SELECT p.manifest,r.result,
+        """SELECT p.manifest,r.result,r.checked,
+        (SELECT MAX(e.stamp) FROM center_evaluations e WHERE e.kind='integrity' AND e.reference=p.id) AS verified_at,
         (SELECT e.evidence FROM center_evaluations e WHERE e.kind='integrity'
         AND e.reference=p.id ORDER BY e.stamp DESC LIMIT 1) AS verified
         FROM ("""
@@ -224,11 +304,14 @@ def quality(db, feed, cfg):
         )
     }
     archive, directory, push = None, None, None
+    from .center_monitor import asset_type
+    partitions = []
     checked = valid = total = quarantined = 0
     latest = None
     for row in rows:
         m = json.loads(row["manifest"])
         stream = m["stream"]
+        m["verified_at"]=row["verified_at"] or row["checked"]
         verified = json.loads(row["verified"] or row["result"] or "{}").get("verified")
         n = m["rows"]
         total += n
@@ -255,6 +338,15 @@ def quality(db, feed, cfg):
         )
         if not invalid:
             valid += m.get("full", n)
+        partitions.append(dict(stream=stream, part_id=m.get("id"), provider=m.get("provider"),
+            kind=asset_type(stream,m.get("op"),m.get("provider")), revision=m.get("revision"), updated=m["committed"],
+            first=m.get("first"),last=m.get("last"),total=n,valid=(0 if invalid else m.get("full",n)) if verified is not None else None,
+            verified=verified,verified_at=m["verified_at"], securities=m.get("securities"), expected=m.get("expected"),
+            status="待核验" if verified is None else "隔离" if invalid else blocked.get(stream,"已核验"),
+            critical=bool(m.get("contaminated") or m.get("leakage")),
+            checks={k:m[k] for k in ("identity_conflict","invalid_adjustment","invalid_price","leakage","contaminated",
+                "unresolved_conflicts","gaps","duplicates","unusual","invalid_volume","invalid_actions","rejected")
+                if isinstance(m.get(k),(int,float))}))
         if latest is None or latest < m["committed"]:
             latest = m["committed"]
         if stream == "archive":
@@ -304,9 +396,15 @@ def quality(db, feed, cfg):
             if k == "validation" and not independent:
                 reasons.append("缺少独立验证证据")
             if live and (
-                feed["ratio"] != 1 or feed["held_missing"] or not feed["connected"]
+                feed["ratio"] != 1 or feed["held_missing"] or feed["order_missing"] or not feed["connected"]
             ):
                 reasons.append("实时行情未满足要求")
+        if not live and part and part[1]:
+            from .center_rights import archive as require_rights
+            try:
+                require_rights(k)
+            except ValueError as exc:
+                reasons.append(str(exc))
         if required > ok:
             reasons.append("存在未解决的数据需求")
         if not pending:
@@ -321,6 +419,9 @@ def quality(db, feed, cfg):
                 key=k,
                 score=score,
                 minimum=minimum,
+                part_id=part[0].get("id") if part else None,
+                veto_count=None if pending else len(assessment["veto"]),
+                checked_at=part[0].get("verified_at") if part else None,
                 status=status,
                 ok=ok,
                 required=required,
@@ -341,6 +442,8 @@ def quality(db, feed, cfg):
     except (OSError, KeyError, ValueError, TypeError):
         stock["browse"] = {"error": "历史浏览目录校验失败"}
     return dict(
+        partitions=partitions,
+        supply=supply_checks(cfg),
         stock=stock,
         valid=valid if checked else None,
         total=total if rows else None,
@@ -352,6 +455,7 @@ def quality(db, feed, cfg):
             for k in (
                 "id",
                 "archive",
+                "committed",
                 "first",
                 "last",
                 "full",
@@ -404,8 +508,8 @@ def tasks(db, now):
         db,
         """SELECT COUNT(*) AS n FROM center_ingestion_events WHERE kind='task'
        AND state='done' AND stream LIKE 'bars/%/1Day/%' AND stream NOT LIKE '%/repair'
-       AND stream NOT LIKE '%/refresh' AND at_ms>=?""",
-        (now - 900000,),
+       AND stream NOT LIKE '%/refresh' AND at_ms BETWEEN ? AND ?""",
+        (now - 900000,now),
     )["n"]
     work["eta_s"] = (
         round(900 * (work["planned"] - work["done"]) / recent)
@@ -423,8 +527,8 @@ def tasks(db, now):
         count(CASE WHEN state IN ('ok','done') THEN 1 END) AS succeeded,
         count(CASE WHEN state IN ('locked','quarantine') THEN 1 END) AS stopped,
         count(CASE WHEN stream LIKE '%/repair' THEN 1 END) AS repairs
-        FROM center_ingestion_events WHERE kind='task' AND at_ms>=?""",
-        (now // 86400000 * 86400000,),
+        FROM center_ingestion_events WHERE kind='task' AND at_ms BETWEEN ? AND ?""",
+        (now // 86400000 * 86400000, now),
     )
     return dict(
         states=states,
@@ -445,25 +549,28 @@ def throughput(db, now):
         db,
         """SELECT SUM(added) AS added,SUM(revised) AS revised,SUM(duplicates) AS duplicates,
         SUM(rejected) AS rejected, count(*) AS batches, COUNT(added) AS measured
-        FROM center_ingestion_events WHERE kind='batch' AND at_ms>=?""",
-        (midnight,),
+        FROM center_ingestion_events WHERE kind='batch' AND at_ms BETWEEN ? AND ?""",
+        (midnight, now),
     )
     current = one(
         db,
-        """SELECT SUM(added+revised) AS written,SUM(received) AS received,
-        SUM(downloaded) AS downloaded, COUNT(*) AS events,
-        COUNT(CASE WHEN kind='batch' AND added IS NULL THEN 1 END) AS unknown
-        FROM center_ingestion_events WHERE at_ms>=?""",
-        (now - 60000,),
+        """SELECT SUM(CASE WHEN kind='batch' THEN added+revised END) AS written,
+        SUM(CASE WHEN kind='batch' THEN received END) AS received,
+        SUM(CASE WHEN kind='task' THEN downloaded END) AS downloaded,
+        COUNT(CASE WHEN kind='batch' THEN 1 END) AS batches,
+        COUNT(CASE WHEN kind='batch' THEN added+revised END) AS measured,
+        MAX(CASE WHEN kind='batch' THEN at_ms END) AS observed
+        FROM center_ingestion_events WHERE at_ms>? AND at_ms<=? AND kind IN ('task','batch')""",
+        (now - 60000, now),
     )
-    sampled = batch["batches"] or current["events"]
+    # Each channel must have its own evidence. A retry can download bytes without writing rows.
     batch = {k: int(v) if v is not None else None for k, v in batch.items()}
     batch.update(
-        rate=round(int(current["written"] or 0) / 60, 2)
-        if sampled and not current["unknown"]
-        else None,
-        rx=round(int(current["received"] or 0) / 60, 2) if sampled else None,
-        bytes_s=round(int(current["downloaded"] or 0) / 60) if sampled else None,
+        samples=int(current["measured"]), observed=current["observed"],
+        rate=round(int(current["written"]) / 60, 2)
+        if current["measured"] and current["measured"] == current["batches"] else None,
+        rx=round(int(current["received"]) / 60, 2) if current["received"] is not None else None,
+        bytes_s=round(int(current["downloaded"]) / 60, 2) if current["downloaded"] is not None else None,
     )
     return batch
 
@@ -484,16 +591,14 @@ def providers(db, now):
     for r in query(
         db,
         """SELECT provider,state,elapsed_ms,at_ms,detail FROM center_ingestion_events
-        WHERE kind='task' AND at_ms>=? ORDER BY at_ms DESC""",
-        (day * 86400000,),
+        WHERE kind='task' AND at_ms BETWEEN ? AND ? ORDER BY at_ms DESC""",
+        (day * 86400000, now),
     ):
         stats[r["provider"]].append(r)
     results = []
     for spec in gov.sources():
         p = spec["provider"]
         rows = stats[p]
-        if not (rows or p in vendors.LIMITS or spec["ready"]):
-            continue
         minute, limit = vendors.LIMITS.get(p, (None, None))
         success = [r for r in rows if r["state"] in ("done", "ok")]
         elapsed = metrics.percentiles(
@@ -505,6 +610,8 @@ def providers(db, now):
                 provider=p,
                 ready=spec["ready"],
                 authorized=spec["collect"],
+                assets=spec["assets"], expires=spec["expires"], permissions=[k for k,v in spec["uses"].items() if v],
+                free=spec["uses"].get("free"),
                 last_ok=success[0]["at_ms"] if success else None,
                 ok=len(success),
                 tasks=len(rows),
@@ -562,7 +669,11 @@ def incidents(db, now):
         db,
         "SELECT count(*) AS n FROM center_tasks WHERE state='running' AND key_id LIKE '%/repair'",
     )["n"]
+    repairs=one(db,"""SELECT count(*) AS n,count(CASE WHEN state IN ('done','ok') THEN 1 END) AS ok
+        FROM center_ingestion_events WHERE kind='task' AND stream LIKE '%/repair' AND at_ms>=?""",
+        (now//86400000*86400000,))
     return dict(
+        repair_rate=fraction(repairs["ok"],repairs["n"]),
         items=open_rows,
         counts=counts,
         effects=effects,

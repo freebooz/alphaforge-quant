@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {chartTheme} from "./chartTheme"
 import {ref,onMounted,onBeforeUnmount,watch} from 'vue'
 import {init,use,type ECharts} from 'echarts/core'
 import {BarChart,LineChart,ScatterChart} from 'echarts/charts'
@@ -10,12 +11,12 @@ const box=ref<HTMLElement>()
 let chart:ECharts|undefined, observer:ResizeObserver
 function draw(){
  if(!box.value?.clientWidth)return
- chart??=init(box.value)
+ chart??=init(box.value,chartTheme())
  chart.resize()
  const scatter=props.kind==='scatter'
  const line={lineStyle:{color:'#214675'}}
  const label={color:'#c3dafa',hideOverlap:true}
- chart.setOption({animation:false,color:['#39e6eb','#649aff','#eeb764','#8eadee','#7fd694'],
+ chart.setOption({animation:false,
   tooltip:{trigger:scatter?'item':'axis',confine:true,renderMode:'richText'},
   legend:{show:Object.keys(props.values).length<6,textStyle:{color:'#c3dafa'}},
   grid:{left:54,top:34,right:20,bottom:35},

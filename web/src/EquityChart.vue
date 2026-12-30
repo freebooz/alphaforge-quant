@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {chartTheme} from "./chartTheme"
 import {computed,onMounted,onBeforeUnmount,ref,watch} from "vue";
 import {init,use,type ECharts, graphic} from "echarts/core";
 import {LineChart} from "echarts/charts";
@@ -13,8 +14,8 @@ const box=ref<HTMLElement>();
 const range=ref(0),hidden=ref<string[]>([]);
 const dates=computed(()=>props.period.dates.slice(-range.value));
 const series=computed(()=>[
-  {key:props.focus||"ensemble",color:"#28f4ff"},
-  {key:"equal",color:"#2393ff"},{key:"spy",color:"#e0e6ff"}
+  {key:props.focus||"ensemble",color:"#28d5ff"},
+  {key:"equal",color:"#ffe29a"},{key:"spy",color:"#b59aff"}
 ].filter((s,i)=>!i||comparable(props.period,s.key)));
 function toggle(key:string){
   hidden.value=hidden.value.includes(key)?hidden.value.filter(k=>k!==key):
@@ -24,10 +25,10 @@ let chart:ECharts|undefined, observer:ResizeObserver;
 function draw(){
   if(!box.value?.clientWidth||!box.value.clientHeight)return;
   const entering = !chart && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  chart??=init(box.value);
+  chart??=init(box.value,chartTheme());
   chart.resize();
   const w=box.value.clientWidth, h=box.value.clientHeight;
-  const fontSize=w<550||h<200?11:w>1020?14:12;
+  const fontSize=w>1020?14:13;
   const line={lineStyle:{color:"#2e598f",type:"dashed"}};
   chart.setOption({
     animation:entering,animationDuration:520,animationEasing:"cubicOut",animationDurationUpdate:0,

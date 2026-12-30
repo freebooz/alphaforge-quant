@@ -68,7 +68,38 @@ def dates(maximum=False):
     ), today
 
 
+def reconcile_bls(db):
+    """Reclassify legacy failures only with matching immutable denial receipts."""
+    from . import center_official
+    from .data import load
+    folder=jobs.ROOT/"center/receipts"
+    for r in jobs.sql(db,"SELECT key_id FROM center_tasks WHERE provider='bls' AND state='retry' AND message='KeyError' AND owner='' AND lease=0").fetchall():
+        key=r["key_id"]
+        try:
+            receipt=load(folder/(digest(key.encode())+".json"))
+            sha=receipt["sha"]
+            if not isinstance(sha,str) or len(sha)!=64 or any(x not in "0123456789abcdef" for x in sha):
+                continue
+            blob=folder/sha
+            if blob.is_symlink() or lake.checksum(blob)!=sha:
+                continue
+            center_official.bls_series(load(blob),key)
+        except Wait as denied:
+            if denied.status==429:
+                jobs.sql(db,"""UPDATE center_tasks SET state='quota',message='BLS 每日请求额度已用尽，等待下一次调度'
+                     WHERE key_id=? AND owner='' AND lease=0 AND state='retry' AND message='KeyError'""",(key,))
+        except (OSError,KeyError,ValueError,TypeError):
+            continue
+
+
 def plan(db, cfg):
+    reconcile_bls(db)
+    # A newly configured source can resume locked tasks without changing a lease,
+    # a quota delay, an error retry or a quarantine decision.
+    for provider in sorted(vendors.allowed()):
+        jobs.sql(db, """UPDATE center_tasks SET state='queued',due=?,message=''
+            WHERE provider=? AND state='locked' AND owner='' AND lease=0
+            AND message='采集授权或接口配置不足'""", (time.time(), provider))
     first, today = dates(cfg["maximum"])
     for k in pub.URL:
         provider = pub.provider(k)
@@ -106,7 +137,7 @@ def plan(db, cfg):
             )
     queue(db, "archive", "local", dict(start=first), 3, DAY)
     # Wake only a previously missing local input. Never bypass quota or a lease.
-    if (jobs.ROOT / "history/latest.json").is_file():
+    if (jobs.ROOT / "history/latest.json").is_file() or center_rights.archive_download():
         jobs.sql(
             db,
             """UPDATE center_tasks SET state='queued',due=?,message=''
@@ -230,6 +261,7 @@ def configure(enabled, maximum=None, watch=None):
 def historical(
     db, symbol, start, end, priority=6, frame="1Day", exclude=(), mode="backfill"
 ):
+    added=0
     # Venue-limited IEX is never substituted for consolidated data. Store each feed separately.
     for provider, feed in (
         ("alpaca", "iex"),
@@ -245,7 +277,7 @@ def historical(
         key = f"bars/{provider}/{symbol}/{frame}/{start}/{end}" + (
             "" if mode == "backfill" else "/" + mode
         )
-        queue(
+        added+=queue(
             db,
             key,
             provider,
@@ -260,6 +292,7 @@ def historical(
             ),
             priority,
         )
+    return added
 
 
 def expand(db, cfg, p):
@@ -533,6 +566,8 @@ def follow(db, t, p, m):
 
 def execute(task):
     from .center_metrics import record, millis
+    from .collector_io import measure_requests
+    requests_seen = []
     started = millis()
     key = task["key_id"]
     p = json.loads(task["payload"])
@@ -557,7 +592,8 @@ def execute(task):
                 from .history import history
 
                 history(jobs.ROOT)
-            m, used = lake.process(root, key, provider, p, prior)
+            with measure_requests() as requests_seen:
+                m, used = lake.process(root, key, provider, p, prior)
         state = "ok" if task["interval_s"] else "done"
         msg = f"{m['rows']} 条" if m else f"{position}/{count} 个代码"
         attempts = 0
@@ -584,8 +620,13 @@ def execute(task):
                 delay = max(delay, DAY)
             if exc.status == 429:
                 state = "quota"
+                msg = "BLS 每日请求额度已用尽，等待下一次调度" if provider=="bls" else "HTTP 429 · 来源限流，等待额度恢复"
+        elif isinstance(exc, KeyError):
+            msg="数据源返回字段缺失，请检查字段映射"
+            state="quarantine"
         elif isinstance(exc, ValueError):
             state = "quarantine"
+            msg = str(exc) if provider=="bls" and str(exc).startswith("BLS ") else "数据结构或内容未通过核验，请检查来源回执"
         log.warning("collection %s %s", key, msg)
     with jobs.connect() as db:
         if not jobs.sql(
@@ -610,6 +651,8 @@ def execute(task):
                 "UPDATE center_tasks SET due=?,state='quota' WHERE provider=? AND owner='' AND due<? AND state<>'done'",
                 (time.time() + delay, provider, time.time() + delay),
             )
+        for status, ms in requests_seen:
+            record(db, provider, key, "http", status, elapsed=ms)
         record(db, provider, key, "task", state, elapsed=max(0, millis() - started),
                downloaded=used, detail={"attempt": attempts, "message": msg,
                "mode": p.get("mode"), "repair": bool(p.get("mode") == "repair" or (m and m.get("rebuilt_from")))})

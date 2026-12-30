@@ -6,13 +6,21 @@ assert(base.hostname==='127.0.0.1' && process.env.AFQ_RUNTIME_TEST==='isolated')
 const browser=await chromium.launch({headless:true,...(process.env.AFQ_CHROME?{executablePath:process.env.AFQ_CHROME}:{channel:'chrome'})})
 try {
  const page=await browser.newPage({locale:'zh-CN'})
+ // An empty archive must not trigger a request for a made-up default symbol.
+ const emptySeries=[]
+ page.on('request',req=>{if(req.url().includes('/center/browser/series?'))emptySeries.push(req.url())})
  const errors=[]
  page.on('pageerror', e=>errors.push(e.message))
  page.on('response',r=>{if(r.status()>=400 && r.url().includes('/api/v1/'))errors.push([r.url(),r.status()])})
  page.setDefaultTimeout(20000)
  const by=(role,name)=>page.getByRole(role,{name,exact:true})
  const click=name=>by('button',name).click()
- const open=async id=>{await page.goto(base+'#/'+id);await page.locator(id==='overview'?'.system-overview':['runtime','schedule','trade-control'].includes(id)?'.rc-board':'.af-menu [aria-current=page]').waitFor()}
+ const open=async id=>{
+  await page.goto(base+'#/'+id)
+  if(id==='overview')await page.locator('.system-overview').waitFor()
+  else if(['runtime','schedule','trade-control'].includes(id))await page.locator('.rc-board').waitFor()
+  else await page.locator(`.af-menu [data-page="${id}"][aria-current=page]`).waitFor({state:'attached'})
+ }
  async function inspect(selector){
   const result=await page.locator(selector).evaluate(el=>{
    const cells=[...el.querySelectorAll('th,td')]
@@ -52,7 +60,7 @@ try {
   if(process.env.AFQ_RUNTIME_PREVIEW)await page.screenshot({path:process.env.AFQ_RUNTIME_PREVIEW+'-'+width+'.png'})
   await page.locator('.rc-board button.link').first().click()
   await page.locator('.rc-drawer input').first().waitFor()
-  await page.locator('dialog').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)))
+  await page.locator('dialog.drawer[open]').evaluate(el=>Promise.all(el.getAnimations({subtree:true}).map(a=>a.finished)))
   assert(await page.locator('.rc-drawer').evaluate(el=>el.getBoundingClientRect().right<=innerWidth+1))
   await page.keyboard.press('Escape')
   await page.locator('.rc-drawer').waitFor({state:'detached'})
@@ -75,8 +83,9 @@ try {
  await click('紧急停止')
  await page.locator('.rc-gate.frozen').waitFor()
  await open('overview')
- assert.equal(await page.locator('button,input,select,summary,.rc-board,.rc-bar').count(),0)
- await page.locator('.market-bar a[href="#/runtime"]').click()
+ assert.equal(await page.locator('main.overview button,main.overview input,main.overview select,.system-overview summary,.rc-board,.rc-bar,[role=switch]').count(),0)
+ await page.locator('header .dq-centers [data-center=panel]').click()
+ await page.locator('#workspace-navigation [data-page=runtime]').click()
  await page.locator('[role=switch][data-unit=simulation]').waitFor()
  await inspect('.rc-board')
  assert.equal(await page.locator('.rc-board h1').innerText(),'控制面板')
@@ -98,15 +107,17 @@ try {
  // Walk every registered destination, including center landing pages.
  await page.setViewportSize({width:1440,height:920})
  const routes=await page.locator('.af-menu [data-page]').evaluateAll(nodes=>nodes.map(n=>n.dataset.page))
- assert.equal(new Set(routes).size,31)
+ assert.equal(new Set(routes).size,32)
  assert(routes.includes('portfolio'))
  for(const width of [1440,390]){
  await page.setViewportSize({width,height:920})
  for(const id of routes){
   await open(id)
-  await page.waitForFunction(id=>location.hash==='#/'+id && (id==='overview'||document.querySelector('.af-menu [aria-current=page]')),id)
+  // A selection may add query parameters, without changing the active page.
+  assert.equal(new URL(page.url()).hash.split('?')[0],'#/'+id)
+  assert.equal(await page.locator('.af-menu [aria-current=page]').getAttribute('data-page'),id)
   if(['runtime','schedule','trade-control'].includes(id))await page.locator('.rc-stage h1').waitFor()
-  else if(id.endsWith('-center'))await page.locator('.module-center h1, .model-heading h1, .sim .top h2, [data-testid=validation-dashboard] h1').first().waitFor()
+  else if(id.endsWith('-center'))await page.locator('.module-center h1, .model-heading h1, .sim .top h1, [data-testid=validation-dashboard] h1').first().waitFor()
   await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))))
   await page.waitForFunction(id=>id==='runtime'?!!document.querySelector('.rc-board'):!document.querySelector('.rc-board'),id)
   if(id!=='runtime')assert.equal(await page.locator('.rc-bar,.rc-stage,.rc-switch,.autonomous .controls').count(),0,id)
@@ -114,7 +125,7 @@ try {
    const root=getComputedStyle(document.documentElement)
    const canvas=root.getPropertyValue('--canvas').trim()
    const mismatches=[]
-   if(canvas!=='#020e22'||getComputedStyle(document.body).backgroundColor!=='rgb(2, 14, 34)')mismatches.push('canvas')
+   if(canvas!=='#00142f'||getComputedStyle(document.body).backgroundColor!=='rgb(0, 20, 47)')mismatches.push('canvas')
    for(const el of document.querySelectorAll('.card,.scroll th,input,select,.terminal-bar,.rc-bar')){
     if(!el.offsetWidth) continue
     const style=getComputedStyle(el)
@@ -137,8 +148,14 @@ try {
   if(req.url().endsWith('/workbench'))return route.fulfill({json:{...bench,role:'viewer'}})
   return route.continue()
  })
+ await page.route('**/health/ready',route=>route.fulfill({json:{
+  ready:true,live_trading:false,environment:'paper',login_required:true,local_login:false
+ }}))
  await page.goto(base+'#/runtime')
  await page.reload()
+ await page.locator('#af-user').fill('viewer')
+ await page.locator('#af-password').fill('isolated-viewer-fixture')
+ await page.locator('button[type=submit]').click()
  await page.locator('.rc-board').getByText('当前身份仅可查看运行配置').waitFor()
  assert.equal(await page.locator('.rc-bar .rc-danger,.rc-board [role=switch]:enabled,.rc-config select').count(),0)
  for(const [name,container,mutation] of [
@@ -150,6 +167,11 @@ try {
   await page.locator(container).first().waitFor()
   assert.equal(await by('button',mutation).count(),0,mutation)
  }
+ assert.equal(await page.locator('[data-testid=center] .collection-actions').count(),0)
+ for(const action of ['申请补采','申请复核','巡检分区并同步需求','校验关注列表并生成研究快照']){
+  assert.equal(await by('button',action).count(),0,action)
+ }
+ assert.deepEqual(emptySeries,[])
  assert.deepEqual(writes,[])
  assert.deepEqual(errors,[])
  console.log('Viewer role renders read-only controls. Runtime UI passed')

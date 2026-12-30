@@ -13,6 +13,7 @@ export const labels: Record<string,string> = {
   history:'历史研究',pending:'待日结',normal:'正常',frozen:'冻结',warning:'预警',suspended:'暂停新增',
   retiring:'退出中', running:'运行中',paused:'已暂停',queued:'排队中',
   awaiting_cost:'等待费用凭据',approved:'通过观察',rejected:'未通过',rollback:'回退',promote:'版本切换',
+  EXPIRING:'准入即将到期',done:'已完成',
   research:'发起研究',failed:'研究失败',expired:'研究过期',deferred:'暂缓',observing:'配对观察',diagnostic:'历史诊断'
 }
 export type Value = number|null|undefined
@@ -42,11 +43,14 @@ export interface Detail {
 }
 export interface Snapshot {
   as_of:string; period:number; environment:Environment; window:number
+  evidence:{research:{stamped:string;day:string|null}|null;forward:{stamped:string;day:string|null}|null;paper:{day:string}|null}
   objects:Observation[]; selected:Observation|null; detail:Detail
-  summary:{active:number; running:number; queued:number; approved:number; pending:number; observing:number
+  summary:{active:number; running:number; queued:number; paused:number; failed_24h:number; last_success:string|null
+    approved:number; pending:number; observing:number
     alert_count:number; stages:Record<string,number>; study_count:number
     oos:{passed:number; total:number; rate:number|null; elapsed:number; failures:[string,number][]; versions:string[]}}
   tasks:{id:string; state:string; note:string; elapsed:number; changed:string; sid:string}[]
+  recent_failures:{id:string; state:string; note:string; elapsed:number; changed:string; sid:string}[]
   catalog:{code:string;name:string;revision:number;id:string;enabled:boolean;stamp:string}[]
   alerts:{id:string;env:string;state:string;reason:string;version?:string;day?:string}[]
   rules:{milestones:number[];periods:number;pair_days:number;minimum_gain:number}
@@ -60,8 +64,13 @@ export const progress=(o:Observation)=>o.required?o.sessions+' / '+o.required:
   o.env==='observe'&&o.candidate?o.pair_days+' 日配对':o.sessions+' 日'
 export const basis=(o:Observation)=>historical(o.env)?'全段 · 买入持有':
   o.env==='forward'?'全段 · 等权':o.env==='paper'?'近 30 日':'近 60 日 · 市场'
-export const target=(o:Observation)=>historical(o.env)?'#/strategy?study='+o.id:
-  o.env==='observe'||o.env==='rehearsal'?'#/portfolio?book='+o.id:o.env==='paper'?'#/account':'#/shadow'
+export function target(o:Observation){
+  const id=encodeURIComponent(o.id)
+  if(historical(o.env))return '#/strategy?study='+id
+  if(o.env==='observe'||o.env==='rehearsal')return '#/portfolio?book='+id
+  if(o.env==='paper')return '#/account?run='+id+'&account='+encodeURIComponent(o.account||'')
+  return '#/shadow?run='+id
+}
 
 export function risks(d:Detail){
   const m=d.metrics

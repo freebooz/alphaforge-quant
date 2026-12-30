@@ -1,8 +1,10 @@
 """Read-only queue and monitoring views. No model inference on the polling path."""
 
 import json
+import math
 import time
 from datetime import datetime, timedelta, timezone
+from statistics import median
 
 from . import jobs, monitor, runtime_control, resources
 from .data import utc
@@ -27,15 +29,58 @@ def epoch_history(db, job, attempt, limit=800):
     )
 
 
+def network_tail(epochs):
+    """Only adjacent epochs in the latest fold/network form a useful trend."""
+    start = len(epochs) - 1
+    while start > 0:
+        left, right = epochs[start - 1], epochs[start]
+        if (
+            any(left.get(k) != right.get(k) for k in ("fold", "network", "device", "epochs"))
+            or left["step"] + 1 != right["step"]
+            or left["epoch"] + 1 != right["epoch"]
+        ):
+            break
+        start -= 1
+    return epochs[start:]
+
+
+def network_pace(epochs):
+    """Estimate only the remaining scheduled epochs, not the whole job."""
+    last = epochs[-1]
+    window = epochs[-5:]
+    times = [e.get("seconds") for e in window]
+    if not all(isinstance(t, (int, float)) and math.isfinite(t) and t > 0 for t in times):
+        return None
+    typical = median(times)
+    rates = [e.get("samples_per_second") for e in window]
+    throughput = None
+    if all(isinstance(r, (int, float)) and math.isfinite(r) and r >= 0 for r in rates):
+        throughput = sum(r * t for r, t in zip(rates, times)) / sum(times)
+    stopped = last.get("patience") is not None and last["wait"] >= last["patience"]
+    left = 0 if stopped else max(0, last["epochs"] - last["epoch"])
+    return dict(
+        window=len(window), seconds=typical, samples_per_second=throughput,
+        remaining=left * typical, early_stop=stopped and last["epoch"] < last["epochs"],
+    )
+
+
 def live():
     now = time.time()
+    cutoff = datetime.fromtimestamp(now - 86400, timezone.utc).isoformat()
     device = resources.status(jobs.ROOT)
     age = max(0, round(now - device["time"])) if device.get("time") else None
     with jobs.connect() as db:
-        counts = {
-            r["state"]: r["n"]
-            for r in sql(db, "SELECT state,count(*) AS n FROM jobs GROUP BY state")
-        }
+        # State changes reset updated_at, including a paused job being requeued.
+        groups = {r["state"]: r for r in sql(
+            db,
+            """SELECT state,count(*) AS n,min(updated_at) AS oldest,
+               count(CASE WHEN updated_at>=? THEN 1 END) AS recent,
+               count(CASE WHEN lease>? THEN 1 END) AS leased
+               FROM jobs GROUP BY state""",
+            (cutoff, now),
+        )}
+        counts = {state: r["n"] for state, r in groups.items()}
+        recent = {s: groups[s]["recent"] if s in groups else 0 for s in ("done", "failed")}
         row = sql(
             db,
             """SELECT id,note,updated_at,owner,lease FROM jobs
@@ -43,33 +88,51 @@ def live():
         ).fetchone()
         latest = sql(
             db,
-            """SELECT state,note FROM jobs
-            WHERE state IN ('done','failed') ORDER BY updated_at DESC LIMIT 1""",
+            """SELECT id,state,note,updated_at FROM jobs
+            WHERE state IN ('done','failed') ORDER BY updated_at DESC,id DESC LIMIT 1""",
         ).fetchone()
         task = None
         if row:
             attempts = sql(
                 db,
-                """SELECT count(*) AS n,max(started_at) AS started
+                """SELECT count(*) AS n,max(CASE WHEN run_id=? THEN started_at END) AS started
                 FROM trial_attempts WHERE job_id=?""",
-                (row["id"],),
+                (row["owner"], row["id"]),
             ).fetchone()
             # The chart only needs the current network. Training accepts at most 50 epochs.
-            epochs = epoch_history(db, row["id"], row["owner"], limit=50)
+            epochs = network_tail(epoch_history(db, row["id"], row["owner"], limit=50))
+            expired = row["lease"] <= now
+            training = bool(not expired and epochs and epochs[-1]["at"] == row["updated_at"])
             task = dict(
                 id=row["id"],
                 note=row["note"],
                 started=attempts["started"],
                 updated=row["updated_at"],
-                expired=row["lease"] < now,
+                expired=expired,
                 retries=max(0, attempts["n"] - 1),
                 epochs=epochs,
-                training=bool(epochs and epochs[-1]["at"] == row["updated_at"]),
+                training=training,
+                pace=network_pace(epochs) if training else None,
             )
         plan = sql(db, "SELECT enabled,body,note FROM automation WHERE id=1").fetchone()
         cfg = json.loads(plan["body"]) if plan else {}
         allowed = runtime_control.allowed(db, "training")
     alerts = []
+    due, overdue, backlog = None, False, None
+    if plan and plan["enabled"]:
+        from .automation import market_backlog
+        try:
+            backlog = market_backlog(cfg)
+            due, overdue = backlog["next_day"], backlog["missing"]
+            if backlog["state"] == "证据冲突":
+                alerts.append(f"行情证据冲突 · {due} · 请独立复核后再推进")
+            elif backlog["missing_days"]:
+                if backlog.get("prices_complete"):
+                    alerts.append(f"行情逾期 · 量价已补齐至 {backlog['through']} · {backlog['missing_days']} 日待补完整证据")
+                else:
+                    alerts.append(f"行情逾期 · 最近 {cfg['day']} · 缺少 {backlog['first_missing']} 起共 {backlog['missing_days']} 个交易日")
+        except (ValueError, KeyError, IndexError, TypeError):
+            alerts.append("自动计划的行情日期无法核验")
     if task and task["expired"]:
         alerts.append("训练租约已过期，请检查任务恢复状态")
     if (
@@ -84,12 +147,20 @@ def live():
         as_of=utc(),
         task=task,
         counts=counts,
+        running=groups["running"]["leased"] if "running" in groups else 0,
+        queued_since=groups["queued"]["oldest"] if "queued" in groups else None,
+        recent=recent,
+        last_result=(dict(id=latest["id"], state=latest["state"], at=latest["updated_at"])
+                     if latest else None),
         allowed=allowed,
         enabled=bool(plan and plan["enabled"]),
         configured=bool(plan),
         note=plan["note"] if plan else "尚未绑定自动计划",
         triggers=cfg.get("trigger", []),
         day=cfg.get("day"),
+        next_day=due,
+        missing=overdue,
+        backlog=backlog,
         fresh=max(0, cfg.get("count", 0) - max(0, cfg.get("submitted", 0))),
         every=cfg.get("every"),
         device=device,
@@ -115,8 +186,8 @@ def efficiency(db, cfg):
         )
         auto = sql(
             db,
-            """SELECT count(*) AS n FROM trial_attempts t JOIN jobs j
-            ON j.id=t.job_id WHERE j.job_key LIKE 'auto-%' AND t.started_at>=?""",
+            """SELECT count(*) AS n FROM jobs
+            WHERE job_key LIKE 'auto-%' AND created_at>=?""",
             (since,),
         ).fetchone()["n"]
         windows.append(dict(days=days, automatic=auto, **totals))
@@ -161,6 +232,8 @@ def efficiency(db, cfg):
     return dict(
         windows=windows,
         states=states,
+        registered=sum(states.values()),
+        passed=sum(states.get(s, 0) for s in ("validated", "shadow", "paper")),
         reviews=reviews,
         warnings=warnings,
         monitored_run=cfg.get("monitor_run"),

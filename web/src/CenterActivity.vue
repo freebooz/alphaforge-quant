@@ -5,7 +5,8 @@ import {attention,destinations,tradeNames} from './runtime'
 import {when} from './research'
 import Icon from './Icon.vue'
 
-const props=defineProps<{icon:string}>()
+import {issueText} from './dataNav'
+const props=defineProps<{icon:string;readOnly?:boolean}>()
 const {snapshot:s,status,connect}=useActivity()
 const rows=computed(()=>members(s.value,props.icon))
 const lead=computed(()=>primary(rows.value))
@@ -38,7 +39,7 @@ const labels:Record<string,string>={ok:'已完成',done:'已完成',queued:'排�
    <span class="ca-title"><Icon name="signal"/>运行动态</span>
    <span class="ca-state" :class="{warn:stale||lead&&attention(lead)}">{{stale?(s?'数据已过期':status):lead?.state}}</span>
    <span v-if="s" class="ca-count">{{summary(s,icon)}}</span>
-   <span class="ca-note" :title="note">{{s?note:'正在等待服务端运行快照'}}</span>
+   <span class="ca-note" :title="issueText(note)">{{s?issueText(note):'正在等待服务端运行快照'}}</span>
    <span v-if="s" class="ca-heart" :title="'服务采样 '+when(s.observed)">{{worker}}</span>
    <span class="ca-toggle">明细 <Icon name="right"/></span>
   </summary>
@@ -49,25 +50,25 @@ const labels:Record<string,string>={ok:'已完成',done:'已完成',queued:'排�
     <a v-for="c in rows" :key="c.key" class="ca-row" :href="'#/'+destinations[c.key]">
      <strong>{{c.name}}</strong><span :class="{warn:attention(c)}">{{c.state}}</span>
      <span>{{c.key==='simulation'?'监控':'运行'}} {{c.running}} · 排队 {{c.waiting}} <template v-if="c.progress!=null">· {{c.progress}}%</template></span>
-     <small>{{c.task||'暂无任务'}} {{c.note}} {{c.stamp?when(c.stamp):''}}</small>
+     <small>{{c.task||'暂无任务'}} {{issueText(c.note)}} {{c.stamp?when(c.stamp):''}}</small>
     </a>
    </div>
    <div>
     <div class="ca-heading">最近动态<span>本地时间</span></div>
     <div class="ca-row" v-for="(e,i) in events" :key="i">
       <time>{{when(e.at)}}</time><strong>{{e.name}}</strong><span>{{labels[e.state]||e.state}}</span>
-      <small v-if="e.note">{{e.note}}</small>
+      <small v-if="e.note">{{issueText(e.note)}}</small>
     </div>
     <p v-if="!events.length">该中心暂无运行记录。任务状态变化后会在这里显示。</p>
    </div>
   </div>
  </details>
- <div v-if="status==='重连中'" class="ca-warning" role="status">运行推送已中断，正在重连。<button class="plain" type="button" @click="connect">立即重连</button></div>
+ <div v-if="status==='重连中'" class="ca-warning" role="status">运行推送已中断，正在重连。<button v-if="!props.readOnly" class="plain" type="button" @click="connect">立即重连</button></div>
 </section>
 </template>
 <style scoped>
-.center-activity{color:var(--dq-text-secondary);background:var(--dq-bg-card);margin:0 var(--gutter) var(--gap);border:1px solid var(--dq-border-card);border-radius:var(--dq-radius-md);font-size:var(--dq-small);font-variant-numeric:tabular-nums}
-.center-activity summary{display:flex;align-items:center;gap:14px;padding:10px 15px;cursor:pointer;list-style:none;min-height:44px}
+.center-activity{color:var(--dq-text-secondary);background:var(--dq-bg-card);margin:0 var(--gutter) var(--gap);border:0;border-radius:var(--dq-radius-md);font-size:var(--dq-small);font-variant-numeric:tabular-nums}
+.center-activity summary{display:flex;align-items:center;gap:14px;padding:5px var(--dq-card-padding);cursor:pointer;list-style:none;min-height:32px}
 .center-activity summary::-webkit-details-marker{display:none}
 .center-activity summary:hover,.ca-row:is(a):hover{background:var(--dq-bg-table-hover)}
 .ca-title,.ca-toggle,.ca-heading,.ca-warning{display:flex;align-items:center;gap:6px}
@@ -80,7 +81,7 @@ const labels:Record<string,string>={ok:'已完成',done:'已完成',queued:'排�
 .ca-heading span{font-weight:400}
 .ca-title .icon,.ca-toggle .icon{width:16px;height:16px}
 details[open] .ca-toggle .icon{transform:rotate(90deg)}
-.ca-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:12px 16px;border-top:1px solid var(--dq-border-card)}
+.ca-content{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;padding:10px 16px}
 .ca-row,.ca-heading{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 10px;padding:8px 0;overflow-wrap:anywhere}
 .ca-row{border-top:1px solid var(--dq-border-card);color:inherit;text-decoration:none}
 .ca-row small{flex-basis:100%;font-size:inherit}
@@ -94,10 +95,10 @@ details[open] .ca-toggle .icon{transform:rotate(90deg)}
 }
 @media(max-width:730px){
  .ca-content{grid-template-columns:minmax(0,1fr);gap:12px}
- .center-activity summary{grid-template-columns:auto 1fr auto;padding:9px 10px;gap:6px}
+ .center-activity summary{grid-template-columns:auto 1fr auto;padding:8px 10px;gap:4px 8px}
  .ca-toggle{grid-column:3}
  .ca-count{grid-column:1/4;grid-row:2}
- .ca-note{grid-column:1/4;grid-row:3;white-space:normal;overflow-wrap:anywhere}
- .ca-heart{grid-column:1/4;grid-row:4;justify-self:start}
+ .ca-note,.ca-heart{display:none}
+ details[open] .ca-note,details[open] .ca-heart,.warn~.ca-note{display:block;grid-column:1/4;grid-row:auto;justify-self:start;white-space:normal;overflow-wrap:anywhere}
 }
 </style>

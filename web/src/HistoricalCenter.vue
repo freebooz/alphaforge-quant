@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {onKpi} from "./workspaceActivity"
 import { timeNo } from "./display"
 import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
 import { type Api, states, money, pct } from "./research";
@@ -114,7 +115,7 @@ const periods: Record<string, string> = {
   max: "最大历史",
   custom: "自定义",
 };
-let timer: number | undefined;
+
 async function guard(fn: () => Promise<void>) {
   if (busy.value) return;
   busy.value = true;
@@ -182,15 +183,10 @@ async function control(id: string, action: string) {
 }
 onMounted(() => {
   guard(reload);
-  timer = window.setInterval(() => {
-    if (
-      !open.value &&
-      dashboard.value?.runs.some((t) => ["queued", "running"].includes(t.state))
-    )
-      guard(reload);
-  }, 3500);
+
 });
-onBeforeUnmount(() => clearInterval(timer));
+
+onKpi(['backtest'],()=>{if(!open.value)return guard(reload)})
 </script>
 <template>
   <section class="card" data-testid="historical">
@@ -257,7 +253,7 @@ onBeforeUnmount(() => clearInterval(timer));
                 {{ t.config.strategies.length }} 项
               </td>
               <td>{{ t.plan.requested.join(" — ") }}</td>
-              <td>{{ money(t.config.capital) }}</td>
+              <td class="af-number">{{ money(t.config.capital) }}</td>
               <td>{{ t.progress }}%</td>
               <td>{{ states[t.state] }}</td>
               <td :title="t.checkpoints.join('、')">

@@ -37,17 +37,20 @@ try {
   };
   const navigate = async (id) => {
     const menu = page.locator("#workspace-navigation");
-    if (page.viewportSize().width <= 900)
-      await page.getByRole("button", { name: "中心菜单" }).click();
-    const expand = menu.getByRole("button", { name: "展开全部", exact: true });
-    if (await expand.isVisible()) await expand.click();
     const destination = menu.locator('[data-page="' + id + '"]');
+    const group = await destination.evaluate(b => b.parentElement.dataset.group);
+    if (group === "grid") {
+      await page.locator(".dq-centers a").click();
+      await page.locator(".system-overview").waitFor();
+      return;
+    }
+    await page.locator('.dq-centers [data-center="' + group + '"]').click();
     const label = await destination.getAttribute("aria-label");
     await destination.click();
     await page.waitForURL("**/#/" + id);
     await page.locator("dialog[open]").waitFor({ state: "hidden" });
     if (id !== "overview")
-      await page.locator(".title h1, .module-center h1, .model-heading h1, .sim .top h2, [data-testid=validation-dashboard] h1, .rc-stage h1").filter({ hasText: label }).waitFor();
+      await page.locator(".title h1, .module-center h1, .model-heading h1, .sim .top h1, [data-testid=validation-dashboard] h1, .rc-stage h1").filter({ hasText: label }).waitFor();
   };
   const calls = new Set();
   const track = (r) => r.url().includes("/api/v1/");
@@ -176,6 +179,7 @@ try {
       .fill("工程验收样例" + "独立隔离测试".repeat(13));
     await page.getByLabel("已获本地研究授权").check();
     await text("导入并校验").click();
+    await text("可用快照").click();
     await text("取消选择").waitFor();
     await text("配置实验").click();
     await page.getByLabel("训练轮数").fill("1");
@@ -209,10 +213,10 @@ try {
   const routes = await page
     .locator(".af-menu [data-page]")
     .evaluateAll((nodes) => nodes.map((n) => n.dataset.page));
-  assert.equal(new Set(routes).size, 31);
+  assert.equal(new Set(routes).size, 32);
   assert.equal(routes.length, new Set(routes).size);
   assert(routes.includes("runtime") && !routes.includes("schedule") && !routes.includes("trade-control"));
-  assert.equal(await page.locator(".af-menu .dq-group").count(), 5);
+  assert.equal(await page.locator(".dq-centers [data-center]").count(), 5);
   const auto = await get("/api/v1/automation");
   assert.equal(auto.live_trading, false);
   let rejected = false;
@@ -244,6 +248,7 @@ try {
         await page.getByLabel("评估区间").selectOption("paper");
         await text("增量候选 · 校准").waitFor();
       }
+      if (id === "market") await page.locator('.db-tabs a[href*="tab=pool"]').click();
       if (id === "market" && (await text("查询当日资格").count())) {
         await text("查询当日资格").click();
         await page.getByTestId("eligibility").waitFor();
@@ -263,6 +268,7 @@ try {
           await rendered("center "+title);
         }
         if (process.env.AFQ_COLD_CSV) {
+          await text("可用快照").click();
           const source = page.getByTitle(
             "工程验收样例" + "独立隔离测试".repeat(13),
           );
@@ -290,6 +296,7 @@ try {
         await rendered("read-only portfolio");
       }
       if (id === "quality") {
+        await page.locator('.db-tabs a[href*="tab=checks"]').click();
         await text("跨市场日线分区").waitFor();
         const archive = page.getByTitle("核对该来源的交易日").first();
         if (await archive.count()) {

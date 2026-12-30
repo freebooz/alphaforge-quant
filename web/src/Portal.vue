@@ -8,7 +8,6 @@ import { centers, legacyPage, pageIcon, shortcuts } from "./centers"
 import {members,primary,provideActivity,summary,clock} from "./workspaceActivity"
 import {attention} from "./runtime"
 import { pages, roles, type Workbench } from "./research"
-import crystalSheet from "./brand/center-crystal.png"
 import "./portal.css"
 
 const Workspace = defineAsyncComponent(() => import("./App.vue"))
@@ -17,14 +16,6 @@ const busy = ref(true), ready = ref(false), dev = ref(false), error = ref("")
 const localLogin = ref(false)
 const environment = ref(""), role = ref<Workbench["role"]>()
 const destination = ref(""), title = ref<HTMLElement>()
-const useLineIcons = ref(false)
-// Pick the corresponding crystal from the original 4 × 2 icon sheet.
-const crystals: Record<string, number> = {data:0, model:2, chart:3, wallet:6, panel:7}
-function crystalPosition(icon:string) {
-  const slot = crystals[icon]
-  return {"--sheet-x":(slot%4+.5)*-25+"%", "--sheet-y":slot<4?"-25%":"-75%"}
-}
-
 let active: AbortController | undefined
 let credential = ""
 const {snapshot,status}=provideActivity(role,()=>credential,()=>reset(true))
@@ -123,6 +114,9 @@ async function signIn() {
     role.value = user.role
     password.value = ""
     show.value = false
+    if (!route() && location.hash !== "#/centers") {
+      history.replaceState(null, "", "#/" + centers[0].items[0][0])
+    }
     syncRoute()
   } catch (e) {
     if (local) revoke(token)
@@ -186,7 +180,7 @@ onBeforeUnmount(() => {
     <div class="af-field">
      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3M12 14v3"/></svg>
      <input id="af-password" v-model="password" :type="show?'text':'password'" autocomplete="current-password" :required="ready && !dev" :disabled="!ready || dev || busy" :placeholder="dev ? '本机开发环境无需密码' : localLogin ? '请输入密码' : '请输入访问令牌'"/>
-     <button class="af-eye" :disabled="dev || !ready" type="button" :aria-label="show?'隐藏密码':'显示密码'" @click="show=!show">
+     <button class="af-eye" :title="show?'隐藏密码':'显示密码'" :disabled="dev || !ready" type="button" :aria-label="show?'隐藏密码':'显示密码'" @click="show=!show">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3.4"/><path v-if="!show" d="M3 3l18 18"/></svg>
      </button>
     </div>
@@ -213,10 +207,7 @@ onBeforeUnmount(() => {
     <section v-for="(group,index) in centers" :key="group.items[0][0]" class="af-center" :aria-label="group.label">
      <a class="af-center-entry" :href="'#/'+group.items[0][0]" :aria-label="group.label">
       <span class="af-tilehead" aria-hidden="true">
-       <span class="af-symbol" :style="crystalPosition(group.icon)">
-        <img v-if="!useLineIcons" :src="crystalSheet" alt="" draggable="false" @error="useLineIcons=true"/>
-        <Icon v-else :name="group.icon"/>
-       </span>
+       <span class="af-symbol"><Icon :name="group.icon"/></span>
        <span class="af-sequence">{{String(index+1).padStart(2,"0")}}</span>
       </span>
       <strong>{{group.label}}<Icon name="arrow"/></strong>

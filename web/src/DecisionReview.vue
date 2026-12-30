@@ -103,7 +103,7 @@ async function send(action: string, description: string) {
 <template>
   <section class="card">
     <div class="top">
-      <h2>{{ page === "risk" ? "模拟交易风险状态" : "策略审核记录" }}</h2>
+      <h2>{{ page === "risk" ? "全局风险与实验账户" : "策略审核记录" }}</h2>
       <span class="badge">{{ roles[bench.role] }}</span>
     </div>
     <p v-if="error" class="alert" role="alert">{{ error }}</p>
@@ -172,7 +172,7 @@ async function send(action: string, description: string) {
           恢复所选账户
         </button>
       </template>
-      <p v-else>尚无可操作的模拟账户。</p>
+      <p v-else>所选实验尚未建立可操作的实验账户。持续模拟账户单独核算。</p>
       <p>风险恢复仅限独立风控身份，冻结不会对持仓发起强制成交。</p>
     </template>
     <template v-else-if="report">

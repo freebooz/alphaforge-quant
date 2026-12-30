@@ -245,6 +245,11 @@ def save(db, engine, revision=None):
             continue
         reconcile(db,b)
         profit_watch.account_day(db,b,e,jobs.sealed_report(b["model"]))
+    from .sim_bus import saved
+    saved(db, b["id"], engine.events)
+    if b["mode"] == "shadow" and any(e["kind"] == "DAY" for e in engine.events):
+        from .sim_bus import publish
+        publish(db, "", "statistics")
     engine.events.clear()
 
 

@@ -2,7 +2,8 @@
 import { ref, watch } from "vue";
 import JobsTable from "./JobsTable.vue";
 import {useActivity,changes} from "./workspaceActivity"
-const {snapshot}=useActivity()
+const {snapshot,status}=useActivity()
+const sampleTone=(v:unknown)=>status.value!=='已连接'||v==null?'unknown':'info'
 import AutonomousPanel from "./AutonomousPanel.vue";
 import {
   type Api,
@@ -57,7 +58,7 @@ watch(
       ><span
         >CPU 限额<b>{{ ops?.cpu_limit ?? "—" }}</b></span
       ><span
-        >系统 CPU 利用率<b>{{ pct(ops?.cpu_utilization) }}</b></span
+        >系统 CPU 利用率<b :data-emphasis="sampleTone(ops?.cpu_utilization)">{{ pct(ops?.cpu_utilization) }}</b></span
       ><span
         >进程 CPU / 核<b>{{ decimal(ops?.cpu_cores,2) }}</b></span
       ><span
@@ -65,9 +66,9 @@ watch(
       ><span
         >进程驻留内存 / MiB<b>{{ ops?.memory_mb ?? "—" }}</b></span
       ><span
-        >整卡 GPU 利用率<b>{{ pct(ops?.gpu_utilization) }}</b></span
+        >整卡 GPU 利用率<b :data-emphasis="sampleTone(ops?.gpu_utilization)">{{ pct(ops?.gpu_utilization) }}</b></span
       ><span
-        >CUDA 训练<b>{{
+        >CUDA 训练<b :data-emphasis="sampleTone(ops?.gpu_available)==='unknown'?'unknown':ops?.gpu_available?'healthy':'caution'">{{
           ops?.gpu_available == null
             ? "未检测"
             : ops.gpu_available
@@ -75,7 +76,7 @@ watch(
               : "不可用"
         }}</b></span
       ><span
-        >训练并发<b>{{ ops?.training_concurrency ?? "—" }}</b></span
+        >训练并发<b :data-emphasis="sampleTone(ops?.training_concurrency)">{{ ops?.training_concurrency ?? "—" }}</b></span
       ><span
         >训练超时 / 秒<b>{{ ops?.max_seconds ?? "—" }}</b></span
       >

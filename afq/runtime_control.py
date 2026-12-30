@@ -169,6 +169,8 @@ def change(db, actor, version, action, key="", settings=None, preset=""):
         (state, json.dumps(prefs), mode, utc(), version),
     ).rowcount:
         raise ValueError("运行版本冲突")
+    from .sim_bus import publish
+    publish(db, "", "risk", "health")
     if state != "RUNNING" or not prefs["simulation"]["enabled"]:
         trading_control.disarm(db, actor, "系统或模拟监控暂停")
     if action in ("pause", "stop"):

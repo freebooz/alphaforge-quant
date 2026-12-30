@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {onKpi} from "./workspaceActivity"
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {money, pct, pp, when, type Api} from './research'
 
@@ -110,10 +111,11 @@ function toggle(p:Portfolio){
     message.value='组合设置已更新'
   })
 }
-let timer:number
+
 watch(()=>props.refreshKey,()=>work(()=>refresh()))
-onMounted(()=>{work(()=>refresh());timer=window.setInterval(()=>{if(!document.hidden)work(()=>refresh(true),true)},15000)})
-onBeforeUnmount(()=>{window.clearInterval(timer);lifecycle.abort()})
+onMounted(()=>{work(()=>refresh())})
+onBeforeUnmount(()=>{lifecycle.abort()})
+onKpi(['strategy', 'profit'],()=>work(()=>refresh(true),true))
 </script>
 
 <template>
@@ -188,7 +190,7 @@ onBeforeUnmount(()=>{window.clearInterval(timer);lifecycle.abort()})
   </template>
   <div class="scroll" tabindex="0"><table aria-label="进化事件"><thead><tr><th>交易日</th><th>进化事件</th><th>版本或研究</th><th>净增益</th><th>增益下界</th><th>判断依据</th></tr></thead>
    <tbody><tr v-if="!events.length"><td colspan="6">暂无进化事件</td></tr>
-   <tr v-for="(a,i) in events" :key="i"><td>{{a.day}}</td><td>{{labels[a.event]||a.event}}</td><td>{{a.version||a.study||'—'}}</td><td>{{pct(a.comparison?.gain,true)}}</td><td>{{pct(a.comparison?.interval.low,true)}}</td><td>{{a.reason}}</td></tr></tbody>
+   <tr v-for="(a,i) in events" :key="i"><td>{{a.day}}</td><td>{{labels[a.event]||a.event}}</td><td>{{a.version||a.study||'—'}}</td><td class="af-number">{{pct(a.comparison?.gain,true)}}</td><td class="af-number">{{pct(a.comparison?.interval.low,true)}}</td><td>{{a.reason}}</td></tr></tbody>
   </table></div>
   <details v-if="events.some(e=>e.blockers?.length)"><summary>查看候选未通过的具体条件</summary><template v-for="(e,i) in events" :key="i"><div v-if="e.blockers?.length" class="wf-zone"><b>{{e.day}} · {{short(e.version)}}</b><ul><li v-for="b in e.blockers" :key="b">{{b}}</li></ul></div></template></details>
  </section>
@@ -208,12 +210,12 @@ onBeforeUnmount(()=>{window.clearInterval(timer);lifecycle.abort()})
    </figure>
    <p>风险触发与调仓 · {{book.brake||book.rebalance.join('、')||'维持现有预算'}} · 待执行 {{book.orders}} 笔 · 保护指令 {{book.guards}} 笔 · 预估年化波动 {{pct(book.risk?.volatility)}} · β {{book.risk?.beta.toFixed(2)??'—'}}</p>
    <div class="scroll" tabindex="0"><table><thead><tr><th>股票</th><th>持仓</th><th>目标股数</th><th>净委托</th><th>仓位</th><th>目标仓位</th><th>风险贡献</th><th>预计成本</th><th>预计净增益</th><th>动作</th><th>原因</th></tr></thead>
-    <tbody><tr v-for="r in book.rows" :key="r.symbol"><td>{{r.symbol}}</td><td>{{r.held}}</td><td>{{r.target}}</td><td>{{r.quantity}}</td><td>{{pct(r.current_weight)}}</td><td>{{pct(r.target_weight)}}</td><td>{{pct(r.risk_share)}}</td><td>{{cash(r.estimated_cost)}}</td><td>{{cash(r.expected_gain)}}</td><td>{{r.action}}</td><td>{{r.reason}}</td></tr></tbody>
+    <tbody><tr v-for="r in book.rows" :key="r.symbol"><td>{{r.symbol}}</td><td>{{r.held}}</td><td>{{r.target}}</td><td>{{r.quantity}}</td><td class="af-number">{{pct(r.current_weight)}}</td><td class="af-number">{{pct(r.target_weight)}}</td><td class="af-number">{{pct(r.risk_share)}}</td><td>{{cash(r.estimated_cost)}}</td><td>{{cash(r.expected_gain)}}</td><td>{{r.action}}</td><td>{{r.reason}}</td></tr></tbody>
    </table></div>
    <h3>子策略预算与独立表现</h3>
    <p>各子策略独立核算收益，只有合并后的净委托占用组合资金。切换到单一规则后，子策略仅供对照。</p>
    <div class="scroll" tabindex="0"><table><thead><tr><th>子策略</th><th>参考预算</th><th>独立日收益</th><th>独立仓位</th><th>交易成本</th><th>各股票目标股数</th></tr></thead>
-    <tbody><tr v-for="(s,k) in day.sleeves" :key="k"><td>{{context.names[k]||k}}</td><td>{{pct(day.budgets[k]/10000)}}</td><td>{{pct(s.daily_return,true)}}</td><td>{{pct(s.exposure)}}</td><td>{{cash(s.fees)}}</td><td>{{book.rows.filter(r=>r.intents?.[k]).map(r=>r.symbol+' '+r.intents?.[k]?.target).join(' · ')||'仅对照'}}</td></tr></tbody>
+    <tbody><tr v-for="(s,k) in day.sleeves" :key="k"><td>{{context.names[k]||k}}</td><td class="af-number">{{pct(day.budgets[k]/10000)}}</td><td class="af-number">{{pct(s.daily_return,true)}}</td><td class="af-number">{{pct(s.exposure)}}</td><td>{{cash(s.fees)}}</td><td>{{book.rows.filter(r=>r.intents?.[k]).map(r=>r.symbol+' '+r.intents?.[k]?.target).join(' · ')||'仅对照'}}</td></tr></tbody>
    </table></div>
    <h3>成交与拒绝</h3>
    <p v-if="!book.fills.length">当日无成交或拒单。</p>
@@ -223,7 +225,7 @@ onBeforeUnmount(()=>{window.clearInterval(timer);lifecycle.abort()})
    <h3>滚动复评</h3>
    <p v-if="day.base&&day.candidate">同期对照净值 {{cash(day.base.nav)}} · 候选净值 {{cash(day.candidate.nav)}}</p>
    <div class="scroll" tabindex="0"><table><thead><tr><th>交易日窗口</th><th>净收益</th><th>超额收益</th><th>最大回撤</th><th>夏普比率</th><th>平均仓位</th><th>卖出笔数</th><th>胜率</th><th>交易成本</th></tr></thead>
-    <tbody><tr v-for="n in context.rules.windows" :key="n"><td>{{n}} 日</td><template v-if="day.windows[n]"><td>{{pct(day.windows[n].net,true)}}</td><td>{{pct(day.windows[n].excess,true)}}</td><td>{{pct(day.windows[n].drawdown)}}</td><td>{{day.windows[n].sharpe?.toFixed(2)??'—'}}</td><td>{{pct(day.windows[n].exposure)}}</td><td>{{day.windows[n].sells}}</td><td>{{pct(day.windows[n].win_rate)}}</td><td>{{cash(day.windows[n].cost)}}</td></template><td v-else colspan="8">当前版本样本不足</td></tr></tbody>
+    <tbody><tr v-for="n in context.rules.windows" :key="n"><td>{{n}} 日</td><template v-if="day.windows[n]"><td class="af-number">{{pct(day.windows[n].net,true)}}</td><td class="af-number">{{pct(day.windows[n].excess,true)}}</td><td class="af-number">{{pct(day.windows[n].drawdown)}}</td><td>{{day.windows[n].sharpe?.toFixed(2)??'—'}}</td><td class="af-number">{{pct(day.windows[n].exposure)}}</td><td>{{day.windows[n].sells}}</td><td class="af-number">{{pct(day.windows[n].win_rate)}}</td><td>{{cash(day.windows[n].cost)}}</td></template><td v-else colspan="8">当前版本样本不足</td></tr></tbody>
    </table></div>
    <small :title="info.head">日结证据链已核对 · {{short(info.head)}}</small>
   </section>

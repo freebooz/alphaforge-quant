@@ -79,6 +79,10 @@ try {
           "center/detail":{membership:[],events:[],gaps:[]}
         }
         const key = path.slice("/api/v1/".length)
+        // Keep navigation usable while the individual dashboards have no data.
+        if (["center/kpis","center/kpis/events","center/kpis/trends","model-center","model-center/readiness",
+             "model-center/training/live","validation-center/kpis","profit/independent","simulation"].includes(key))
+          return route.fulfill({status:204})
         if(Object.hasOwn(fixtures,key)) return route.fulfill({json:fixtures[key]})
       }
     }
@@ -105,11 +109,11 @@ try {
     assert.deepEqual(await el(".af-center-entry").evaluateAll(nodes => nodes.map(a=>a.hash)),[
       "#/data-center","#/model-center","#/validation-center","#/trading-center","#/system-center"
     ])
-    assert.equal(await el(".af-center-pages a").count(),25)
+    assert.equal(await el(".af-center-pages a").count(),26)
     const links=await el(".af-select a").evaluateAll(nodes=>nodes.map(a=>a.hash))
-    assert.equal(new Set(links).size,31)
+    assert.equal(new Set(links).size,32)
     assert.equal(await el(".dq-common a").count(),2)
-    assert.equal(await el(".af-tilehead img").count(),5)
+    assert.equal(await el(".af-tilehead .af-symbol .icon").count(),5)
   }
   const workspace = async()=>{
     await el(".module-center").waitFor()
@@ -117,7 +121,11 @@ try {
     assert.match(await el(".dq-footer").innerText(),/实盘关闭/)
     assert.match(page.url(),/#\/system-center$/)
     assert.equal(await el('.dq-shell > header :is([aria-label="刷新数据"],[aria-label="全部页面"])').count(),0)
-    assert(await btn("返回中心选择").isVisible())
+    if(page.viewportSize().width<=600){
+      await click("登录用户")
+      assert(await btn("返回中心选择").isVisible())
+      await page.keyboard.press("Escape")
+    }else assert(await btn("返回中心选择").isVisible())
     assert.equal(await el(".dq-footer").evaluate(e=>e.getBoundingClientRect().right),page.viewportSize().width)
   }
   const drawer = el("dialog.drawer[open]")
@@ -149,7 +157,7 @@ try {
   const checkPanels=async()=>assert.deepEqual(await page.evaluate(()=>{
     const panels=document.querySelectorAll(".af-form,.af-center,.af-center-pages,.dq-sidebar,.dq-rail-brand,.card,.dq-account-panel,.module-status")
     return [...panels].filter(e=>["Top","Left","Right","Bottom"].some(side=>
-      getComputedStyle(e)["border"+side+"Width"]!=="0px")).map(e=>e.className)
+      parseFloat(getComputedStyle(e)["border"+side+"Width"])>1)).map(e=>e.className)
   }),[])
   const esc = async()=>{
     await page.keyboard.press("Escape")
@@ -159,7 +167,11 @@ try {
   await btn("登录").waitFor()
   await snap("01-login")
   await checkPanels()
+  assert.equal(await el('.af-form').evaluate(e=>getComputedStyle(e).borderTopWidth),'1px')
   await submit.click()
+  await el('.dq-centers [data-center="data"][aria-current]').waitFor()
+  assert.equal(await el('.af-menu [aria-current]').getAttribute('data-page'),'data-center')
+  await click("返回中心选择")
   await signed()
   await snap("02-centers")
   await checkPanels()
@@ -175,23 +187,100 @@ try {
   await el(".ca-state:text-is('空闲')").waitFor()
   assert.equal(await page.evaluate(()=>activityRequests),2)
   await snap("03-workspace")
+  for(const width of [1920,1440,1280,1024,901,900,760,661,660,601,600,390,320]){
+    await size(width,850)
+    await page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))))
+    const result=await el(".dq-shell > header").evaluate(bar=>{
+      const entries=[...bar.querySelectorAll(".dq-centers > *")]
+      const controls=[bar.querySelector(".dq-menu-toggle"),bar.querySelector(".dq-centers"),bar.querySelector('.af-search input'),bar.querySelector('.dq-user')]
+      const rects=controls.map(c=>c.getBoundingClientRect())
+      const mid=rects.map(r=>r.top+r.height/2)
+      return {count:entries.length,labeled:entries.every(c=>/^[\u4e00-\u9fff]{4}$/.test(c.innerText.trim())&&c.getAttribute('aria-label')&&
+        Math.abs(parseFloat(getComputedStyle(c.querySelector('span')).fontSize)-16)<.01&&c.scrollWidth<=c.clientWidth+1&&
+        c.querySelector("svg").getBoundingClientRect().width===23),
+        active:entries.filter(c=>c.hasAttribute("aria-current")).length,
+        aligned:Math.max(...mid)-Math.min(...mid)<2,
+        fits:rects.every((r,i)=>r.width>=30&&r.left>=0&&r.right<=innerWidth&&(!i||r.left>=rects[i-1].right-1))}
+    })
+    assert.deepEqual(result,{count:6,labeled:true,active:1,aligned:true,fits:true},'one toolbar at '+width)
+  }
+  await size(1920,1080)
   await checkPanels()
   assert(await el(".dq-sidebar").evaluate(e=>getComputedStyle(e).boxShadow!=="none"))
   await checkAccount("03-account",true)
-  await click("展开全部")
-  assert.equal(await el(".af-menu [data-page]:visible").count(),31)
-  await click("收起全部")
-  await click("展开系统运维中心")
-  assert.equal(await el(".af-menu [data-page]:visible").count(),10)
+  for(const [key,count] of Object.entries({data:7,model:6,chart:7,wallet:6,panel:5})){
+    await el(`.dq-centers [data-center="${key}"]`).click()
+    await el(`.af-menu [data-group="${key}"]:visible`).waitFor()
+    assert.equal(await el(".af-menu [data-page]:visible").count(),count)
+  }
   await size(1366,768)
+  const handle=page.getByRole("separator",{name:"调整侧栏宽度"})
+  const expectRail=async width=>{
+    await page.waitForFunction(w=>{
+      const rail=document.querySelector("aside.dq-sidebar")
+      return rail && rail.getBoundingClientRect().width===w &&
+        [".dq-shell>header",".dq-workspace",".dq-footer"].every(s=>{
+          const r=document.querySelector(s).getBoundingClientRect()
+          return r.left===(s===".dq-footer"?0:w)&&r.right===innerWidth
+        })
+    },width)
+    assert.equal(await handle.getAttribute("aria-valuenow"),String(width))
+    assert.equal(await el(".dq-sidebar").evaluate(rail=>[...rail.querySelectorAll(".dq-brand,.dq-menu-head,.dq-item span")]
+      .some(e=>e.offsetWidth && (e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>rail.getBoundingClientRect().right))),false)
+  }
+  const dragRail=async delta=>{
+    const r=await handle.boundingBox()
+    await page.mouse.move(r.x+r.width/2,250)
+    await page.mouse.down()
+    await page.mouse.move(r.x+r.width/2+delta,324,{steps:6})
+    await page.mouse.up()
+  }
+  await expectRail(216)
+  await dragRail(68)
+  await expectRail(284)
+  await dragRail(180)
+  await expectRail(320)
+  await size(1101,768)
+  await expectRail(320)
+  await size(901,768)
+  await expectRail(181)
+  assert(await el('.af-search input').evaluate(e=>{
+    const style=getComputedStyle(e)
+    const insets=[style.paddingLeft,style.paddingRight,style.borderLeftWidth,style.borderRightWidth]
+    const available=e.getBoundingClientRect().width-insets.reduce((sum,v)=>sum+parseFloat(v),0)
+    const ctx=document.createElement('canvas').getContext('2d')
+    ctx.font=style.font
+    return available>=ctx.measureText(e.placeholder).width
+  }),'search hint fits beside the expanded rail')
+  await size(900,768)
+  await handle.waitFor({state:'detached'})
+  await size(1366,768)
+  await expectRail(320)
+  await dragRail(-210)
+  await expectRail(160)
+  await handle.dblclick()
+  await expectRail(216)
+  await handle.press("ArrowRight")
+  await expectRail(224)
+  assert.equal(await page.evaluate(()=>localStorage.getItem("dq.rail.width")),"224")
+  const fold = el("header .dq-menu-toggle")
+  assert.equal(await fold.innerText(),"")
+  assert.equal(await fold.getAttribute("aria-expanded"),"true")
   await click("收起菜单")
+  assert.equal(await fold.getAttribute("aria-expanded"),"false")
   await el(".dq-folded").waitFor()
+  assert.equal(await handle.count(),0)
   await snap("04-folded")
   await checkPanels()
   await click("展开菜单")
+  assert.equal(await fold.getAttribute("aria-expanded"),"true")
+  await expectRail(224)
+  await handle.press("Enter")
+  await expectRail(216)
+  console.log("Sidebar resize, bounds, breakpoint, keyboard, fold, storage and reset passed")
   const pages=await el(".af-menu [data-page]").evaluateAll(nodes=>nodes.map(b=>"#/"+b.dataset.page))
-  assert.equal(pages.length,31)
-  assert.equal(new Set(pages).size,31)
+  assert.equal(pages.length,32)
+  assert.equal(new Set(pages).size,32)
   const openSecurity=async()=>{
     await page.keyboard.press("Control+k")
     await el('[role=combobox]:focus').fill("exam")
@@ -216,14 +305,27 @@ try {
   await el('.af-center-entry[href="#/system-center"]').click()
   await workspace()
   await snap("08-workspace-mobile")
+  await el(".af-search input").click()
+  await el(".af-search .close-search").waitFor()
+  const searchBox=await el(".af-search input").evaluate(e=>{
+    const r=e.getBoundingClientRect()
+    return [r.left,innerWidth-r.right,r.width]
+  })
+  assert.deepEqual(searchBox,[8,8,374],"mobile search must fit the 390px toolbar")
+  await el(".af-search .close-search").click()
+  await el(".af-pop").waitFor({state:"hidden"})
   await checkAccount("08-account",true)
   await click("中心菜单")
   await el("dialog.dq-sidebar[open]").waitFor()
   await snap("09-menu-mobile")
   await checkPanels()
-  await click("展开模型研发中心")
+  await click("关闭菜单")
+  await el(".dq-centers [data-center=model]").click()
+  await el(".dq-sidebar [data-page=factors]").waitFor()
   assert.equal(await el('.dq-sidebar [data-page="factors"]').isVisible(),true)
-  await el('.dq-sidebar [data-page="system-center"]').click()
+  await el('.dq-sidebar [data-page="model-center"]').click()
+  await el(".dq-centers [data-center=panel]").click()
+  await el(".dq-sidebar [data-page=system-center]").click()
   await el("dialog.dq-sidebar").waitFor({state:"hidden"})
   await openSecurity()
   assert.equal(await drawer.evaluate(e=>getComputedStyle(e).animationName),"none")
@@ -259,6 +361,9 @@ try {
   await page.getByText(/对应的角色名/).waitFor()
   await el("#af-user").fill("viewer")
   await submit.click()
+  await el('.dq-centers [data-center="data"][aria-current]').waitFor()
+  assert.equal(await el('.af-menu [aria-current]').getAttribute('data-page'),'data-center')
+  await click("返回中心选择")
   await signed()
   await el('.af-center-entry[href="#/system-center"]').click()
   await workspace()
@@ -275,6 +380,10 @@ try {
   await el("#af-user:enabled").fill(longName)
   await el("#af-password").fill(randomUUID())
   await submit.click()
+  await el('.dq-centers [data-center="data"][aria-current]').waitFor()
+  assert.equal(await el('.af-menu [aria-current]').getAttribute('data-page'),'data-center')
+  await click("登录用户")
+  await click("返回中心选择")
   await signed()
   await checkAccount("13-long-name")
   await el('.af-center-entry[href="#/system-center"]').click()

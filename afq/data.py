@@ -67,7 +67,9 @@ def _calendar(first, last):
 
 def sessions(start, end):
     a, b = pd.Timestamp(start), pd.Timestamp(end)
-    ex = _calendar(a.year, b.year)
+    # Share an XNYS calendar across overlapping rolling windows. Slice to the
+    # exact requested dates below, including early closes and ad hoc holidays.
+    ex = _calendar(a.year // 10 * 10, b.year // 10 * 10 + 9)
     cal = ex.schedule.loc[str(a.date()) : str(b.date()), ["open", "close"]].copy()
     cal.index = pd.DatetimeIndex(cal.index).tz_localize(None)
     return cal

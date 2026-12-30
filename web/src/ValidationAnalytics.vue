@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, watch} from 'vue'
+import {computed} from 'vue'
 import {decimal, pct, money} from './research'
 import {labels, progress, short, status, usd, points, type Observation, type Snapshot} from './validationKpi'
 import Grid from './ProfitTable.vue'
@@ -7,8 +7,6 @@ import Chart from './ValidationChart.vue'
 const props=defineProps<{snapshot:Snapshot;empty:string}>()
 defineEmits<{open:[key:string];focus:[observation:Observation]}>()
 const d=computed(()=>props.snapshot.detail), m=computed(()=>d.value.metrics), obj=computed(()=>props.snapshot.selected)
-const mode=ref<'nav'|'return'|'excess'>('nav')
-watch(()=>d.value.benchmark,v=>{if(!v&&mode.value==='excess')mode.value='nav'})
 const stages=computed(()=>{
   const s=props.snapshot.summary.stages
   return [...new Set(['RESEARCH_ONLY','BACKTEST_APPROVED','SHADOW_APPROVED','AWAITING_APPROVAL',
@@ -30,25 +28,6 @@ const regimeRows=computed(()=>Object.entries(d.value.regimes||{}).map(([k,v])=>[
 const sensitivity=computed(()=>d.value.sensitivity?.map(v=>[v.name,pct(v.net,true),pct(v.excess,true),pct(v.drawdown)])||[])
 </script>
 <template>
-  <div class="kpi-pair">
-    <section class="card">
-      <div class="top"><h2>策略与基准</h2>
-        <select aria-label="图表口径" v-model="mode">
-          <option value="nav">归一化净值</option><option value="return">累计收益率</option>
-          <option v-if="d.benchmark" value="excess">超额收益率</option>
-        </select>
-      </div>
-      <Chart v-if="d.curve.length" :detail="d" :kind="mode" title="策略与基准对比曲线"/>
-      <div v-else class="chart-empty">{{empty}} · 需有同一版本的连续净值</div>
-      <small>以窗口初始净值 1 为基准，拖动底部滑块缩放。曲线均按交易成本后的收益计算。</small>
-    </section>
-    <section class="card">
-      <div class="top"><h2>回撤与风险</h2><button class="plain" @click="$emit('open','risk')">风险明细</button></div>
-      <Chart v-if="d.curve.length" :detail="d" kind="drawdown" title="窗口回撤及风险线"/>
-      <div v-else class="chart-empty">{{empty}} · 回撤待核验</div>
-      <small>当前 {{pct(m.current_dd)}}　最大 {{pct(m.drawdown)}}　年化波动 {{pct(m.volatility)}}</small>
-    </section>
-  </div>
   <div class="kpi-pair equal">
     <section class="card">
       <div class="top"><h2>独立验证阶段分布</h2><small>登记对象 {{registry.length}}</small></div>

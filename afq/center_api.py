@@ -6,6 +6,8 @@ import os
 import time
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
+from .browser_native import timed
+from . import security_master
 from . import (
     jobs,
     center,
@@ -165,13 +167,22 @@ def view(con, m, name="data", alias="dataset"):
 
 
 def records(con, query, args=()):
-    return json.loads(
-        con.execute(query, args)
-        .df()
-        .to_json(
-            orient="records", date_format="iso", date_unit="ns", double_precision=15
-        )
-    )
+    import pandas as pd
+    import pyarrow as pa
+
+    table = con.execute(query, args).to_arrow_table()
+    frame = table.to_pandas(date_as_object=False)
+    # DuckDB exposes SUM(BIGINT) as decimal128(38, 0). Keep the API numeric,
+    # including totals beyond float precision and nullable aggregates.
+    for field in table.schema:
+        if pa.types.is_decimal(field.type):
+            convert = int if field.type.scale == 0 else float
+            frame[field.name] = pd.Series(
+                [None if n is None else convert(n) for n in frame[field.name]], dtype=object
+            )
+    return json.loads(frame.to_json(
+        orient="records", date_format="iso", date_unit="ns", double_precision=15
+    ))
 
 
 @router.get("/review-series")
@@ -190,10 +201,11 @@ def equity_list(
     q: str = Query("", max_length=64),
     page: int = Query(0, ge=0, le=100000),
     size: int = Query(20, ge=1, le=50),
+    delisted: bool = False,
 ):
     """This catalogue has its own identity scope and never joins live securities by ticker."""
     try:
-        return equity_archive.search(jobs.ROOT, q, page, size)
+        return equity_archive.search(jobs.ROOT, q, page, size, delisted)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(409, "历史浏览目录缺失或校验失败") from exc
 
@@ -203,9 +215,12 @@ def equity_bars(
     snapshot: str = Query(pattern="^[a-f0-9]{20}$"),
     symbol: str = Query(min_length=1, max_length=64),
     end: date | None = None,
+    start: date | None = None,
 ):
+    if start and end and start > end:
+        raise HTTPException(422, "起始日不能晚于截止日")
     try:
-        result = equity_archive.bars(jobs.ROOT, snapshot, symbol, end)
+        result = equity_archive.bars(jobs.ROOT, snapshot, symbol, end, start)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(409, "历史日线版本已变化或分区校验失败，请刷新目录") from exc
     if result is None:
@@ -214,11 +229,16 @@ def equity_bars(
 
 
 @router.get("/coverage")
+@timed
 def coverage(
     q: str = Query("", max_length=64),
     page: int = Query(0, ge=0, le=10000000),
     at: datetime | None = None,
+    etf: bool = False,
+    size:int=30, sort:str="",
 ):
+    if size not in (20,30,50,100,200,500):
+        raise HTTPException(422,"每页行数无效")
     with jobs.connect() as db:
         archive, listing = [
             lake.latest(db, k, cutoff(at)) for k in ("archive", "directory")
@@ -238,17 +258,32 @@ def coverage(
             )
         sql = """ from bars b full join directory d on false
                 where contains(upper(coalesce(b.ticker,d.symbol)),?) or contains(upper(d.name),?)"""
+        if etf:
+            if not listing:
+                return dict(total=0, items=[])
+            sql = " from bars b full join directory d on false where d.etf='Y' and (contains(upper(d.symbol),?) or contains(upper(d.name),?))"
+        field=sort.removeprefix("-")
+        order=""
+        if sort:
+            if field not in ("code","identity_status","name","exchange","etf","first_day","last_day","complete_days","completeness") or (not archive and field in ("first_day","last_day","complete_days","completeness")):
+                raise HTTPException(422,"排序字段不可用")
+            order='"'+field+'" '+('desc' if sort.startswith('-') else 'asc')+' nulls last,'
+        hints=security_master.hints(q)
         args = (q.upper(), q.upper())
-        total = con.execute("select count(*)" + sql, args).fetchone()[0]
+        if hints:
+            binds=",".join("?" for _ in hints)
+            sql=sql.replace(" where "," where (",1)+") or "+("d.etf='Y' and " if etf else "")+f"coalesce(b.ticker,d.symbol) in ({binds})"
+            args=(*args,*hints)
+        total=con.execute("select count(*)"+sql,args).fetchone()[0]
         items = records(
             con,
             """select coalesce(b.ticker,d.symbol) code,d.name,d.exchange,d.etf,b.*,
             case when b.ticker is null then '名录 · 待关联' else '历史 · 待关联' end identity_status"""
             + sql
-            + " order by (code=?) desc,code,identity_status limit 30 offset ?",
-            (*args, q.upper(), page * 30),
+            + " order by "+order+"(code=?) desc,(code=?) desc,code,identity_status limit ? offset ?",
+            (*args, q.upper(),hints[0] if hints else "",size,page * size),
         )
-        return dict(total=total, items=items)
+        return dict(total=total, items=security_master.annotate(items,archive,listing))
 
 
 @router.get("/detail")
@@ -264,7 +299,11 @@ def detail(
             "SELECT namespace,security_id,venue,status,part_id,known FROM center_identities WHERE symbol=? AND known<=? ORDER BY known DESC LIMIT 100",
             (symbol, cutoff(at) or data.utc()),
         )
-    out = dict(gaps=[], membership=[], events=[], identities=identities)
+        history=governance.query(db,"""SELECT distinct i.namespace,i.security_id,i.symbol,i.venue,i.status,i.known
+            FROM center_identities i WHERE i.known<=? AND EXISTS
+            (SELECT 1 FROM center_identities a WHERE a.namespace=i.namespace AND a.security_id=i.security_id AND a.symbol=? AND a.known<=?)
+            ORDER BY i.known DESC LIMIT 200""",(cutoff(at) or data.utc(),symbol,cutoff(at) or data.utc()))
+    out = dict(gaps=[], membership=[], events=[], identities=identities,history=history,aliases=security_master.NAMES.get(symbol,()))
     with lake.engine() as con:
         if archive:
             view(con, archive, "gaps", "gaps")
@@ -292,13 +331,21 @@ def detail(
 
 
 @router.get("/records")
+@timed
 def observations(
     stream: str = Query(max_length=256),
     at: datetime | None = None,
     symbol: str | None = None,
     page: int = Query(0, ge=0, le=10000000),
     revision: int | None = None,
+    q: str = "",
+    start: date | None = None,
+    end: date | None = None,
+    sort: str = "",
+    size: int = 100,
 ):
+    if size not in (20,50,100,200,500) or len(q)>128 or len(sort)>160 or (start and end and start>end):
+        raise HTTPException(422,"请核对筛选范围及每页行数")
     instant = cutoff(at) or data.utc()
     with jobs.connect() as db:
         m = lake.latest(db, stream, instant)
@@ -314,7 +361,7 @@ def observations(
     if not m or stream == "archive":
         raise HTTPException(404, "指定时点没有可见分区")
     if not m["rows"]:
-        return dict(manifest=safe(m), items=[])
+        return dict(manifest=safe(m), items=[],total=0,fields=[])
     with lake.engine() as con:
         view(con, m)
         cols = [c[0] for c in con.execute("describe dataset").fetchall()]
@@ -361,19 +408,37 @@ def observations(
             condition, limits = visible(m.get("frame", "1Day"), instant)
             where.append(condition)
             args.extend(limits)
-        sort = [
-            f'"{k}" desc'
-            for k in ("at", "date", "symbol", "cik", "adsh", "tag", "ddate")
-            if k in cols
-        ]
-        clause = (" where " + " and ".join(where) if where else "") + (
-            " order by " + ",".join(sort) if sort else ""
-        )
-        items = records(
-            con,
-            "select * from dataset" + clause + " limit 100 offset ?",
-            (*args, page * 100),
-        )
+        def col(k):
+            return '"' + k.replace('"','""') + '"'
+
+        date_key = next((k for k in ("date","ddate","event_time","at","published_at","available_at") if k in cols),None)
+        if start or end:
+            if not date_key:
+                raise HTTPException(422,"当前数据流没有可筛选的观测日期")
+            for boundary,op in ((start,">="),(end,"<=")):
+                if boundary:
+                    where.append(f"try_cast({col(date_key)} as date){op}?")
+                    args.append(boundary)
+        if q.strip():
+            where.append("("+" or ".join("contains(upper(cast("+col(k)+" as varchar)),?)" for k in cols)+")")
+            args.extend([q.strip().upper()]*len(cols))
+        order={}
+        if sort:
+            for token in sort.split(","):
+                k=token.removeprefix("-")
+                if k not in cols or k in order or len(order)>=3:
+                    raise HTTPException(422,"排序字段无效，最多选择三列")
+                order[k]="desc" if token.startswith("-") else "asc"
+        for k in ("at","date","symbol","cik","adsh","tag","ddate"):
+            if k in cols:
+                order.setdefault(k,"desc")
+        # Break ties deterministically for paged scans (e.g. many facts for one issuer).
+        for k in cols:
+            order.setdefault(k,"asc")
+        clause=" from dataset"+(" where "+" and ".join(where) if where else "")
+        total=con.execute("select count(*)"+clause,args).fetchone()[0]
+        clause+=" order by "+",".join(col(k)+" "+direction+" nulls last" for k,direction in order.items())
+        items=records(con,"select *"+clause+" limit ? offset ?",(*args,size,page*size))
         import pandas as pd
 
         for item in items:
@@ -408,7 +473,7 @@ def observations(
                     pd.to_datetime(x, utc=True) for x in observed if x
                 ).isoformat(),
             )
-        return dict(manifest=safe(m), items=items)
+        return dict(manifest=safe(m), items=items,total=total,fields=cols,date_field=date_key)
 
 
 @router.get("/volume")

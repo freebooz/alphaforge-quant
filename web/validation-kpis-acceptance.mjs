@@ -37,11 +37,16 @@ try {
       const done=page.waitForResponse(r=>r.url().includes('/validation-center/kpis?')&&r.ok())
       await panel.getByLabel(label,{exact:false}).first().selectOption(value)
       await done
-      await panel.locator('.kpi-grid[aria-busy=false]').waitFor()
+      await panel.locator('.kpi-grid[aria-busy=true]').first().waitFor({state:'detached'})
+      assert.equal(await panel.locator('.kpi-grid[aria-busy=false]').count(),3)
     }
     await panel.locator('[data-metric="net"]').waitFor()
     if(await panel.getByLabel('验证环境').inputValue()!=='validation')await change('验证环境','validation')
-    assert.equal(await panel.locator('.metric').count(),12)
+    assert.equal(await panel.locator('.metric[data-emphasis]').count(),17)
+    for(const heading of ['当前执行','验证证据与结论','所选验证对象表现','异常与待办'])
+      await panel.getByRole('heading',{name:heading}).waitFor()
+    for(const id of ['paused','failed','lastSuccess','evidence','forwardEvidence'])
+      await panel.locator('[data-metric="'+id+'"]').waitFor()
     await panel.locator('.validation-chart canvas').first().waitFor()
     assert.equal(await panel.locator('.validation-chart canvas').count(),3)
     if(process.env.AFQ_KPI_SCREEN)await page.screenshot({path:process.env.AFQ_KPI_SCREEN+width+'.png'})

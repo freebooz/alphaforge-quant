@@ -1,4 +1,6 @@
 //! Shares and cent-denominated balances only. Reject overflow and short positions.
+mod browser;
+mod inventory;
 mod gpu;
 mod historical;
 mod profit;

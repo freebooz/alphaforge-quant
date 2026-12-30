@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import MarketBacklog from './MarketBacklog.vue'
+import type {Backlog} from './modelMetrics'
+
+import {onKpi} from "./workspaceActivity"
 import { useNumber } from "./display"
 const numberOf = useNumber()
 import { ref, computed, onMounted, onBeforeUnmount } from "vue";
@@ -18,6 +22,7 @@ type Plan = {
   submitted: number;
   count: number;
   missing: boolean;
+  backlog?:Backlog
   next_day: string;
   source: string;
   note: string;
@@ -119,7 +124,7 @@ const label = computed(() =>
             ? "等待行情"
             : "运行中",
 );
-let timer: number | undefined;
+
 async function refresh() {
   const p = await props.api<Plan>("automation");
   plan.value = p;
@@ -199,11 +204,10 @@ async function run(action = "") {
 }
 onMounted(() => {
   run();
-  timer = window.setInterval(() => {
-    if (!document.hidden && !error.value) run();
-  }, 30000);
+
 });
-onBeforeUnmount(() => clearInterval(timer));
+
+onKpi(['training', 'evolution'],()=>{if(!busy.value)return run()})
 </script>
 <template>
   <section class="card auto" data-testid="auto">
@@ -233,7 +237,7 @@ onBeforeUnmount(() => clearInterval(timer));
           <small>行情截至</small><b>{{ plan.day }}</b>
         </div>
         <div>
-          <small>{{ plan.missing ? "待补交易日" : "下一交易日" }}</small
+          <small>{{ plan.missing ? '待补交易日' : plan.backlog?.pending?'待推进交易日':'下一交易日' }}</small
           ><b :class="{ minus: plan.missing }">{{ plan.next_day }}</b>
         </div>
         <div>
@@ -254,12 +258,13 @@ onBeforeUnmount(() => clearInterval(timer));
           {{ new Date(plan.updated_at).toLocaleString("zh-CN") }}
         </p>
         <small>计划年度增量运营费 {{plan.annual_cost_usd == null ? "未登记" : plan.annual_cost_usd + " 美元"}}。修改实验参数不影响既有计划。</small>
+        <MarketBacklog v-if="plan.backlog" :plan="plan.backlog"/>
         <p v-if="plan.intake" data-testid="feed-policy">待处理日 · 及时行情 {{plan.intake.receipts.some(r=>r.lane==='timely')?"已登记":"未收到"}}，归档 {{plan.intake.receipts.some(r=>r.lane==='archive')?"已登记":"未收到"}}。{{plan.intake.awaiting_timely?"归档暂存至下一次开盘，及时行情优先。":"补录不计入前瞻。"}}</p>
         <p v-if="plan.archive">
-          公开归档 · {{ plan.archive.note
+          Yahoo 归档上次检查 · {{ plan.archive.note
           }}<span v-if="plan.archive.latest"
             >，上游截至 {{ plan.archive.latest }}</span
-          ><span v-if="plan.archive.next_check"
+          ><span v-if="plan.archive.next_check && Date.parse(plan.archive.next_check)>Date.now() && !plan.backlog?.repair_blockers.length"
             >，下次检查
             {{
               new Date(plan.archive.next_check).toLocaleString("zh-CN")
@@ -360,9 +365,9 @@ onBeforeUnmount(() => clearInterval(timer));
                 <tr v-for="r in daily.signals" :key="r.id">
                   <td>{{ r.symbol }}</td>
                   <td>{{ r.score.toFixed(3) }}</td>
-                  <td>{{ pct(r.probability) }}</td>
-                  <td>{{ pct(r.expected_return) }}</td>
-                  <td>{{ pct(r.q10) }}</td>
+                  <td class="af-number">{{ pct(r.probability) }}</td>
+                  <td class="af-number">{{ pct(r.expected_return) }}</td>
+                  <td class="af-number">{{ pct(r.q10) }}</td>
                   <td>{{ r.eligible ? pct(r.target_weight) : "非成分" }}</td>
                   <td>
                     {{ r.action

@@ -50,6 +50,17 @@ def test_loopback_login_is_research_only_and_revocable(monkeypatch):
         assert c.get("/profile").status_code == 401
 
 
+def test_bls_denial_and_schema_are_not_missing_keys():
+    from afq.collector_io import Wait
+    key="bls/LNS14000000"
+    with pytest.raises(Wait) as err:
+        center_official.bls_series({"status":"REQUEST_NOT_PROCESSED","message":["daily threshold for total number of requests"],"Results":{}},key)
+    assert err.value.status==429 and err.value.seconds==86400
+    for result in ({}, {"series":[{"seriesID":key[4:],"data":[{"year":"2026"}]}]}):
+        with pytest.raises(ValueError):
+            center_official.bls_series({"status":"REQUEST_SUCCEEDED","Results":result},key)
+
+
 def test_bls_marks_unreported_months_without_inventing_values(tmp_path):
     path = tmp_path / "series.json"
     points = [dict(year="2025", period="M09", value="3.5"), dict(year="2025", period="M10", value="-")]

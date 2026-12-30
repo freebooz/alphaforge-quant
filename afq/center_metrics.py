@@ -238,6 +238,8 @@ def feed_update(db, feed, action, payload=None, committed=None):
         b.update(
             connected=True,
             started=now,
+            sent=None,
+            end_to_end=[],
             confirmed=[],
             channels={},
             symbols={},
@@ -251,6 +253,8 @@ def feed_update(db, feed, action, payload=None, committed=None):
     elif action in ("closed", "failed"):
         b.update(
             connected=False,
+            sent=None,
+            latencies=[], commits=[], end_to_end=[],
             confirmed=[],
             channels={},
             symbols={},
@@ -258,6 +262,8 @@ def feed_update(db, feed, action, payload=None, committed=None):
             errors=b["errors"] + int(action == "failed"),
         )
         b.setdefault("down", now)
+    elif action == "sent":
+        b["sent"] = sorted(set(payload))
     elif action == "ack":
         channels = {
             name: sorted(set(payload.get(name, [])))
@@ -273,6 +279,8 @@ def feed_update(db, feed, action, payload=None, committed=None):
         times = b.setdefault("symbols", {})
         latencies = b.setdefault("latencies", [])
         commits = b.setdefault("commits", [])
+        end_to_end = b.setdefault("end_to_end", [])
+        commit_ms = int(pd.Timestamp(committed).value // 1_000_000)
         for item in payload:
             symbol = item["S"]
             kind = item["T"]
@@ -291,16 +299,25 @@ def feed_update(db, feed, action, payload=None, committed=None):
                 continue
             at = int(pd.Timestamp(item["t"]).value // 1_000_000)
             rx = int(pd.Timestamp(item.get("_received", committed)).value // 1_000_000)
-            if not at <= rx <= now:
+            if not 0 < at <= rx <= commit_ms <= now:
                 continue
             prev = times.setdefault(symbol, {})
-            prev[kind] = max(at, prev.get(kind, 0))
+            if at >= prev.get(kind, 0):
+                prev[kind] = at
+                if kind == "q":
+                    prev.update(bid=item["bp"], ask=item["ap"])
+                else:
+                    prev["trade"] = item["p"]
+            if rx >= prev.get("received", 0):
+                prev.update(delay=rx-at, write_ms=commit_ms-rx, committed=commit_ms)
+            end_to_end.append([rx, commit_ms-at])
             prev["received"] = max(rx, prev.get("received", 0))
             b["last"] = max(rx, b.get("last") or 0)
             latencies.append([rx, rx - at])
-            commits.append([rx, int(pd.Timestamp(committed).value // 1_000_000) - rx])
+            commits.append([rx, commit_ms-rx])
         b.update(
-            halted=sorted(held), latencies=latencies[-1024:], commits=commits[-1024:]
+            halted=sorted(held), latencies=latencies[-1024:], commits=commits[-1024:],
+            end_to_end=end_to_end[-1024:]
         )
     b.pop("stamp", None)
     sql(

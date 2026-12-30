@@ -104,6 +104,8 @@ def configure(db):
     db.execute("GRANT INSERT ON run_seals,model_registry TO afq_worker")
     db.execute("GRANT UPDATE ON model_registry TO afq_api")
     db.execute("GRANT SELECT,INSERT,UPDATE ON automation,market_checks TO afq_api")
+    db.execute("GRANT SELECT,INSERT,UPDATE ON free_daily_checks TO afq_api")
+    db.execute("GRANT SELECT,INSERT ON free_daily_prices TO afq_api")
     db.execute("GRANT SELECT,INSERT,UPDATE ON center_tasks,center_budget,center_config TO afq_api")
     db.execute("GRANT SELECT,INSERT ON center_parts,center_impacts TO afq_api")
     db.execute("GRANT SELECT,INSERT ON center_reviews,center_dependencies,center_evaluations,center_identities TO afq_api")

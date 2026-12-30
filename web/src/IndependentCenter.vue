@@ -80,7 +80,8 @@ onBeforeUnmount(()=>lifetime.abort())
     <span>完整日线覆盖率<b>{{pct(archive.full_ohlcv/archive.expected)}}</b></span>
     <span>退市对价覆盖率<b>待验证</b></span><span>公司行为覆盖率<b>待验证</b></span>
    </div>
-   <p>覆盖率以归档期预期成分记录数为分母。完整日线仍须通过单位、历史时点和用途核验。</p>
+   <p>以上为全归档期，分母 {{number(archive.expected)}} 条。完整日线仍须通过单位、历史时点和用途核验。</p>
+   <p v-if="archive.rolling">与数据中心同口径 · 历史指数成分 {{archive.rolling.first}} 至 {{archive.rolling.through}} · 完整 OHLCV {{number(archive.rolling.observed)}} / {{number(archive.rolling.expected)}} · {{archive.rolling.expected?pct(archive.rolling.observed/archive.rolling.expected):'待核验'}} · 未知 {{archive.rolling.unknown_days}} 天 · 版本 {{archive.rolling.dataset}}</p>
    <p v-if="archive.index_checked">两来源核对指数 {{number(archive.index_checked)}} 日，其中 {{number(archive.index_divergent)}} 日差异大于 0.05 点。</p>
   </template>
   <p class="alert" v-if="archive?.limitation">新回测受限 · {{archive.limitation}}</p>

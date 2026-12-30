@@ -87,3 +87,18 @@ def test_stream_shared_and_revoked(monkeypatch):
         await unavailable.body_iterator.aclose()
 
     asyncio.run(run())
+
+
+def test_validation_message_revision_changes_with_research_task(tmp_path, monkeypatch):
+    local_env(monkeypatch, tmp_path)
+    jobs.migrate()
+    before = feed.snapshot()
+    with jobs.connect() as db:
+        jobs.sql(db, """INSERT INTO strategy_runs
+            (id,created,changed,sid,cfg,state,note,attempts)
+            VALUES(?,?,?,?,?,?,?,?)""",
+            ("a" * 32, "2026-01-01", "2026-01-01", "snapshot", "{}",
+             "queued", "等待资源", 0))
+    after = feed.snapshot()
+    assert after["validation_revision"]["tasks"] == "2026-01-01"
+    assert before["kpi_revisions"]["strategy"] != after["kpi_revisions"]["strategy"]

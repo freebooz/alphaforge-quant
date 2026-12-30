@@ -7,11 +7,10 @@ import {stateNames, tradeNames, type Runtime} from './runtime'
 import './overview.css'
 
 type Collection = {
- config:{enabled:boolean}
- tasks:{state:string;n:number}[]
- problems:{message:string}[]
- ingestion?:{committed_rows:number;last_commit?:string;latest_part?:{stream:string;rows_n:number}|null}
- roots?:{archive?:{securities:number;missing:number;full?:number}}
+ metrics:Record<string,{value:number|null}>
+ tasks:{states:Record<string,number>;blocked:number}
+ feed:{status:string;alert:boolean;target:number;selected:number}
+ as_of:string;last_commit?:string;level?:string;admitted:number;businesses:number
 }
 type Account = {id:string;name:string;mode:string;status:string}
 type Metrics = {nav:number;today:number;pnl:number;net_return:number;available:number;market:number;unrealized:number;cost:number}
@@ -36,14 +35,14 @@ type Source = {
 type Key=keyof Source
 const props=defineProps<{api:Api;environment:string}>()
 const sources:Record<Key,[string,string]>={
- portfolios:['strategies/continuous','连续组合'],runtime:['runtime','系统调度'],center:['center','采集'],jobs:['jobs','训练任务'],
+ portfolios:['strategies/continuous','连续组合'],runtime:['runtime','系统调度'],center:['center/kpis/summary','采集'],jobs:['jobs','训练任务'],
  model:['model-center','模型版本'],validation:['profit/independent','验证'],
  simulation:['simulation','模拟账户'],plan:['automation','模拟计划'],risk:['risk/global','风险状态'],
  operations:['operations','运维'],autonomous:['autonomous','双 Agent']
 }
 const modules=[
  {id:'data-center',units:['data'],sources:['center']},
- {id:'model-center',units:['factor','training'],sources:['model','jobs']},
+ {id:'model-center',units:['factor','training','model_summary'],sources:['model','jobs']},
  {id:'validation-center',units:['strategy','backtest','profit'],sources:['validation','portfolios']},
  {id:'trading-center',units:['simulation'],sources:['simulation','risk','plan']},
  {id:'system-center',units:['evolution'],sources:['operations','autonomous']}
@@ -77,7 +76,7 @@ async function sample(key:Key){
   if(!lifecycle.signal.aborted && !(key==='runtime'&&feed.snapshot.value))readings.value={...readings.value,[key]:value}
  }catch{
   failed=true
-  if(key!=='runtime'||!feed.snapshot.value)delete readings.value[key]
+  if(key!=='center'&&(key!=='runtime'||!feed.snapshot.value))delete readings.value[key]
  }finally{
   if(key!=='runtime'||!feed.snapshot.value)checks.value[key]={busy:false,failed,time:new Date().toISOString()}
   if(pending.delete(key)&&!lifecycle.signal.aborted&&!document.hidden)void sample(key)
@@ -95,11 +94,18 @@ for(const group of modules){
   if(value&&!document.hidden)group.sources.forEach(sample)
  })
 }
+let centerTimer=0
+const clock=ref(Date.now())
 onMounted(()=>{
+ centerTimer=window.setInterval(()=>{
+  clock.value=Date.now()
+  if(!document.hidden&&feed.status.value!=='已连接'&&!checks.value.center?.busy)void sample('center')
+ },3000)
  refresh()
  document.addEventListener('visibilitychange',refresh)
 })
 onBeforeUnmount(()=>{
+ window.clearInterval(centerTimer)
  lifecycle.abort()
  document.removeEventListener('visibilitychange',refresh)
 })
@@ -146,13 +152,15 @@ const cards=computed(()=>modules.map(module=>{
  const metrics:[string,string][]=[]
  switch(module.id){
   case 'data-center':{
-   const n=(state:string)=>center?center.tasks.find(t=>t.state===state)?.n??0:undefined
-   const ingestion=center?.ingestion
-   metrics.push(['采集任务',count(n('running'))],['等待额度',count(n('quota'))],
-    ['权限受限',count(n('locked'))],['隔离复核',count(n('quarantine'))],
-    ['归档证券',count(center?.roots?.archive?.securities)],ingestion?['已提交记录',count(ingestion.committed_rows)]:['完整日线',count(center?.roots?.archive?.full)])
-   if(center&&!center.config.enabled)concerns.push('自动采集已暂停')
-   if(center?.problems?.length)concerns.push(center.problems[0].message||'存在待处理的采集任务')
+   const value=(key:string)=>center?.metrics?.[key]?.value
+   const expired=checks.value.center?.failed||!!center&&clock.value-Date.parse(center.as_of)>12000
+   metrics.push(['实时行情',expired?'数据过期':center?.feed?.status||'—'],
+    ['行情有效覆盖',value('fresh')==null?(center?'待核验':'—'):pct(value('fresh'))],
+    ['有效入库 / 秒',value('rate')==null&&center?'暂无样本':count(value('rate'))],['今日新增 UTC',value('added')==null&&center?'待核验':count(value('added'))],
+    ['近一年 OHLCV',pct(value('complete'))],['回测质量评分',value('score')?.toLocaleString('zh-CN',{maximumFractionDigits:2})??'—'],
+    ['完全可用业务',center?count(center.admitted)+' / '+count(center.businesses):'—'],['阻塞任务',count(center?.tasks?.blocked)])
+   if(expired)concerns.push('数据过期，保留上次有效结果')
+   if(center?.feed?.alert||center?.level&&center.level!=='P3')concerns.push([center?.level,center.feed?.status].filter(Boolean).join(' · '))
    break
   }
   case 'model-center':{
@@ -243,17 +251,17 @@ const cards=computed(()=>modules.map(module=>{
        <thead><tr><th>账户</th><th>模式</th><th>状态</th><th>独立核对</th><th>净资产</th><th>可用资金</th><th>当日盈亏</th><th>累计净收益</th><th>净收益率</th><th>核对时间</th></tr></thead>
        <tbody><tr v-for="a in accountRows" :key="a.id">
         <td>{{a.name}}</td><td>{{display(a.mode)}}</td><td>{{a.metrics?display(a.status):'数据不可用'}}</td>
-        <td>{{a.result}}</td><td>{{usd(a.metrics?.nav)}}</td><td>{{usd(a.metrics?.available)}}</td><td :class="tone(a.metrics?.today)">{{usd(a.metrics?.today)}}</td>
+        <td>{{a.result}}</td><td class="af-number">{{usd(a.metrics?.nav)}}</td><td class="af-number">{{usd(a.metrics?.available)}}</td><td :class="tone(a.metrics?.today)">{{usd(a.metrics?.today)}}</td>
         <td :class="tone(a.metrics?.pnl)">{{usd(a.metrics?.pnl)}}</td><td :class="tone(a.metrics?.net_return)">{{pct(a.metrics?.net_return,true)}}</td><td>{{a.verifiedAt}}</td>
        </tr></tbody>
       </table>
      </div>
      <p v-else-if="readings.simulation">暂无在用模拟账户</p>
     </template>
-    <p v-if="card.id==='data-center'&&readings.center?.ingestion?.latest_part">
-     最近提交 {{readings.center.ingestion.latest_part.stream}} · {{count(readings.center.ingestion.latest_part.rows_n)}} 条
-     {{readings.center.ingestion.last_commit?when(readings.center.ingestion.last_commit):''}}
-    </p>
+    <template v-if="card.id==='data-center'&&readings.center">
+     <p>最近入库 {{readings.center.last_commit?when(readings.center.last_commit):'—'}} · 指标 {{readings.center.as_of?when(readings.center.as_of):'—'}} · 最高等级 {{readings.center.level||'无'}}</p>
+     <p>权限受限 {{readings.center.tasks?.states?.locked??0}} · 等额度 {{readings.center.tasks?.states?.quota??0}} · 待重试 {{readings.center.tasks?.states?.retry??0}}</p>
+    </template>
     <p v-if="card.id==='system-center'">调度器心跳 {{readings.autonomous?.scheduler.heartbeat?when(readings.autonomous.scheduler.heartbeat):'—'}}</p>
     <div class="live-units" v-for="unit in card.units" :key="unit.key">
      <div><span>{{unit.name}}</span><b>{{unit.state}}</b><span>运行 {{unit.running}} · 排队 {{unit.waiting}}</span></div>

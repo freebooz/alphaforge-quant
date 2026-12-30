@@ -85,7 +85,7 @@ watch([horizon,scope,()=>props.observed],fetchDetails,{immediate:true})
         <p>每条记录优先标记尾部风险、流动性收缩、区间失覆盖及方向偏差中首个符合项。分类用于排查，不能单独证明原因。</p>
         <p v-if="view.drift.psi!=null">上涨概率分布 · 首尾各 60 个决策日 · PSI（群体稳定性指数） {{decimal(view.drift.psi)}} · KS（最大分布差） {{decimal(view.drift.ks)}} · Wasserstein（瓦瑟斯坦距离） {{decimal(view.drift.wasserstein)}}</p>
         <div class="scroll"><table aria-label="风险概率验证"><thead><tr><th>风险事件</th><th>平均预测概率</th><th>发生频率</th><th>Brier（布里尔分数）</th><th>AUC（曲线下面积）</th></tr></thead>
-          <tbody><tr v-for="(r,k) in view.risk" :key="k"><td>{{types[k]}}</td><td>{{pct(r.probability)}}</td><td>{{pct(r.frequency)}}</td><td>{{decimal(r.brier)}}</td><td>{{decimal(r.auc)}}</td></tr></tbody>
+          <tbody><tr v-for="(r,k) in view.risk" :key="k"><td>{{types[k]}}</td><td class="af-number">{{pct(r.probability)}}</td><td class="af-number">{{pct(r.frequency)}}</td><td class="af-number">{{decimal(r.brier)}}</td><td class="af-number">{{decimal(r.auc)}}</td></tr></tbody>
         </table></div>
       </details>
     </template>

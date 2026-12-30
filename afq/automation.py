@@ -32,6 +32,84 @@ def assert_owner(db, owner):
         raise LostLease("调度权已变更")
 
 
+def market_deadline(day):
+    due = feeds.clock(day)[2]
+    deadline = feeds.clock(due)[0] + pd.Timedelta(minutes=5)
+    return due, bool(pd.Timestamp(utc()) >= deadline)
+
+
+def market_backlog(cfg):
+    """Read-only reconciliation. A receipt is not a missing day or a validated bar."""
+    now = pd.Timestamp(utc())
+    due = feeds.clock(cfg["day"])[2]
+    close, next_open, _ = feeds.clock(due)
+    deadline = close + pd.Timedelta(minutes=5)
+    result = dict(next_day=due, deadline=deadline.isoformat(), through=None,
+                  pending=0, missing_days=0, received_days=0, first_missing=None,
+                  state="未到截止时间", missing=False, repair_blockers=[])
+    if cfg.get("gpu_research"):
+        result["gpu_research"] = cfg["gpu_research"]
+    if now < deadline:
+        return result
+
+    from .data import sessions
+    from .center_rights import archive_download
+
+    cal = sessions(due, now.date())
+    days = cal.index[cal.close + pd.Timedelta(minutes=5) <= now].strftime("%Y-%m-%d").tolist()
+    sid = feeds.stream(cfg)
+    with jobs.connect() as db:
+        from . import free_daily
+        if free_daily.enabled(cfg):
+            result["free_daily"] = free_daily.status(db, cfg)
+        received = {r["day"] for r in jobs.sql(db, """SELECT DISTINCT day FROM feed_candidates
+            WHERE stream_id=? AND day BETWEEN ? AND ?""", (sid, due, days[-1]))}
+        candidates = {r["lane"]: r for r in jobs.sql(db, """SELECT lane,source,payload,sha256
+            FROM feed_candidates WHERE stream_id=? AND day=?""", (sid, due))}
+        choice = jobs.sql(db, "SELECT lane,sha256,parent_id FROM feed_choices WHERE stream_id=? AND day=?",
+                          (sid, due)).fetchone()
+    missing = [d for d in days if d not in received]
+    lane = choice["lane"] if choice else "timely" if "timely" in candidates else "archive"
+    selected = candidates.get(lane)
+    if (choice and (not selected or choice["parent_id"] != cfg["snapshot"] or
+                    choice["sha256"] != selected["sha256"])) or (selected and (
+            selected["source"] != cfg["source"] or
+            feeds.digest(selected["payload"].encode("utf8")) != selected["sha256"])):
+        state = "证据冲突"
+    elif not selected:
+        state = "未收到"
+    elif choice:
+        state = "已锁定待推进"
+    elif lane == "archive" and now < next_open:
+        state = "等待及时行情窗口结束"
+    else:
+        state = "已收到待处理"
+    if missing:
+        blockers = result["repair_blockers"]
+        if not archive_download():
+            blockers.append("Yahoo 归档下载开关或采集授权未就绪")
+        if os.getenv("AFQ_ARCHIVE_POLL", "1") != "1":
+            blockers.append("归档轮询已暂停")
+        if os.getenv("AFQ_MODE", "paper") != "paper":
+            blockers.append("当前环境未运行模拟归档任务")
+        from .runtime_control import active
+        if not active("data"):
+            blockers.append("数据调度已暂停")
+        try:
+            if not market.archive_plan(cfg):
+                blockers.append("当前计划未绑定归档来源")
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            blockers.append("计划的基准快照无法核验")
+    prices = result.get("free_daily") or {}
+    prices_complete = (prices.get("start") == due and prices.get("through") == days[-1]
+                       and prices.get("complete_days") == len(days))
+    result.update(through=days[-1], pending=len(days), missing_days=len(missing),
+                  received_days=len(days)-len(missing), first_missing=next(iter(missing), None),
+                  missing=state == "未收到", prices_complete=prices_complete,
+                  state="量价已齐，待补证据" if state == "未收到" and prices_complete else state)
+    return result
+
+
 def status():
     with jobs.connect() as db:
         row = jobs.sql(db, "SELECT * FROM automation WHERE id=1").fetchone()
@@ -40,8 +118,8 @@ def status():
         return dict(configured=False, enabled=False, live_trading=False, mode="paper")
     cfg = json.loads(row["body"])
     job = jobs.jobs(cfg["job"])[0] if cfg.get("job") else None
-    _, _, due = feeds.clock(cfg["day"])
-    deadline = feeds.clock(due)[0] + pd.Timedelta(minutes=5)
+    backlog = market_backlog(cfg)
+    due = backlog["next_day"]
     return dict(
         **cfg,
         archive=archive,
@@ -54,7 +132,8 @@ def status():
         note=row["note"],
         training=job,
         next_day=due,
-        missing=pd.Timestamp(utc()) >= deadline,
+        missing=backlog["missing"],
+        backlog=backlog,
         interval_seconds=INTERVAL,
         mode="paper",
         live_trading=False,
@@ -307,6 +386,10 @@ def step(cfg, owner):
         return "自动训练未成功，保留原账户，等待重试"
     if job["state"] != "done":
         return job["note"]
+    if (os.getenv("AFQ_GPU_RESEARCH") == "1" and cfg["source"] == "AFQ-LocalDaily"
+            and not cfg.get("network")):
+        from .gpu_research import advance
+        return advance(cfg, owner)
     reasons = monitor.triggers(cfg, feeds.clock(cfg["day"])[2])
     if cfg.get("requested"):
         reasons.append("人工发起训练")
@@ -321,7 +404,7 @@ def tracked(cfg):
         rows = jobs.sql(
             db,
             """SELECT j.run_id,m.state FROM jobs j JOIN model_registry m ON j.run_id=m.run_id
-                   WHERE j.job_key LIKE 'auto-%' AND j.state='done'
+                   WHERE j.job_key LIKE 'auto-%' AND j.job_key NOT LIKE 'auto-gpu-v5-%' AND j.state='done'
                    AND m.state IN ('validated','shadow','paper') ORDER BY j.created_at DESC""",
         ).fetchall()
         blocked = {

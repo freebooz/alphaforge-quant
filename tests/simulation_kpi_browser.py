@@ -72,11 +72,47 @@ def run(folder):
     with jobs.connect() as db:
         sim_store.save(db, e)
         sim_store.save(db, f)
+    from fastapi import FastAPI
+
+    sandbox = FastAPI()
+
+    @sandbox.post("/__test__/tick")
+    def dispatch():
+        tick(e, at - T + 121000, 10100)
+        e.log(
+            "OUTCOME",
+            "AAPL",
+            prediction_id="fixture",
+            actual=-0.01,
+            model="fixture-model",
+            context=dict(
+                probability=0.63,
+                expected=0.0012,
+                decision=e.b["day"],
+                selected=True,
+                version=7,
+                horizon=1,
+            ),
+        )
+        with jobs.connect() as db:
+            sim_store.save(db, e, 1)
+        return {"ok": True}
+
+    @sandbox.post("/__test__/drawdown/{step}")
+    def drawdown(step: int):
+        # Drive the real matching, valuation and risk engine in this fixture only.
+        assert step in (1, 2, 3)
+        tick(e, at - T + 121000 + 61000 * step, (6750, 5250, 5250)[step - 1])
+        with jobs.connect() as db:
+            sim_store.save(db, e, step + 1)
+        return {"ok": True}
+
+    sandbox.mount("/", app)
     server = uvicorn.Server(
         uvicorn.Config(
-            app,
+            sandbox,
             host="127.0.0.1",
-            port=18911,
+            port=0,
             lifespan="off",
             log_level="warning",
             timeout_graceful_shutdown=2,
@@ -90,8 +126,11 @@ def run(folder):
                 break
             time.sleep(0.03)
         assert server.started
+        port = server.servers[0].sockets[0].getsockname()[1]
         result = subprocess.run(
-            ["node", "web/simulation-kpi-acceptance.mjs"], timeout=100
+            ["node", "web/simulation-kpi-acceptance.mjs"],
+            env={**os.environ, "AFQ_KPI_PORT": str(port)},
+            timeout=120,
         )
     finally:
         server.should_exit = True
@@ -100,6 +139,6 @@ def run(folder):
 
 
 if __name__ == "__main__":
-    Path(".dev/kpi").mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=".dev/kpi") as folder:
+    Path(".dev/kpi5").mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=".dev/kpi5") as folder:
         sys.exit(run(folder))

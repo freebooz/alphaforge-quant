@@ -272,6 +272,13 @@ def request_retry():
         )
 
 
+def archive_plan(cfg):
+    if cfg["source"] != "AFQ-LocalDaily":
+        return False
+    meta = load(jobs.ROOT / "snapshots" / cfg["seed"] / "manifest.json")
+    return any("archive" in f for f in meta["files"].values())
+
+
 def poll():
     from .runtime_control import active
     from .center_rights import archive_download
@@ -292,10 +299,7 @@ def poll():
             return
         cfg = json.loads(row["body"])
         # Only archive-derived local plans subscribe to this fixed source.
-        meta = load(jobs.ROOT / "snapshots" / cfg["seed"] / "manifest.json")
-        if cfg["source"] != "AFQ-LocalDaily" or not any(
-            "archive" in f for f in meta["files"].values()
-        ):
+        if not archive_plan(cfg):
             return
         day = feeds.clock(cfg["day"])[2]
         if (
@@ -356,7 +360,13 @@ def poll():
 
 
 async def serve(stop):
+    from . import free_daily
     while not stop.is_set():
+        try:
+            await asyncio.to_thread(free_daily.poll)
+        except Exception as exc:
+            import logging
+            logging.getLogger(__name__).error("daily prices unavailable %s", type(exc).__name__)
         try:
             await asyncio.to_thread(poll)
         except Exception as exc:

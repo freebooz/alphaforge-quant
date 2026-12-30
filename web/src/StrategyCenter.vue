@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {onKpi} from "./workspaceActivity"
 import { useNumber, timeNo } from "./display"
 const numberOf = useNumber()
 import {ref,computed,onMounted,onBeforeUnmount,watch} from 'vue'
@@ -99,9 +100,7 @@ async function refresh(){
  else if(!props.controlPanel&&!props.initialStudy&&done&&previous===done.id&&tab.value==='生成与调度')await open(done.id)
 }
 watch(()=>props.refreshKey,()=>guard(refresh))
-let timer:number
-onMounted(()=>{guard(refresh);timer=window.setInterval(()=>{if(active.value&&active.value.state!=='paused')guard(refresh)},3200)})
-onBeforeUnmount(()=>clearInterval(timer))
+onMounted(()=>guard(refresh))
 function post(path:string,body:unknown={}){
  return guard(async()=>{await props.api(base+'/'+path,{method:'POST',body:JSON.stringify(body)});draft.value=undefined;history.value=undefined;await refresh()})
 }
@@ -111,6 +110,7 @@ function edit(v:Item,copy=false){
 function choose(t:string,k=key.value,p=phase.value,date=''){
  guard(async()=>{tab.value=t;key.value=k;phase.value=p;if(t==='模拟竞争')await loadRotation();if(['信号与仓位','组合与复盘','执行追溯'].includes(t))await readDay(date)})
 }
+onKpi(['strategy'],()=>guard(refresh))
 </script>
 <template>
 <div class="strategy-center">
@@ -127,7 +127,7 @@ function choose(t:string,k=key.value,p=phase.value,date=''){
   <div class="top"><h2>规则与版本</h2><button v-if="editable" @click="edit(data.presets[1],true)">新建策略</button></div>
   <p>每次保存会新增版本。停用影响后续研究，恢复旧规则也会保留历史决策。止损、止盈及仓位采用基点，100 bp 等于 1%。</p>
   <div class="scroll"><table><thead><tr><th>策略</th><th>版本</th><th>构件</th><th>单股目标</th><th>止损 / 止盈</th><th>移动保护</th><th>调仓 / 持有日</th><th>操作</th></tr></thead>
-  <tbody><tr v-for="v in [...latest,...data.presets]" :key="v.code"><td>{{v.name}}</td><td>{{v.revision?'V'+v.revision+(v.enabled?' 已启用':' 已停用'):'预置'}}</td><td>{{legs(v.rule)}}</td><td>{{pct(v.rule.weight/10000)}}</td><td>{{v.rule.stop}} / {{v.rule.legs[0]==='hold'?'—':v.rule.profit}}</td><td>{{v.rule.trail}}</td><td>{{v.rule.interval}} / {{v.rule.legs[0]==='hold'?'—':v.rule.days}}</td>
+  <tbody><tr v-for="v in [...latest,...data.presets]" :key="v.code"><td>{{v.name}}</td><td>{{v.revision?'V'+v.revision+(v.enabled?' 已启用':' 已停用'):'预置'}}</td><td>{{legs(v.rule)}}</td><td class="af-number">{{pct(v.rule.weight/10000)}}</td><td>{{v.rule.stop}} / {{v.rule.legs[0]==='hold'?'—':v.rule.profit}}</td><td>{{v.rule.trail}}</td><td>{{v.rule.interval}} / {{v.rule.legs[0]==='hold'?'—':v.rule.days}}</td>
   <td><button v-if="editable" class="link" @click="edit(v,true)">复制</button> <button v-if="v.revision&&editable" class="link" @click="edit(v)">编辑</button> <button v-if="v.revision" class="link" @click="history=data.versions.filter(x=>x.code===v.code).reverse()">版本</button></td></tr></tbody></table></div>
  </section>
  <section v-else-if="tab==='生成与调度'" class="card">
@@ -199,7 +199,7 @@ function choose(t:string,k=key.value,p=phase.value,date=''){
  <template v-if="tab==='策略对比'">
  <section class="card"><h2>相同约束下的策略表现</h2>
  <div class="scroll"><table><thead><tr><th>策略</th><th>交易净收益</th><th>最大回撤</th><th>夏普</th><th>尾部均值</th><th>平均仓位</th><th>成交</th><th>交易成本 USD</th><th>压力收益¹</th><th>五倍资金²</th><th>验证增益下界</th><th>复核</th></tr></thead>
- <tbody><tr v-for="(v,k) in study.results" :key="k" :class="{chosen:key===k}"><td><button class="link" @click="choose(tab,String(k))">{{v.name}}</button></td><td :class="tone(v[phase].metrics.net_return)">{{pct(v[phase].metrics.net_return,true)}}</td><td>{{pct(v[phase].metrics.max_drawdown)}}</td><td>{{v[phase].metrics.sharpe?.toFixed(2)??'—'}}</td><td>{{pct(v[phase].metrics.cvar)}}</td><td>{{pct(v[phase].metrics.exposure)}}</td><td>{{v[phase].metrics.trades}}</td><td>{{money(v[phase].metrics.fee_usd+v[phase].metrics.impact_usd)}}</td><td>{{pct(v.stress.net_return)}}</td><td>{{pct(v.capacity?.net_return)}}</td><td>{{pct(v.validation_result.interval.low)}}</td><td><button class="link" @click="choose('信号与仓位',String(k))">逐日信号</button></td></tr></tbody></table></div>
+ <tbody><tr v-for="(v,k) in study.results" :key="k" :class="{chosen:key===k}"><td><button class="link" @click="choose(tab,String(k))">{{v.name}}</button></td><td :class="tone(v[phase].metrics.net_return)">{{pct(v[phase].metrics.net_return,true)}}</td><td class="af-number">{{pct(v[phase].metrics.max_drawdown)}}</td><td>{{v[phase].metrics.sharpe?.toFixed(2)??'—'}}</td><td class="af-number">{{pct(v[phase].metrics.cvar)}}</td><td class="af-number">{{pct(v[phase].metrics.exposure)}}</td><td>{{v[phase].metrics.trades}}</td><td class="af-number">{{money(v[phase].metrics.fee_usd+v[phase].metrics.impact_usd)}}</td><td class="af-number">{{pct(v.stress.net_return)}}</td><td class="af-number">{{pct(v.capacity?.net_return)}}</td><td class="af-number">{{pct(v.validation_result.interval.low)}}</td><td><button class="link" @click="choose('信号与仓位',String(k))">逐日信号</button></td></tr></tbody></table></div>
  <small>¹ 验证段采用三倍佣金与滑点、半数容量。² 五倍初始资金、四分之一成交容量。增益下界为验证段相对持有基准的多重检验校正值。所有结果均为历史研究，未计未核验的运营费用。</small>
  </section>
  <EquityChart v-if="periods" :key="key+phase+jid" :period="periods" :labels="{ensemble:result.name,equal:'买入持有'}"/>
@@ -211,7 +211,7 @@ function choose(t:string,k=key.value,p=phase.value,date=''){
  <button v-if="editable&&!study.qualified&&!study.config.lineage&&!study.config.evolution&&study.config.plan.population*study.config.plan.generations<=24" :disabled="busy||!!active" @click="post('runs/'+jid+'/extend')">按原预算续研一次</button>
  <h2>候选谱系与搜索段表现</h2><p>搜索用时 {{study.runtime.seconds.toFixed(1)}} 秒 · 结束时内存 {{study.runtime.memory_mb}} MB · {{study.runtime.rust?'Rust':'Python'}} 账本风控 · {{study.runtime.gpu_used?study.runtime.gpu_name+' / 进程显存峰值 '+study.runtime.gpu_allocated_mb+' MB':'CPU'}}。高亮为进化候选，晋级状态以独立验证结果为准。</p>
  <div class="scroll"><table><thead><tr><th>代数</th><th>版本</th><th>规则组合</th><th>改进方向</th><th>评分</th><th>净收益</th><th>回撤</th><th>换手倍数</th><th>止损 / 止盈 bp</th><th>操作</th></tr></thead>
- <tbody><tr v-for="v in study.search" :class="{chosen:v.id===study.selected}"><td>{{v.generation||'对照'}}</td><td>{{v.id}}</td><td>{{legs(v.rule)}}</td><td>{{v.change}}</td><td>{{v.score.toFixed(4)}}</td><td>{{pct(v.metrics.net_return)}}</td><td>{{pct(v.metrics.max_drawdown)}}</td><td>{{v.metrics.turnover.toFixed(2)}}</td><td>{{v.rule.stop}} / {{v.rule.profit}}</td><td><button v-if="editable" class="link" @click="edit({name:'候选 '+v.id.slice(0,6),rule:v.rule,enabled:true,revision:0,code:''},true)">另存</button></td></tr></tbody></table></div>
+ <tbody><tr v-for="v in study.search" :class="{chosen:v.id===study.selected}"><td>{{v.generation||'对照'}}</td><td>{{v.id}}</td><td>{{legs(v.rule)}}</td><td>{{v.change}}</td><td>{{v.score.toFixed(4)}}</td><td class="af-number">{{pct(v.metrics.net_return)}}</td><td class="af-number">{{pct(v.metrics.max_drawdown)}}</td><td>{{v.metrics.turnover.toFixed(2)}}</td><td>{{v.rule.stop}} / {{v.rule.profit}}</td><td><button v-if="editable" class="link" @click="edit({name:'候选 '+v.id.slice(0,6),rule:v.rule,enabled:true,revision:0,code:''},true)">另存</button></td></tr></tbody></table></div>
  </section>
  <template v-else-if="tab==='组合与复盘'&&day&&trace">
  <section class="card"><div class="top"><h2>历史组合 · {{day.regime.join(' · ')}}</h2><label>决策日 <select :value="day.day" :disabled="busy" @change="choose(tab,key,phase,($event.target as HTMLSelectElement).value)"><option v-for="v in trace.dates" :key="v">{{v}}</option></select></label></div></section>
@@ -222,7 +222,7 @@ function choose(t:string,k=key.value,p=phase.value,date=''){
  <div class="facts"><span>净资产 USD<b>{{dollars(day.nav)}}</b></span><span>可用现金 USD<b>{{dollars(day.cash-day.unsettled)}}</b></span><span>未结算 USD<b>{{dollars(day.unsettled)}}</b></span><span>总仓位<b>{{pct(day.rows.reduce((s,r)=>s+r.held*r.reference,0)/day.nav)}}</b></span><span>回撤<b>{{pct(day.drawdown)}}</b></span><span>持仓风险 / 净值<b>{{pct(day.rows.reduce((s,r)=>s+r.risk,0)/day.nav)}}</b></span></div>
  <p>{{day.time}} 决策 · {{day.expiry?'仅限 '+day.expiry+' 开盘':'区间末日，不生成订单'}} · 每股价格为 USD</p>
  <div class="scroll"><table><thead><tr><th>排名</th><th>证券</th><th>操作</th><th>决策原因</th><th>收盘</th><th>AI 上涨</th><th>AI 收益</th><th>预测回撤</th><th>因子分</th><th>当前股数</th><th>净变动</th><th>目标股数</th><th>成本</th><th>止盈</th><th>保护价</th><th>行业组</th></tr></thead>
- <tbody><tr v-for="r in day.rows"><td>{{r.rank}}</td><td><button class="link" @click="detail=r">{{r.symbol}}</button></td><td>{{r.action}}</td><td>{{r.reason}}</td><td>{{dollars(r.reference)}}</td><td>{{pct(r.inputs.prob)}}</td><td>{{pct(r.inputs.mu)}}</td><td>{{pct(r.inputs.tail)}}</td><td>{{pct(r.inputs.factor)}}</td><td>{{r.held}}</td><td>{{r.quantity}}</td><td>{{r.target}}</td><td>{{r.cost?dollars(r.cost):'—'}}</td><td>{{dollars(r.profit)}}</td><td>{{dollars(r.floor)}}</td><td>{{r.sector}}</td></tr></tbody></table></div>
+ <tbody><tr v-for="r in day.rows"><td>{{r.rank}}</td><td><button class="link" @click="detail=r">{{r.symbol}}</button></td><td>{{r.action}}</td><td>{{r.reason}}</td><td>{{dollars(r.reference)}}</td><td class="af-number">{{pct(r.inputs.prob)}}</td><td class="af-number">{{pct(r.inputs.mu)}}</td><td class="af-number">{{pct(r.inputs.tail)}}</td><td class="af-number">{{pct(r.inputs.factor)}}</td><td>{{r.held}}</td><td>{{r.quantity}}</td><td>{{r.target}}</td><td>{{r.cost?dollars(r.cost):'—'}}</td><td>{{dollars(r.profit)}}</td><td>{{dollars(r.floor)}}</td><td>{{r.sector}}</td></tr></tbody></table></div>
  <small>点击证券查看因子和版本。无持仓时保护价仅为参考。未核验行业共享上限，历史相对成交量没有 SIP 认证。</small>
  </section>
  <section v-else-if="tab==='执行追溯'&&trace" class="card">

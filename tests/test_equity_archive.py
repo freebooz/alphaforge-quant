@@ -68,6 +68,10 @@ def test_browser_isolated_checked_pagination_and_nulls(archive):
     first = client.get(path, params=params).json()
     assert len(first["items"]) == 50 and first["items"][0]["volume"] is None
     assert first["items"][0]["repair_vendor"] == "review"
+    latest = first["items"][0]["date"][:10]
+    day = client.get(path, params=dict(params, start=latest, end=latest)).json()
+    assert day == dict(items=first["items"][:1], earlier=None)
+    assert client.get(path, params=dict(params, start=latest, end="2020-01-01")).status_code == 422
     second = client.get(path, params=dict(params, end=first["earlier"])).json()
     dates = [r["date"] for r in first["items"] + second["items"]]
     assert dates == sorted(set(dates), reverse=True) and len(dates) == 53

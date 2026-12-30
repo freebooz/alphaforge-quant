@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import {onMounted, ref} from "vue"
+import {onKpi} from './workspaceActivity'
 import type { Api } from "./research"
 import Grid from "./ProfitTable.vue"
 
 type Row=Record<string,any>
-const props=defineProps<{api:Api;editable:boolean}>()
+import {issueText} from './dataNav'
+const props=defineProps<{api:Api;editable:boolean;controlPanel?:boolean}>()
 const data=ref<Row>(),purpose=ref("factor"),error=ref(""),busy=ref(false)
 const labels:Record<string,string>={
  factor:"因子研究",training:"模型训练",backtest:"历史回测",validation:"盈利验证",paper:"模拟交易",risk:"风险控制",
@@ -18,6 +20,7 @@ const fmt=(v:number)=>v.toLocaleString("zh-CN")
 const uses=["free","automated","local","retention","factor","training","backtest","validation","risk","paper","commercial","external_ai","redistribution"]
 const why=(r:Row)=>r.evidence.field||r.evidence.task||r.evidence.stream||r.evidence.kind||r.target
 async function load(audit=false){
+ if(audit&&(!props.editable||!props.controlPanel||busy.value))return
  busy.value=true;error.value=""
  try{
    if(audit)await props.api("center/audit",{method:"POST"})
@@ -26,6 +29,7 @@ async function load(audit=false){
  finally{busy.value=false}
 }
 onMounted(()=>load())
+onKpi(['data'],()=>{if(!busy.value)return load()})
 </script>
 <template>
 <section class="checks" data-testid="center-governance">
@@ -34,7 +38,8 @@ onMounted(()=>load())
    <option v-for="key in ['factor','training','backtest','validation','paper','risk']" :key="key" :value="key">{{label(key)}}</option>
   </select></label>
   <button :disabled="busy" @click="load()">刷新核验</button>
-  <button v-if="editable" :disabled="busy" @click="load(true)">巡检分区并同步需求</button>
+  <button v-if="editable&&controlPanel" :disabled="busy" @click="load(true)">巡检分区并同步需求</button>
+  <a v-else-if="editable" class="link" href="#/runtime?tab=collect&operation=audit">控制面板 · 分区巡检</a>
   <small v-if="busy">正在核验…</small>
  </div>
  <p v-if="error" role="alert">{{error}}</p>
@@ -55,7 +60,7 @@ onMounted(()=>load())
   <Grid :headers="['优先级','来源','用途','数据类别','字段或问题','候选来源','关联记录']"
    :rows="data.demands.map((r:Row)=>['P'+r.priority,label(r.origin),label(r.purpose),label(r.asset),why(r),r.evidence.candidates.join(' · ')||'受限',r.target])"/>
   <h3>巡检与独立复核队列</h3>
-  <Grid :headers="['记录时间','类型','关联版本或任务','证据']" :rows="data.events.map((r:Row)=>[new Date(r.stamp).toLocaleString('zh-CN'),label(r.kind),r.reference,r.evidence.reason||r.evidence.message||r.evidence.stream||r.evidence.sha||'—'])"/>
+  <Grid :headers="['记录时间','类型','关联版本或任务','证据']" :rows="data.events.map((r:Row)=>[new Date(r.stamp).toLocaleString('zh-CN'),label(r.kind),r.reference,issueText(r.evidence.reason||r.evidence.message)||r.evidence.stream||r.evidence.sha||'—'])"/>
  </template>
 </section>
 </template>

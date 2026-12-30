@@ -187,9 +187,9 @@ onMounted(load);
             <tbody>
               <tr v-for="(g, m) in report.validation.costs" :key="m">
                 <td>{{ m }} 倍</td>
-                <td>{{ pct(g.strategies.ensemble.metrics.net_return) }}</td>
-                <td>{{ pct(g.strategies.equal.metrics.net_return) }}</td>
-                <td>{{ pp(g.excess) }}</td>
+                <td class="af-number">{{ pct(g.strategies.ensemble.metrics.net_return) }}</td>
+                <td class="af-number">{{ pct(g.strategies.equal.metrics.net_return) }}</td>
+                <td class="af-number">{{ pp(g.excess) }}</td>
                 <td>{{ g.strategies.ensemble.metrics.rejects }}</td>
                 <td>
                   {{
@@ -282,14 +282,14 @@ onMounted(load);
               </thead>
               <tbody>
                 <tr v-for="(r, k) in robust.capacity" :key="k">
-                  <td>{{ money(Number(k)) }}</td>
-                  <td>{{ decimal((r.participation ?? 0) * 100, 3) }}%</td>
+                  <td class="af-number">{{ money(Number(k)) }}</td>
+                  <td class="af-number">{{ decimal((r.participation ?? 0) * 100, 3) }}%</td>
                   <td>{{ r.spread_bp }}</td>
                   <td>{{ r.impact_bp }}</td>
-                  <td>{{ pct(r.strategies.ensemble.net_return) }}</td>
-                  <td>{{ pct(r.strategies.equal.net_return) }}</td>
-                  <td>{{ amount(operating?.historical?.capital_usd[k]?.before_operations_excess_cents) }}</td>
-                  <td>{{ amount(operating?.historical?.capital_usd[k]?.after_operations_excess_cents) }}</td>
+                  <td class="af-number">{{ pct(r.strategies.ensemble.net_return) }}</td>
+                  <td class="af-number">{{ pct(r.strategies.equal.net_return) }}</td>
+                  <td class="af-number">{{ amount(operating?.historical?.capital_usd[k]?.before_operations_excess_cents) }}</td>
+                  <td class="af-number">{{ amount(operating?.historical?.capital_usd[k]?.after_operations_excess_cents) }}</td>
                   <td>{{ r.passed ? "是" : "否" }}</td>
                 </tr>
               </tbody>
@@ -318,18 +318,18 @@ onMounted(load);
               <tbody>
                 <tr v-for="(r, k) in robust.metrics" :key="k">
                   <td>{{ names[k] || k }}</td>
-                  <td>{{ pct(r.win_rate) }}</td>
-                  <td>{{ pct(r.expected_daily) }}</td>
-                  <td>{{ decimal(r.payoff) }}</td>
-                  <td>{{ decimal(r.profit_factor) }}</td>
+                  <td class="af-number">{{ pct(r.win_rate) }}</td>
+                  <td class="af-number">{{ pct(r.expected_daily) }}</td>
+                  <td class="af-number">{{ decimal(r.payoff) }}</td>
+                  <td class="af-number">{{ decimal(r.profit_factor) }}</td>
                   <td>{{ r.longest_loss }}</td>
-                  <td>{{ decimal(r.information_ratio) }}</td>
-                  <td>{{ pct(r.expected_shortfall) }}</td>
-                  <td>{{ pct(r.cost_fraction) }}</td>
-                  <td>{{ pct(r.mean_exposure) }}</td>
-                  <td>{{ pct(r.max_exposure) }}</td>
-                  <td>{{ pct(r.operating_scenarios?.["600"]) }}</td>
-                  <td>{{ pct(r.operating_scenarios?.["2400"]) }}</td>
+                  <td class="af-number">{{ decimal(r.information_ratio) }}</td>
+                  <td class="af-number">{{ pct(r.expected_shortfall) }}</td>
+                  <td class="af-number">{{ pct(r.cost_fraction) }}</td>
+                  <td class="af-number">{{ pct(r.mean_exposure) }}</td>
+                  <td class="af-number">{{ pct(r.max_exposure) }}</td>
+                  <td class="af-number">{{ pct(r.operating_scenarios?.["600"]) }}</td>
+                  <td class="af-number">{{ pct(r.operating_scenarios?.["2400"]) }}</td>
                 </tr>
               </tbody>
             </table>

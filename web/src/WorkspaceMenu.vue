@@ -12,30 +12,74 @@ const compact = ref(narrow.matches)
 const folded = ref(false)
 const iconsOnly = computed(() => !compact.value && folded.value)
 const shell = ref<HTMLElement>()
-const currentCenter = computed(() =>
-  centers.find(g => g.items.some(([id]) => id === props.current))?.items[0][0]
-)
-const expanded = ref(new Set<Page>())
-const allOpen = computed(() => centers.every(g => expanded.value.has(g.items[0][0])))
+const widthKey = "dq.rail.width"
+const minimum = 160, initial = 216, maximum = 320
+const viewport = ref(window.innerWidth)
+const preferred = ref(initial)
+const limit = computed(() => Math.max(minimum, Math.min(maximum, viewport.value - 720)))
+const width = computed(() => Math.min(preferred.value, limit.value))
+const drag = ref<{id:number; start:number; original:number; handle:HTMLElement}>()
 
-function toggleGroup(id:Page) {
-  if (expanded.value.has(id)) expanded.value.delete(id)
-  else expanded.value.add(id)
+function saveWidth(){
+  try { localStorage.setItem(widthKey,String(preferred.value)) }
+  catch { /* Storage can be disabled in private browsing. */ }
 }
-function toggleAll(){
-  expanded.value = new Set(allOpen.value ? [] : centers.map(g => g.items[0][0]))
+function resetWidth(){
+  preferred.value = initial
+  saveWidth()
 }
+function setWidth(value:number){
+  preferred.value = Math.max(minimum,Math.min(limit.value,Math.round(value)))
+}
+function beginDrag(event:PointerEvent){
+  if(event.button!==0 || !event.isPrimary || drag.value) return
+  const handle = event.currentTarget as HTMLElement
+  handle.setPointerCapture(event.pointerId)
+  drag.value = {id:event.pointerId,start:event.clientX-width.value,original:preferred.value,handle}
+}
+function moveDrag(event:PointerEvent){
+  if(drag.value?.id===event.pointerId) setWidth(event.clientX-drag.value.start)
+}
+function finishDrag(event?:PointerEvent){
+  const active = drag.value
+  if(!active || (event && event.pointerId!==active.id)) return
+  drag.value = undefined
+  if(event?.type==="pointerup") saveWidth()
+  else preferred.value = active.original
+  if(active.handle.hasPointerCapture(active.id)) active.handle.releasePointerCapture(active.id)
+}
+function adjustWidth(event:KeyboardEvent){
+  const step = event.shiftKey ? 1 : 8
+  switch(event.key){
+    case "Escape": finishDrag(); return
+    case "ArrowLeft": setWidth(width.value-step); break
+    case "ArrowRight": setWidth(width.value+step); break
+    case "Home": setWidth(minimum); break
+    case "End": setWidth(limit.value); break
+    case "Enter": resetWidth(); return
+    default: return
+  }
+  event.preventDefault()
+  saveWidth()
+}
+const currentCenter = computed(() =>
+  centers.find(group => group.items.some(([id]) => id === props.current)) ?? overview
+)
 function revealCurrent(){
   const active = shell.value?.querySelector<HTMLElement>('[aria-current="page"]')
   if (active?.offsetHeight) active.scrollIntoView({block:"nearest",behavior:"instant"})
 }
 function showCurrent(){
-  if (currentCenter.value) expanded.value.add(currentCenter.value)
   nextTick(revealCurrent)
 }
-try { folded.value = localStorage.getItem("dq.rail.folded") === "1" }
+try {
+  folded.value = localStorage.getItem("dq.rail.folded") === "1"
+  const saved = Number(localStorage.getItem(widthKey))
+  if(Number.isInteger(saved) && saved>=minimum && saved<=maximum) preferred.value=saved
+}
 catch { /* The menu also works without storage. */ }
 function toggleFold(){
+  finishDrag()
   folded.value = !folded.value
   try { localStorage.setItem("dq.rail.folded", folded.value ? "1" : "0") }
   catch { /* Only the saved preference is optional. */ }
@@ -50,11 +94,18 @@ function open(){
 function close(){
   if(shell.value instanceof HTMLDialogElement) shell.value.close()
 }
-function resize(){ close(); compact.value = narrow.matches; showCurrent() }
-onMounted(()=>{ narrow.addEventListener("change",resize); showCurrent() })
-onBeforeUnmount(()=>{ narrow.removeEventListener("change",resize); close() })
-watch(()=>props.current,()=>{ close(); showCurrent() })
-defineExpose({open})
+function resize(){
+  viewport.value=window.innerWidth
+  if(compact.value===narrow.matches) return
+  finishDrag()
+  close()
+  compact.value=narrow.matches
+  showCurrent()
+}
+onMounted(()=>{ window.addEventListener("resize",resize); showCurrent() })
+onBeforeUnmount(()=>{ window.removeEventListener("resize",resize); finishDrag(); close() })
+watch(()=>props.current,showCurrent)
+defineExpose({open,compact,folded,toggleFold,width})
 function choose(key: Page){
   close()
   if (props.current === key) showCurrent()
@@ -64,46 +115,27 @@ function choose(key: Page){
 
 <template>
   <component :is="compact?'dialog':'aside'" id="workspace-navigation" ref="shell" class="wrap dq-sidebar"
-    :class="{'dq-folded':iconsOnly}" aria-label="工作区导航" @click.self="compact&&close()">
+    :class="{'dq-folded':iconsOnly,'dq-resizing':drag,'dq-slim':!compact && width<206}" aria-label="工作区导航" @click.self="compact&&close()">
     <div class="dq-rail-brand">
       <DubheBrand/>
-      <button v-if="compact" aria-label="关闭菜单" @click="close"><Icon name="close"/></button>
+      <button v-if="compact" aria-label="关闭菜单" title="关闭菜单" @click="close"><Icon name="close"/></button>
     </div>
-    <nav class="af-menu" aria-label="全部业务页面">
-      <button class="dq-item dq-overview" :data-page="overview.items[0][0]" :aria-label="overview.label"
-        :title="iconsOnly?overview.label:undefined" :aria-current="current===overview.items[0][0]?'page':undefined"
-        @click="choose(overview.items[0][0])">
-        <Icon :name="overview.icon"/><span v-if="!iconsOnly">{{overview.label}}</span>
-      </button>
-      <div v-if="!iconsOnly" class="dq-menu-head">
-        <span>业务中心</span>
-        <button class="dq-expand-all" @click="toggleAll">{{allOpen?'收起全部':'展开全部'}}</button>
-      </div>
-      <div v-for="group in centers" :key="group.label" class="dq-group" :class="{active:currentCenter===group.items[0][0]}">
-        <div class="dq-group-head">
-          <button class="dq-item" :data-page="group.items[0][0]" :aria-label="group.label"
-            :title="iconsOnly?group.label:undefined" :aria-current="current===group.items[0][0]?'page':undefined"
-            @click="choose(group.items[0][0])">
-            <Icon :name="group.icon"/><span v-if="!iconsOnly">{{group.label}}</span>
-          </button>
-          <button v-if="!iconsOnly" class="dq-group-toggle" :aria-controls="'pages-'+group.items[0][0]"
-            :aria-expanded="expanded.has(group.items[0][0])"
-            :aria-label="(expanded.has(group.items[0][0])?'收起':'展开')+group.label"
-            @click="toggleGroup(group.items[0][0])"><Icon name="right"/></button>
-        </div>
-        <div :id="'pages-'+group.items[0][0]" class="dq-subpages"
-          v-show="iconsOnly ? currentCenter===group.items[0][0] : expanded.has(group.items[0][0])">
-          <button v-for="[id,name] in group.items.slice(1)" :key="id" class="dq-item" :data-page="id"
-            :title="iconsOnly?name:undefined" :aria-label="name" :aria-current="current===id?'page':undefined"
-            @click="choose(id)">
-            <Icon :name="pageIcon(id)"/><span v-if="!iconsOnly">{{name}}</span>
-          </button>
-        </div>
+    <nav class="af-menu" :aria-label="currentCenter.label">
+      <div v-if="!iconsOnly" class="dq-menu-head">{{currentCenter.label}}</div>
+      <div v-for="group in [overview,...centers]" :key="group.icon" v-show="group===currentCenter"
+        class="dq-subpages" :data-group="group.icon">
+        <button v-for="[id,name] in group.items" :key="id" class="dq-item" :data-page="id"
+          :title="iconsOnly || width<206 ? name : undefined" :aria-label="name" :aria-current="current===id?'page':undefined"
+          @click="choose(id)">
+          <Icon :name="pageIcon(id)"/><span v-if="!iconsOnly">{{name===group.label && group!==overview?'中心总览':name}}</span>
+        </button>
       </div>
     </nav>
-    <button v-if="!compact" class="dq-fold" :aria-expanded="!iconsOnly" :aria-label="iconsOnly?'展开菜单':'收起菜单'"
-      :title="iconsOnly?'展开侧栏':undefined" @click="toggleFold">
-      <Icon name="collapse"/><span v-if="!iconsOnly">收起侧栏</span>
-    </button>
+    <div v-if="!compact && !iconsOnly" class="dq-rail-handle" tabindex="0" role="separator"
+      aria-label="调整侧栏宽度" aria-orientation="vertical" aria-controls="workspace-navigation"
+      :aria-valuemin="minimum" :aria-valuemax="limit" :aria-valuenow="width" :aria-valuetext="width+' 像素'"
+      title="左右拖动或按方向键调整宽度，双击恢复默认"
+      @pointerdown="beginDrag" @pointermove="moveDrag" @pointerup="finishDrag"
+      @pointercancel="finishDrag" @lostpointercapture="finishDrag" @dblclick="resetWidth" @keydown="adjustWidth"/>
   </component>
 </template>

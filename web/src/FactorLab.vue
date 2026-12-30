@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {onKpi} from "./workspaceActivity"
 import { timeNo } from "./display"
 import {ref,computed,onMounted,onBeforeUnmount} from "vue"
 import {type Api,pct,decimal,when} from "./research"
@@ -48,16 +49,16 @@ async function reload(){
  const newest=data.studies.find((s:Item)=>s.state==="done")
  if(newest&&(newest.id===pending||!id.value||!data.studies.some((x:Item)=>x.id===id.value)))await select(newest.id)
 }
-let timer:number|undefined
+
 onMounted(()=>{
  guard(async()=>{
  snapshots.value=await props.api<Item[]>("snapshots")
  await reload()
  sid.value=report.value?.meta.snapshot||lab.value?.policy.config.snapshot||snapshots.value.find(d=>d.point_in_time)?.snapshot||""
  })
- timer=window.setInterval(()=>{if(!busy.value)reload().catch(e=>error.value=String(e))},5000)
+
 })
-onBeforeUnmount(()=>window.clearInterval(timer))
+
 function open(row:Item,copy=false){
  edit.value={name:row.name+(copy?" 副本":""),category:row.category,expr:row.expr,enabled:copy||row.enabled!==false,...(!copy&&row.code?{code:row.code,revision:row.revision}:{})}
  versions.value=[];preview.value=undefined;tab.value=1
@@ -89,6 +90,7 @@ async function download(){
 function inspect(row:Item){focus.value=row.id;tab.value=3}
 const short=(s:string)=>timeNo(s,lab.value?.studies?.find((x:Item)=>x.id===s)?.created)
 const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",ai:"岭回归排序"}
+onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String(e))})
 </script>
 <template>
 <div class="flab">
@@ -130,7 +132,7 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
  <template v-if="preview"><p>依赖 {{preview.definition.fields.join(" · ")}}　窗口 {{preview.definition.window}}　{{preview.definition.canonical}}</p>
  <div class="scroll limited"><table><thead><tr><th>交易日</th><th v-for="s in preview.axis" :key="s">{{s}}</th></tr></thead><tbody><tr v-for="(a,i) in preview.values" :key="i"><td>{{preview.dates[i]}}</td><td v-for="(v,j) in a" :key="j">{{decimal(v,6)}}</td></tr></tbody></table></div></template>
 </section>
-<section class="card"><div class="row"><input aria-label="目录查询" placeholder="名称、公式、编号" v-model.trim="query"/><select aria-label="目录分类" v-model="category"><option value="">全部分类</option><option v-for="c in categories" :key="c">{{c}}</option></select><span>{{filtered.length}} 项</span></div>
+<section class="card"><div class="row"><input type="search" aria-label="目录查询" placeholder="名称、公式、编号" v-model.trim="query"/><select aria-label="目录分类" v-model="category"><option value="">全部分类</option><option v-for="c in categories" :key="c">{{c}}</option></select><span>{{filtered.length}} 项</span></div>
 <div class="scroll limited"><table><thead><tr><th>名称</th><th>分类</th><th>版本</th><th>状态</th><th>表达式</th><th>依赖字段</th><th>窗口</th><th v-if="editable">操作</th></tr></thead>
 <tbody><tr v-for="s in filtered" :key="s.code"><td :title="s.code">{{s.name}}</td><td>{{s.category}}</td><td>v{{s.revision}}</td><td>{{s.enabled?'候选':'停用'}}</td><td>{{s.expr}}</td><td>{{s.fields.join(' · ')}}</td><td>{{s.recursive?"递归":s.window}}</td><td v-if="editable"><button class="plain" @click="open(s)">编辑</button> <button class="plain" @click="open(s,true)">复制</button></td></tr></tbody></table></div></section>
 </template>
@@ -165,7 +167,7 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
 <h2>成熟窗口监测 · 信号截至 {{current.audit.last_origin}}</h2>
 <p v-if="current.alerts.length" class="amber">{{current.alerts.join(' · ')}}</p>
 <div class="scroll"><table><thead><tr><th>窗口</th><th>IC</th><th>Rank IC</th><th>ICIR</th><th>高低组差</th><th>覆盖率</th><th>非重叠样本</th><th>可评估性</th></tr></thead>
-<tbody><tr v-for="(a,k) in current.monitor" :key="k"><td>{{k}} 日</td><td>{{decimal(a.ic)}}</td><td>{{decimal(a.rank)}}</td><td>{{decimal(a.icir)}}</td><td>{{pct(a.spread)}}</td><td>{{pct(a.coverage)}}</td><td>{{a.periods}}</td><td>{{a.sufficient?'可观察':'样本不足'}}</td></tr></tbody></table></div>
+<tbody><tr v-for="(a,k) in current.monitor" :key="k"><td>{{k}} 日</td><td class="af-number">{{decimal(a.ic)}}</td><td class="af-number">{{decimal(a.rank)}}</td><td class="af-number">{{decimal(a.icir)}}</td><td class="af-number">{{pct(a.spread)}}</td><td class="af-number">{{pct(a.coverage)}}</td><td>{{a.periods}}</td><td>{{a.sufficient?'可观察':'样本不足'}}</td></tr></tbody></table></div>
 </template>
 <div class="fpair"><div>
 <h2>60 日滚动 Rank IC</h2>
@@ -177,13 +179,13 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
 <span v-for="(v,k) in current.regimes" :key="k">{{k}} {{decimal(v as number)}}　</span></div></div>
 <details v-if="current.grouped?.periods"><summary>分组明细 · {{current.grouped.periods}} 个不重叠区间 · 理论收益</summary>
 <div class="scroll"><table><thead><tr><th>分组</th><th>平均股数</th><th>平均收益</th><th>等权超额</th><th>波动率</th><th>累计收益</th><th>最大回撤</th></tr></thead>
-<tbody><tr v-for="(v,i) in current.groups" :key="i"><td>第 {{Number(i)+1}} 组</td><td>{{decimal(current.grouped.count[i],1)}}</td><td>{{pct(v)}}</td><td>{{pct(current.grouped.excess[i])}}</td><td>{{pct(current.grouped.volatility[i])}}</td><td>{{pct(current.grouped.cumulative[i])}}</td><td>{{pct(current.grouped.drawdown[i])}}</td></tr></tbody></table></div></details>
+<tbody><tr v-for="(v,i) in current.groups" :key="i"><td>第 {{Number(i)+1}} 组</td><td class="af-number">{{decimal(current.grouped.count[i],1)}}</td><td class="af-number">{{pct(v)}}</td><td class="af-number">{{pct(current.grouped.excess[i])}}</td><td class="af-number">{{pct(current.grouped.volatility[i])}}</td><td class="af-number">{{pct(current.grouped.cumulative[i])}}</td><td class="af-number">{{pct(current.grouped.drawdown[i])}}</td></tr></tbody></table></div></details>
 <div class="scroll"><table><thead><tr><th>周期</th><th>日数</th><th>IC</th><th>Rank IC</th><th>Rank IC 标准差</th><th>ICIR</th><th>正向比例</th></tr></thead>
-<tbody><tr v-for="(a,k) in current.decay" :key="k"><td>{{k}} 日</td><td>{{a.days}}</td><td>{{decimal(a.ic)}}</td><td>{{decimal(a.rank)}}</td><td>{{decimal(a.sd)}}</td><td>{{decimal(a.icir)}}</td><td>{{pct(a.positive)}}</td></tr></tbody></table></div>
+<tbody><tr v-for="(a,k) in current.decay" :key="k"><td>{{k}} 日</td><td>{{a.days}}</td><td class="af-number">{{decimal(a.ic)}}</td><td class="af-number">{{decimal(a.rank)}}</td><td class="af-number">{{decimal(a.sd)}}</td><td class="af-number">{{decimal(a.icir)}}</td><td class="af-number">{{pct(a.positive)}}</td></tr></tbody></table></div>
 </template>
 <h2>因子筛选记录</h2>
 <div class="scroll limited"><table><thead><tr><th>名称</th><th>状态</th><th>评分</th><th>覆盖</th><th>训练 Rank IC</th><th>验证 Rank IC</th><th>净收益</th><th>最大回撤</th><th>参照项</th><th>筛选依据</th></tr></thead>
-<tbody><tr v-for="a in rows" :key="a.id"><td><button class="plain" @click="inspect(a)">{{a.name}}</button></td><td>{{a.status}}</td><td>{{a.score}}</td><td>{{pct(a.coverage)}}</td><td>{{decimal(a.initial)}}</td><td>{{decimal(a.rank)}}</td><td>{{pct(a.backtest?.metrics.net_return)}}</td><td>{{pct(a.backtest?.metrics.max_drawdown)}}</td><td>{{a.duplicate||'—'}}</td><td>{{a.veto.join(' · ')||'待复核'}}</td></tr></tbody></table></div>
+<tbody><tr v-for="a in rows" :key="a.id"><td><button class="plain" @click="inspect(a)">{{a.name}}</button></td><td>{{a.status}}</td><td>{{a.score}}</td><td class="af-number">{{pct(a.coverage)}}</td><td class="af-number">{{decimal(a.initial)}}</td><td class="af-number">{{decimal(a.rank)}}</td><td class="af-number">{{pct(a.backtest?.metrics.net_return)}}</td><td class="af-number">{{pct(a.backtest?.metrics.max_drawdown)}}</td><td>{{a.duplicate||'—'}}</td><td>{{a.veto.join(' · ')||'待复核'}}</td></tr></tbody></table></div>
 </section>
 <template v-if="tab===4">
 <section class="card">
@@ -193,7 +195,7 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
 <div class="facts"><span>成熟预测<b>{{mix.n}}</b></span><span>方向命中率<b>{{pct(mix.accuracy)}}</b></span><span>多数类对照<b>{{pct(mix.majority)}}</b></span><span>Brier<b>{{decimal(mix.brier)}}</b></span><span>同池等权<b>{{pct(mix.base.net_return)}}</b></span></div>
 <p v-if="mix.contribution">ROC-AUC {{decimal(mix.auc)}} · 训练期先验 Brier {{decimal(mix.baseline_brier)}} · 收益均方误差 {{decimal(mix.mse,6)}}</p>
 <div class="scroll"><table><thead><tr><th>策略</th><th>成本前收益</th><th>净收益</th><th>年化</th><th>最大回撤</th><th>夏普</th><th>换手倍数</th><th>佣金与滑点 USD</th><th>1 倍超额</th><th>2 倍超额</th><th>3 倍超额</th><th>状态</th></tr></thead>
-<tbody><tr v-for="(a,k) in mix.results" :key="k"><template v-if="a"><td>{{labels[k]}}</td><td>{{pct(a.gross_return)}}</td><td>{{pct(a.metrics.net_return)}}</td><td>{{pct(a.metrics.annual)}}</td><td>{{pct(a.metrics.max_drawdown)}}</td><td>{{decimal(a.metrics.sharpe,2)}}</td><td>{{decimal(a.metrics.turnover,2)}}</td><td>{{decimal(a.metrics.fee_usd+a.metrics.impact_usd,2)}}</td><td v-for="i in 3" :key="i">{{pct(a.costs[i])}}</td><td>{{a.frozen?'触发冻结':'研究回放'}}</td></template><td v-else>输入缺失，停止回放</td></tr></tbody></table></div>
+<tbody><tr v-for="(a,k) in mix.results" :key="k"><template v-if="a"><td>{{labels[k]}}</td><td class="af-number">{{pct(a.gross_return)}}</td><td class="af-number">{{pct(a.metrics.net_return)}}</td><td class="af-number">{{pct(a.metrics.annual)}}</td><td class="af-number">{{pct(a.metrics.max_drawdown)}}</td><td class="af-number">{{decimal(a.metrics.sharpe,2)}}</td><td class="af-number">{{decimal(a.metrics.turnover,2)}}</td><td class="af-number">{{decimal(a.metrics.fee_usd+a.metrics.impact_usd,2)}}</td><td v-for="i in 3" :key="i">{{pct(a.costs[i])}}</td><td>{{a.frozen?'触发冻结':'研究回放'}}</td></template><td v-else>输入缺失，停止回放</td></tr></tbody></table></div>
 <div v-if="mix.results.fixed" class="fpair">
  <div><h2>固定组合与等权 · 累计净值</h2>
  <svg viewBox="0 0 600 138" class="fcurve" aria-label="固定与等权净值"><polyline v-for="(a,k) in [mix.results.fixed.curve,mix.results.fixed.baseline]" :key="k" :points="navLine(a)" fill="none" :stroke="k?'var(--amber)':'var(--ice)'" stroke-width="2"/></svg>
@@ -203,9 +205,9 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
  <p>区间包含零、冻结或压力检验失败时，不认可稳定超额。</p></div></div>
  <h2>权重版本与消融</h2><small>每 63 个交易日更新，单项上限 40%，同类上限 55%，单次变化不超过 10 个百分点。{{mix.method||'旧版固定系数置零，仅供诊断。'}}</small>
 <div v-if="mix.contribution" class="scroll"><table><thead><tr><th>因子</th><th>误差改善</th><th>准确率改善</th><th>Brier 改善</th><th>Rank IC 改善</th><th>净收益变化</th><th>回撤变化</th><th>历史判断</th></tr></thead>
-<tbody><tr v-for="(a,k) in mix.contribution" :key="k"><td>{{rows.find(v=>v.id===k)?.name}}</td><td>{{decimal(a.mse_change,8)}}</td><td>{{pct(a.accuracy_change)}}</td><td>{{decimal(a.brier_change,6)}}</td><td>{{decimal(a.rank_change)}}</td><td>{{pct(a.net_change)}}</td><td>{{pct(a.drawdown_change)}}</td><td>{{a.improved?'观察到改善':'增益未证实'}}</td></tr></tbody></table></div>
+<tbody><tr v-for="(a,k) in mix.contribution" :key="k"><td>{{rows.find(v=>v.id===k)?.name}}</td><td class="af-number">{{decimal(a.mse_change,8)}}</td><td class="af-number">{{pct(a.accuracy_change)}}</td><td class="af-number">{{decimal(a.brier_change,6)}}</td><td class="af-number">{{decimal(a.rank_change)}}</td><td class="af-number">{{pct(a.net_change)}}</td><td class="af-number">{{pct(a.drawdown_change)}}</td><td>{{a.improved?'观察到改善':'增益未证实'}}</td></tr></tbody></table></div>
 <div class="scroll"><table><thead><tr><th>因子</th><th>固定权重</th><th v-for="v in mix.history" :key="v.date">{{v.date}}</th><th>移除后误差变化</th></tr></thead>
-<tbody><tr v-for="(name,i) in mix.names" :key="i"><td>{{name}}</td><td>{{pct(mix.fixed[i])}}</td><td v-for="v in mix.history" :key="v.date">{{pct(v.weights[i])}}</td><td>{{decimal(mix.ablation[mix.ids[i]],8)}}</td></tr></tbody></table></div>
+<tbody><tr v-for="(name,i) in mix.names" :key="i"><td>{{name}}</td><td class="af-number">{{pct(mix.fixed[i])}}</td><td v-for="v in mix.history" :key="v.date">{{pct(v.weights[i])}}</td><td class="af-number">{{decimal(mix.ablation[mix.ids[i]],8)}}</td></tr></tbody></table></div>
 </template><p v-else>{{mix.reason}}</p>
 <details><summary>相关性热力图 · 验证段</summary><div class="scroll"><table><thead><tr><th>因子</th><th v-for="key in report.correlation.ids" :key="key">{{rows.find(r=>r.id===key)?.name}}</th></tr></thead><tbody><tr v-for="(vs,j) in report.correlation.matrix" :key="j"><td>{{rows.find(r=>r.id===report!.correlation.ids[j])?.name}}</td><td v-for="(v,k) in vs" :key="k" :style="{backgroundColor:(v>0?'rgba(40,139,231,':'rgba(255,109,104,')+Math.abs(v)*.72+')'}">{{decimal(v,2)}}</td></tr></tbody></table></div></details>
 </section>
@@ -216,7 +218,7 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
 <section v-if="tab===5" class="card">
 <h2>代际搜索 · {{short(id)}}</h2>
 <div class="facts"><span>因子有效值<b>{{report.cells.toLocaleString()}}</b></span><span>计算用时<b>{{decimal(report.calculation,2)}} 秒</b></span><span>研究耗时<b>{{decimal(report.seconds,2)}} 秒</b></span><span>缓存 / 增量<b>{{report.hits}} / {{report.incremental}}</b></span></div>
-<div class="scroll"><table><thead><tr><th>代数</th><th>尝试次数</th><th>保留父代</th><th>新增候选</th><th>最佳训练适应度</th></tr></thead><tbody><tr v-for="s in report.search" :key="s.generation"><td>{{s.generation}}</td><td>{{s.attempts}}</td><td>{{s.parents.length}}</td><td>{{s.created}}</td><td>{{decimal(s.best)}}</td></tr></tbody></table></div>
+<div class="scroll"><table><thead><tr><th>代数</th><th>尝试次数</th><th>保留父代</th><th>新增候选</th><th>最佳训练适应度</th></tr></thead><tbody><tr v-for="s in report.search" :key="s.generation"><td>{{s.generation}}</td><td>{{s.attempts}}</td><td>{{s.parents.length}}</td><td>{{s.created}}</td><td class="af-number">{{decimal(s.best)}}</td></tr></tbody></table></div>
 <p>多重检验按 {{report.tested}} 项校正。评分只用于研究排序。历史回放不产生模拟交易委托。</p>
 <h2>前瞻登记与到期观察</h2>
 <p v-if="!lab.observations?.length">{{report.prospective?.reason||'尚无已登记的前瞻截面'}}</p>
@@ -233,7 +235,7 @@ const labels:Record<string,string>={fixed:"固定权重",dynamic:"动态 ICIR",a
 <h2>模拟账户反馈</h2><p>最近 100 条平仓复盘与预测到期记录。未绑定因子版本的事件仅供复核，不计入因子收益或晋级证据。</p>
 <p v-if="!lab.simulation_feedback?.length">暂无可核对的账户事件</p>
 <div v-else class="scroll limited"><table><thead><tr><th>来源</th><th>账户</th><th>事件序号</th><th>发生时间</th><th>事件</th><th>标的</th><th>已实现盈亏（美元）</th><th>订单</th></tr></thead>
-<tbody><tr v-for="v in lab.simulation_feedback" :key="v.account+'-'+v.seq"><td>{{v.mode==='replay'?'历史回放':'模拟观察'}}</td><td :title="v.account">{{short(v.account)}}</td><td>{{v.seq}}</td><td>{{new Date(Number(v.occurred)).toLocaleString("zh-CN",{hour12:false})}}</td><td>{{v.kind==='REVIEW'?'平仓复盘':'预测到期'}}</td><td>{{v.symbol||'—'}}</td><td>{{decimal(v.realized_usd,2)}}</td><td :title="v.order_id">{{v.order_id||'—'}}</td></tr></tbody></table></div>
+<tbody><tr v-for="v in lab.simulation_feedback" :key="v.account+'-'+v.seq"><td>{{v.mode==='replay'?'历史回放':'模拟观察'}}</td><td :title="v.account">{{short(v.account)}}</td><td>{{v.seq}}</td><td>{{new Date(Number(v.occurred)).toLocaleString("zh-CN",{hour12:false})}}</td><td>{{v.kind==='REVIEW'?'平仓复盘':'预测到期'}}</td><td>{{v.symbol||'—'}}</td><td class="af-number">{{decimal(v.realized_usd,2)}}</td><td :title="v.order_id">{{v.order_id||'—'}}</td></tr></tbody></table></div>
 </section>
 <section class="card" v-if="!controlPanel&&(tab===2||tab===5)">
 <h2>研究历史</h2><p v-if="!lab.studies.length">还没有研究记录</p>

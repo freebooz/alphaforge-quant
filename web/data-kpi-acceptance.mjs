@@ -21,11 +21,17 @@ const snapshot={
  quality:{grade:'C',score:91,points:{accuracy:11},veto:[]},weights:{accuracy:20},readiness:0,
  providers:[{provider:'provider'.repeat(32),ready:true,limit:800,used:51,current:1,tasks:2,ok:1}],
  incidents:{counts:{repair:1},items:[{id:'a',part_id:'b',stream:'x'.repeat(130),state:'repair',reason:'待复验'}],effects:[],notices:[{kind:'revalidation',target:'q'.repeat(140)}]}}
+snapshot.partitions=[{stream:'test',kind:'归档',checks:{},provider:'local'}]
+snapshot.feed.symbols=[{symbol:'TEST',name:'长证券名称'.repeat(40),reasons:['持仓','委托'],valid:false,status:'待核验'}]
+snapshot.admitted=0
+snapshot.scheduled=true
+snapshot.metrics=Object.fromEntries(Object.entries({covered:1540,valid:6313779,added:3,rate:13.5,fresh:1/3,lag:211,complete:0.5396,last_day:'2026-01-23',score:91,readiness:0,success:null,issues:2}).map(([id,value])=>[id,{id,value,name:id,unit:['complete','readiness','fresh','success'].includes(id)?'%':id==='last_day'?'日':'条',calculated_at:timestamp,status:'已统计'}]))
 try{
- for(const width of [1440,390,320]){
+ for(const width of [1920,1680,1440,1366,1280,1024,768,390,320]){
   const page=await browser.newPage({viewport:{width,height:920}})
   page.setDefaultTimeout(10000)
-  let fail=false
+  let fail=false,events=0,requests=0,old=false,slow=false
+  snapshot.metrics.added.value=3
   const errors=[],writes=[],periods=[]
   page.on('pageerror',e=>errors.push(e.message))
   await page.route('**/*',route=>{
@@ -34,11 +40,18 @@ try{
    if(url.origin!==base)return route.abort()
    const p=url.pathname
    if(p==='/health/ready')return route.fulfill({json:{ready:true,environment:'paper',live_trading:false,login_required:false}})
-   if(p==='/api/v1/workbench')return route.fulfill({json:{role:'viewer'}})
+   if(p==='/api/v1/workbench')return route.fulfill({json:{role:'dev'}})
+   if(p.endsWith('/kpis/events'))events++
    if(p.endsWith('/kpis/events'))return route.fulfill({contentType:'text/event-stream',body:'event: status\ndata: {}\n\n'})
    if(p.endsWith('/kpis/trends')){
     periods.push(url.searchParams.get('period'))
     return route.fulfill({json:{points:[{at:1,rate:2},{at:60001,rate:3}],step:1}})
+   }
+   if(p.endsWith('/center/kpis')){
+    requests++
+    if(slow)return new Promise(resolve=>setTimeout(()=>resolve(route.abort().catch(()=>{})),9900))
+    if(old)return route.fulfill({json:{...snapshot,as_of:timestamp,metrics:{...snapshot.metrics,added:{...snapshot.metrics.added,value:999999}}}})
+    snapshot.as_of=new Date().toISOString()
    }
    if(p.endsWith('/center/kpis'))return route.fulfill(fail?{status:503,json:{detail:'offline'}}:{json:snapshot})
    if(p.startsWith('/api/'))return route.fulfill({json:{}})
@@ -46,10 +59,24 @@ try{
   })
   await page.goto(base+'/#/data-center')
   await page.locator('.dc-metric').first().waitFor()
-  assert.equal(await page.locator('.dc-metric').count(),8)
+  assert.equal(await page.locator('.dc-metric').count(),12)
+  assert.deepEqual(await page.locator('[data-tier="1"]').evaluateAll(ns=>ns.map(n=>n.dataset.kpi)),
+    ['covered','valid','rate','fresh','complete','score','readiness','issues'])
+  assert.deepEqual(await page.locator('[data-tier="1"] .dc-title').evaluateAll(ns=>ns.map(n=>n.firstChild.textContent.trim())),
+    ['有效覆盖证券','有效数据总量','实时采集速度','实时行情状态','历史数据完整率','数据质量评分','业务数据可用率','待处理异常'])
+  const colors=await page.locator('.dc-metric').evaluateAll(ns=>Object.fromEntries(ns.map(n=>
+    [n.dataset.kpi,getComputedStyle(n.querySelector('strong')).color])))
+  assert.equal(colors.readiness,'rgb(255, 120, 103)')
+  assert.equal(colors.fresh,colors.readiness)
+  assert.equal(colors.complete,'rgb(255, 208, 68)')
+  assert.equal(colors.success,'rgb(179, 191, 210)')
   assert.equal(await page.locator('.dc-gate').count(),6)
-  assert.equal(await page.locator('.dc .module-grid a').count(),5)
+  assert.equal(await page.locator('.dc .module-grid a').count(),6)
   assert.match(await page.locator('[data-kpi=complete]').innerText(),/53.96%/)
+  for(const [i,id] of ['kpi','history','uses','volume','issues'].entries()){
+   await page.locator('.dc .db-tabs button').nth(i).click()
+   assert.equal(await page.evaluate(()=>document.activeElement.id),'dc-'+id)
+  }
   for(const card of await page.locator('.dc-metric').all()){
    await card.click()
    assert(await page.evaluate(()=>document.activeElement.id.startsWith('dc-')))
@@ -64,15 +91,42 @@ try{
    const wrapped=cells.filter(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getClientRects().length>1})
    return {width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,cells:cells.length,wrapped:wrapped.length}
   })
+  const truncated=await page.locator('.dc-metric strong').evaluateAll(nodes=>nodes.some(n=>n.scrollWidth>n.clientWidth+1))
+  assert(!truncated)
   console.log(layout)
+  if(width===1440){
+   snapshot.metrics.added.value=9321
+   await page.locator('[data-kpi=added] strong').filter({hasText:'9,321'}).waitFor()
+   assert(events>=2&&requests<12)
+  }
   assert(layout.cells>100&&layout.wrapped===0&&layout.overflow<=1)
   fail=true
   await page.getByRole('button',{name:'刷新',exact:true}).click()
   await page.locator('.dc [role=alert]').waitFor()
-  assert.equal(await page.locator('.dc-metric').count(),8)
+  assert.equal(await page.locator('.dc-metric').count(),12)
   fail=false
-  await page.getByRole('button',{name:'刷新',exact:true}).click()
+  if(width!==1440)await page.getByRole('button',{name:'刷新',exact:true}).click()
   await page.locator('.dc [role=alert]').waitFor({state:'hidden'})
+  if(width===1440){
+   const retry=page.getByRole('button',{name:'刷新',exact:true})
+   const alert=page.locator('.dc [role=alert]')
+   old=true
+   await retry.click()
+   await alert.waitFor()
+   assert.match(await page.locator('[data-kpi=added] strong').innerText(),/9,321/)
+   old=false
+   await retry.click()
+   await alert.waitFor({state:'hidden'})
+   slow=true
+   await retry.click()
+   await alert.waitFor({timeout:17000})
+   assert.match(await page.locator('[data-kpi=added] strong').innerText(),/9,321/)
+   slow=false
+   snapshot.metrics.added.value=9322
+   await page.locator('[data-kpi=added] strong').filter({hasText:'9,322'}).waitFor({timeout:22000})
+   await alert.waitFor({state:'hidden'})
+   console.log('Old response rejected, timeout retained previous snapshot, automatic recovery passed')
+  }
   assert.deepEqual(errors,[])
   assert.deepEqual(writes,[])
   await page.close()

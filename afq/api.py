@@ -22,6 +22,7 @@ from fastapi import (
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field
+from . import data_browser, browser_management, browser_export
 from . import jobs, paper_api, automation, auto_api, market, center, center_api, center_push
 from . import (factor_api, strategy_api, backtest_api, profit_api, autonomous_api,
                runtime_api, sim_api, center_bars)
@@ -356,7 +357,7 @@ def training_restriction(meta=None):
         if meta is None:
             center_rights.archive(*purposes)
         else:
-            center_rights.check_manifest(meta, *purposes)
+            center_rights.snapshot(meta, *purposes)
     except (ValueError, TypeError, KeyError, AttributeError):
         return "训练、因子或验证用途未获完整授权"
     return None
@@ -428,6 +429,12 @@ def training_metrics(jid: str):
         return dict(id=jid, state=row["state"], epochs=epoch_history(db,jid,attempt))
 
 
+@api.get("/model-center/readiness")
+def model_readiness():
+    from .model_readiness import inspect_training
+    return inspect_training()
+
+
 @api.get("/model-center/quality")
 def model_quality(rid:str, horizon:int=20, scope:str="historical", window:int=60,
                   regime:int=-1, compare:str|None=None):
@@ -435,7 +442,10 @@ def model_quality(rid:str, horizon:int=20, scope:str="historical", window:int=60
     report = checked(rid)
     previous = (report if rid==compare else checked(compare)) if compare else None
     try:
-        return quality(report,horizon,scope,window,regime,previous)
+        result = quality(report,horizon,scope,window,regime,previous)
+        with jobs.connect() as db:
+            row = jobs.sql(db, "SELECT state,version,reason FROM model_registry WHERE run_id=?", (rid,)).fetchone()
+        return dict(result, registration=dict(row) if row else None)
     except (ValueError,OSError,KeyError,AssertionError,TypeError,ArithmeticError) as exc:
         raise HTTPException(409,str(exc) if isinstance(exc,ValueError) else "模型质量证据无法复核") from exc
 
@@ -761,6 +771,9 @@ api.include_router(sim_api.router)
 api.include_router(paper_api.router)
 api.include_router(auto_api.router)
 api.include_router(center_api.router)
+api.include_router(data_browser.router)
+api.include_router(browser_management.router)
+api.include_router(browser_export.router)
 api.include_router(center_bars.router)
 app.include_router(local_login.router)
 app.include_router(api)

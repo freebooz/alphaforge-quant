@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from "vue";
 import { type Api, pct, decimal, when } from "./research";
 import HistoricalPlot from "./HistoricalPlot.vue";
+import {onKpi} from './workspaceActivity'
 
 type Metric = {
   accuracy: number; balanced_accuracy: number; majority: number; predicted_up_share: number;
@@ -48,14 +49,21 @@ const lookup = ref(false), day=ref(""), query=ref(""), error=ref(""), lookupErro
 const batch = ref<Batch>();
 const stocks = computed(()=>batch.value?.rows.filter(s=>s.symbol.includes(query.value.toUpperCase())) ?? []);
 let seq=0;
-onMounted(async()=>{
+let studyRequest=0
+async function refreshStudy(){
+  const request=++studyRequest
   try {
     const result=await props.api<Report & {available:boolean}>("research/stability");
-    if(result.available) study.value=result;
+    if(request!==studyRequest)return
+    error.value=""
+    if(!result.available)study.value=undefined
+    else if(study.value?.sha256!==result.sha256)study.value=result
   } catch(e) {
-    error.value=e instanceof Error? e.message:"研究证据读取失败";
+    if(request===studyRequest)error.value=e instanceof Error? e.message:"研究证据读取失败";
   }
-});
+}
+onMounted(refreshStudy)
+onKpi(['training','model_quality'],refreshStudy)
 watch(phase,()=>{day.value="";query.value=""});
 watch([lookup,day,period],async()=>{
   const id=++seq;
@@ -91,10 +99,10 @@ watch([lookup,day,period],async()=>{
         <tbody><template v-for="item in methodNames" :key="item.key">
           <template v-for="book in [period.methods[item.key]]">
             <tr v-for="m in [repeated ? book.spaced : book.direction]">
-              <td>{{item.name}}</td><td>{{m?.count ?? "—"}}</td><td>{{pct(m?.predicted_up_share)}}</td>
-              <td>{{pct(m?.accuracy)}}</td><td>{{pct(m?.majority)}}</td><td>{{pct(m?.balanced_accuracy)}}</td>
-              <td>{{decimal(m?.auc)}}</td><td>{{decimal(m?.brier)}}</td><td>{{pct(m?.ece)}}</td><td>{{decimal(m?.rank_ic)}}</td>
-              <td>{{pct(book.net_return,true)}}</td><td>{{pct(book.max_drawdown)}}</td><td>{{book.trades}}</td>
+              <td>{{item.name}}</td><td>{{m?.count ?? "—"}}</td><td class="af-number">{{pct(m?.predicted_up_share)}}</td>
+              <td class="af-number">{{pct(m?.accuracy)}}</td><td class="af-number">{{pct(m?.majority)}}</td><td class="af-number">{{pct(m?.balanced_accuracy)}}</td>
+              <td class="af-number">{{decimal(m?.auc)}}</td><td class="af-number">{{decimal(m?.brier)}}</td><td class="af-number">{{pct(m?.ece)}}</td><td class="af-number">{{decimal(m?.rank_ic)}}</td>
+              <td class="af-number">{{pct(book.net_return,true)}}</td><td class="af-number">{{pct(book.max_drawdown)}}</td><td>{{book.trades}}</td>
               <td>{{book.blocked?"中断":book.frozen?"风险冻结":"已对账"}}</td>
             </tr>
           </template>
@@ -107,7 +115,7 @@ watch([lookup,day,period],async()=>{
       <table aria-label="动态池类别召回率">
         <thead><tr><th>判别方式</th><th>下跌召回率</th><th>震荡召回率</th><th>上涨召回率</th><th>平均召回率</th><th>准确率</th><th>判为震荡</th></tr></thead>
         <tbody><tr v-for="(m,k) in period.classes" :key="k"><td>{{k==="balanced"?"按训练频率校正":"最高概率"}}</td>
-          <td v-for="(v,i) in m.recall" :key="i">{{pct(v)}}</td><td>{{pct(m.macro_recall)}}</td><td>{{pct(m.accuracy)}}</td><td>{{m.predicted[1]}}</td></tr></tbody>
+          <td v-for="(v,i) in m.recall" :key="i">{{pct(v)}}</td><td class="af-number">{{pct(m.macro_recall)}}</td><td class="af-number">{{pct(m.accuracy)}}</td><td>{{m.predicted[1]}}</td></tr></tbody>
       </table>
     </div>
     <details>
@@ -117,7 +125,7 @@ watch([lookup,day,period],async()=>{
         <table aria-label="动态池时间边界">
           <thead><tr><th>折次</th><th>训练样本</th><th>训练标签截止</th><th>校准标签截止</th><th>测试开始</th><th>测试结束</th><th>方向分歧</th><th>平衡准确率</th></tr></thead>
           <tbody><tr v-for="(f,i) in study.folds" :key="f.first">
-            <td>{{i+1}}</td><td>{{f.n}}</td><td>{{f.trained_until}}</td><td>{{f.calibrated_until}}</td><td>{{f.first}}</td><td>{{f.last}}</td><td>{{pct(f.disagreement)}}</td><td>{{pct(f.metrics.balanced_accuracy)}}</td>
+            <td>{{i+1}}</td><td>{{f.n}}</td><td>{{f.trained_until}}</td><td>{{f.calibrated_until}}</td><td>{{f.first}}</td><td>{{f.last}}</td><td class="af-number">{{pct(f.disagreement)}}</td><td class="af-number">{{pct(f.metrics.balanced_accuracy)}}</td>
           </tr></tbody>
         </table>
       </div>
@@ -136,8 +144,8 @@ watch([lookup,day,period],async()=>{
         <div class="scroll stock-list">
           <table aria-label="动态池逐股预测"><thead><tr><th>代码</th><th>20 日预期收益</th><th>正收益概率</th><th>上涨</th><th>震荡</th><th>下跌</th><th>最高概率</th><th>频率校正</th><th>本折真实收益</th></tr></thead>
           <tbody><tr v-for="s in stocks" :key="s.symbol">
-            <td>{{s.symbol}}</td><td>{{pct(s.mean_return,true)}}</td><td>{{pct(s.mean_positive)}}</td>
-            <td>{{pct(s.up)}}</td><td>{{pct(s.flat)}}</td><td>{{pct(s.down)}}</td>
+            <td>{{s.symbol}}</td><td class="af-number">{{pct(s.mean_return,true)}}</td><td class="af-number">{{pct(s.mean_positive)}}</td>
+            <td class="af-number">{{pct(s.up)}}</td><td class="af-number">{{pct(s.flat)}}</td><td class="af-number">{{pct(s.down)}}</td>
             <td>{{names[s.decision]}}</td><td>{{names[s.balanced]}}</td>
             <td>{{s.observed==null?"未核验":pct(s.observed,true)}}</td>
           </tr></tbody></table>

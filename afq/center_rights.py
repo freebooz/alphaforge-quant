@@ -44,10 +44,15 @@ CAPABILITIES = {
     "crsp": ("securities", "bars", "actions"),
     "yahoo": ("bars",),
     "stooq": ("bars",),
+    "market_history": ("bars", "actions"),
 }
-# Only public series on fixed government routes. No implicit business or ML rights
-# on an aggregator's copy, even when the underlying release is public.
+# Fixed routes with express reuse terms. This never grants rights to another vendor.
 PUBLIC = {
+    "market_history": (
+        "https://getmarkethistory.com/docs/can-i/",
+        ("free", "automated", "local", "retention", "factor", "training",
+         "backtest", "validation"),
+    ),
     "bls": (
         "https://www.bls.gov/opub/copyright-information.htm",
         (

@@ -1,6 +1,5 @@
 """Paper-only command surface. Market data, admission and clocks are never client inputs."""
 
-import asyncio
 from datetime import date
 import json
 import sqlite3
@@ -291,6 +290,9 @@ def kpi_history(
     window: Literal["today", "5", "20", "60", "120", "year", "all", "custom"] = "20",
     start: date | None = None,
     end: date | None = None,
+    quality_window: Literal["20", "60", "120", "all", "version"] = "20",
+    period: Literal["20", "60", "120", "all"] = "all",
+    compare: bool = False,
 ):
     return invoke(
         sim_kpi.history,
@@ -298,35 +300,84 @@ def kpi_history(
         window,
         start and start.isoformat(),
         end and end.isoformat(),
+        quality_window,
+        period,
+        compare,
     )
 
 
+@router.get("/accounts/{uid}/kpi/event/{seq}")
+def kpi_event(uid: str, seq: int):
+    from fastapi import HTTPException
+
+    with jobs.connect() as db:
+        snapshot_read(db)
+        r = sql(
+            db, "SELECT body FROM sim_events WHERE account=? AND seq=?", (uid, seq)
+        ).fetchone()
+        if not r:
+            raise HTTPException(404, "事件不存在")
+        return json.loads(r["body"])
+
+
+@router.get("/accounts/{uid}/kpi/health")
+def kpi_health(uid: str):
+    return invoke(sim_kpi.health, uid)
+
+
 async def kpi_events(uid, request, initial):
-    # Periodic reconnect revalidates the bearer token. No transaction survives a yield.
+    from . import sim_bus, local_login
+    from fastapi import HTTPException
+
+    auth = getattr(request, "headers", {}).get("authorization", "")
     previous = {}
-    for tick in range(60):
-        if tick:
-            await asyncio.sleep(1)
-            if await request.is_disconnected():
-                break
-        try:
-            item = initial if not tick else await run_in_threadpool(sim_kpi.live, uid)
-            delta = {
-                k: v
-                for k, v in item.items()
-                if previous.get(k) != v or k not in previous
-            }
-            delta.update(
-                account=uid, revision=item["revision"], asof=item["asof"], full=not tick
-            )
-            payload = json.dumps(
-                delta, ensure_ascii=False, allow_nan=False, separators=(",", ":")
-            )
-        except (ValueError, KeyError, jobs.DatabaseUnavailable):
-            yield "event: unavailable\ndata: {}\n\n"
-            break
-        previous = item
-        yield f"data: {payload}\n\n"
+    health_at = statistics_at = 0.0
+    with sim_bus.Receiver(uid) as inbox:
+        for frame in range(300):
+            topics = await inbox.next() if frame else {"snapshot"}
+            if frame and await request.is_disconnected():
+                return
+            try:
+                if auth.startswith(local_login.PREFIX):
+                    await run_in_threadpool(local_login.session_role, request, auth)
+                item = await run_in_threadpool(sim_kpi.live, uid) if frame else initial
+                delta = {
+                    k: v
+                    for k, v in item.items()
+                    if k not in previous or previous[k] != v
+                }
+                topics.update(sim_bus.changed(delta))
+                now = time.monotonic()
+                if now >= health_at:
+                    topics.add("health")
+                    health_at = now + 7
+                # A comparison account or external model evidence can change
+                # even when this account has no new trades or market events.
+                if now >= statistics_at:
+                    topics.add("statistics")
+                    statistics_at = now + 45
+                delta.update(
+                    account=uid,
+                    revision=item["revision"],
+                    seq=item["seq"],
+                    asof=item["asof"],
+                    frame=frame,
+                    base_revision=previous.get("revision"),
+                    base_seq=previous.get("seq"),
+                    full=not frame,
+                    topics=sorted(topics),
+                )
+                payload = json.dumps(
+                    delta, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+                )
+            except HTTPException:
+                yield "event: expired\ndata: {}\n\n"
+                return
+            except (ValueError, KeyError, jobs.DatabaseUnavailable):
+                yield "event: unavailable\ndata: {}\n\n"
+                return
+            previous = item
+            yield f"data: {payload}\n\n"
 
 
 @router.get("/accounts/{uid}/kpi/stream")
@@ -335,7 +386,7 @@ async def kpi_stream(uid: str, request: Request):
     return StreamingResponse(
         kpi_events(uid, request, initial),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache, no-transform", "X-Accel-Buffering": "no"},
+        headers={"Cache-Control": "no-store, no-transform", "X-Accel-Buffering": "no"},
     )
 
 

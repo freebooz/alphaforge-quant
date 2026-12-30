@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {onKpi} from "./workspaceActivity"
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Drawer from './Drawer.vue'
 import Grid from './ProfitTable.vue'
@@ -123,6 +124,9 @@ const findings = computed(() => {
   ] as const : []
 })
 const label = (s?: string | null) => s ? labels[s] ?? s : '—'
+const statusTone=(s?:string)=>!s||['UNASSESSED','PENDING'].includes(s)?'unknown':
+  ['FAILED','INVALID_EVIDENCE','SAFETY_BLOCKED','RISK_CONTROL_FAILED'].includes(s)?'critical':
+  ['PASSED','GOAL_ACHIEVED'].includes(s)?'healthy':'caution'
 const verdict = (s?: string) => s === 'PENDING' ? '待验证' : label(s)
 const time = (s: Stamp) => s && Number.isFinite(Date.parse(s)) ? when(s) : '—'
 const value = (x: unknown) => x == null || x === '' ? '—' : typeof x === 'object' ? JSON.stringify(x) : String(x)
@@ -138,7 +142,7 @@ function elapsed(a: Agent) {
   return sec >= 0 ? Math.floor(sec / 60) + ' 分 ' + sec % 60 + ' 秒' : '—'
 }
 
-let timer: number, request = 0
+let request = 0
 async function refresh() {
   const sequence = ++request
   loading.value = true
@@ -188,11 +192,10 @@ async function showEvidence(id: string) {
 }
 onMounted(() => {
   refresh()
-  timer = window.setInterval(() => {
-    if (!document.hidden && !busy.value && !loading.value) refresh()
-  }, 10000)
+
 })
-onBeforeUnmount(() => { request++; clearInterval(timer) })
+onBeforeUnmount(() => { request++ })
+onKpi(['evolution'],()=>{if(!busy.value&&!loading.value)return refresh()})
 </script>
 
 <template>
@@ -213,9 +216,9 @@ onBeforeUnmount(() => { request++; clearInterval(timer) })
         <span>工程得分<b>{{ report?.engineering.score ?? '—' }} / 100</b></span>
         <span>证据覆盖率<b>{{ pct(report?.engineering.evidence_coverage) }}</b></span>
         <span>真实前瞻交易日<b>{{ inv?.forward_trading_days ?? '—' }}</b></span>
-        <span>自主运行<b>{{ verdict(ops?.status) }}</b></span>
-        <span>投资验证<b>{{ verdict(inv?.status) }}</b></span>
-        <span>自主进化<b>{{ verdict(evolution?.status) }}</b></span>
+        <span>自主运行<b :data-emphasis="statusTone(ops?.status)">{{ verdict(ops?.status) }}</b></span>
+        <span>投资验证<b :data-emphasis="statusTone(inv?.status)">{{ verdict(inv?.status) }}</b></span>
+        <span>自主进化<b :data-emphasis="statusTone(evolution?.status)">{{ verdict(evolution?.status) }}</b></span>
       </div>
       <p>版本 {{ state.scheduler.version || '—' }}　最近心跳 {{ time(state.scheduler.heartbeat) }}　下次调度 {{ time(state.scheduler.next_wake) }}</p>
       <p v-if="state.scheduler.reason" class="notice">{{ state.scheduler.reason }}</p>

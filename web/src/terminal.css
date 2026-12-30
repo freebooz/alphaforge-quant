@@ -1,5 +1,5 @@
 /* Shared navigation and the full-width research screen. */
-body{margin:0;color:var(--text);background:var(--canvas);font:14px/1.48 "Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+body{margin:0;color:var(--text);background:var(--canvas);font:14px/1.48 var(--dq-font-sans);font-variant-numeric:tabular-nums}
 .terminal{--pad:clamp(18px,1.65vw,32px);--gap:clamp(12px,.92vw,16px);isolation:isolate;display:flex;min-height:100vh;background:radial-gradient(ellipse at 40% 34%,#0b459343,transparent 75%),var(--canvas) url(./navy.png) center/cover fixed}
 .terminal main{display:flex;min-width:0;flex:1;flex-direction:column;padding:0;margin:0}
 .terminal .wrap{display:flex;flex-direction:column;flex:1;min-width:0;gap:var(--gap);width:100%;max-width:2000px;margin:0 auto;padding:0 var(--pad)}

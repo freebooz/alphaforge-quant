@@ -118,10 +118,10 @@ const loss = computed(() => {
             <td>{{ factorName(f.name) }}</td>
             <td>{{ !f.stats ? "—" : f.stats.selected ? "保留" : "排除" }}</td>
             <td>{{ factorName(f.stats?.redundant_with) }}</td>
-            <td>{{ decimal(f.stats?.ic) }}</td>
-            <td>{{ decimal(f.stats?.rank_ic) }}</td>
-            <td>{{ pct(f.stats?.stability) }}</td>
-            <td>{{ pct(f.stats?.long_short) }}</td>
+            <td class="af-number">{{ decimal(f.stats?.ic) }}</td>
+            <td class="af-number">{{ decimal(f.stats?.rank_ic) }}</td>
+            <td class="af-number">{{ pct(f.stats?.stability) }}</td>
+            <td class="af-number">{{ pct(f.stats?.long_short) }}</td>
             <td v-for="m in report.models" :key="m.model">
               {{ decimal(m.psi?.[f.name]) }}
             </td>
@@ -189,7 +189,7 @@ const loss = computed(() => {
             <td>{{ m.update?.replay ?? "—" }}</td>
             <td :title="m.resources?.fallback">{{ m.resources?.gpu && m.resources.device==='cuda' ? m.resources.gpu : term(m.resources?.device) }}</td>
             <td>{{m.resources ? (m.resources.amp ? "开启" : "关闭") : "—"}}</td>
-            <td>{{m.resources?.peak_gpu_mb ?? "—"}}</td><td>{{decimal(m.fit_seconds)}}</td><td>{{decimal(m.predict_seconds)}}</td>
+            <td>{{m.resources?.peak_gpu_mb ?? "—"}}</td><td class="af-number">{{decimal(m.fit_seconds)}}</td><td class="af-number">{{decimal(m.predict_seconds)}}</td>
           </tr>
         </tbody>
       </table>
@@ -261,16 +261,16 @@ const loss = computed(() => {
               <template
                 v-for="v in [followup[key].absolute, followup[key].relative]"
               >
-                <td>
+                <td class="af-number">
                   {{ pct(v.accuracy) }}{{ v.degenerate ? " · 退化" : "" }}
                 </td>
-                <td>{{ decimal(v.auc) }}</td>
-                <td>{{ decimal(v.mcc) }}</td>
+                <td class="af-number">{{ decimal(v.auc) }}</td>
+                <td class="af-number">{{ decimal(v.mcc) }}</td>
               </template>
               <template
                 v-for="book in [followup[key].conditional, followup[key].equal]"
               >
-                <td>
+                <td class="af-number">
                   {{ pct(book.net_return)
                   }}{{
                     book.frozen
@@ -280,7 +280,7 @@ const loss = computed(() => {
                         : ""
                   }}
                 </td>
-                <td>{{ pct(book.max_drawdown) }}</td>
+                <td class="af-number">{{ pct(book.max_drawdown) }}</td>
               </template>
             </tr>
           </tbody>
@@ -359,23 +359,23 @@ const loss = computed(() => {
                 {{ m.degenerate ? "退化" : "未见退化" }}
               </td>
               <td>{{ m.count }}</td>
-              <td>{{ pct(m.predicted_up_share) }}</td>
-              <td>{{ pct(m.up_share) }}</td>
-              <td>{{ pct(m.accuracy) }}</td>
-              <td>{{ pct(m.balanced_accuracy) }}</td>
-              <td>{{ decimal(m.mcc) }}</td>
-              <td>{{ decimal(m.auc) }}</td>
-              <td>{{ decimal(m.pr_auc) }}</td>
-              <td>{{ decimal(m.brier) }}</td>
-              <td>{{ decimal(m.logloss) }}</td>
-              <td>{{ pct(m.mae) }}</td>
-              <td>{{ pct(m.rmse) }}</td>
-              <td>{{ decimal(m.ic) }}</td>
-              <td>{{ decimal(m.rank_ic) }}</td>
-              <td>{{ decimal(m.icir) }}</td>
-              <td>{{ pct(m.precision) }}</td>
-              <td>{{ pct(m.recall) }}</td>
-              <td>{{ decimal(m.f1) }}</td>
+              <td class="af-number">{{ pct(m.predicted_up_share) }}</td>
+              <td class="af-number">{{ pct(m.up_share) }}</td>
+              <td class="af-number">{{ pct(m.accuracy) }}</td>
+              <td class="af-number">{{ pct(m.balanced_accuracy) }}</td>
+              <td class="af-number">{{ decimal(m.mcc) }}</td>
+              <td class="af-number">{{ decimal(m.auc) }}</td>
+              <td class="af-number">{{ decimal(m.pr_auc) }}</td>
+              <td class="af-number">{{ decimal(m.brier) }}</td>
+              <td class="af-number">{{ decimal(m.logloss) }}</td>
+              <td class="af-number">{{ pct(m.mae) }}</td>
+              <td class="af-number">{{ pct(m.rmse) }}</td>
+              <td class="af-number">{{ decimal(m.ic) }}</td>
+              <td class="af-number">{{ decimal(m.rank_ic) }}</td>
+              <td class="af-number">{{ decimal(m.icir) }}</td>
+              <td class="af-number">{{ pct(m.precision) }}</td>
+              <td class="af-number">{{ pct(m.recall) }}</td>
+              <td class="af-number">{{ decimal(m.f1) }}</td>
             </tr>
           </tbody>
         </table>
@@ -439,8 +439,8 @@ const loss = computed(() => {
             <tbody>
               <tr v-for="(v, i) in detail.calibration" :key="i">
                 <td>{{ v.count }}</td>
-                <td>{{ pct(v.probability) }}</td>
-                <td>{{ pct(v.observed) }}</td>
+                <td class="af-number">{{ pct(v.probability) }}</td>
+                <td class="af-number">{{ pct(v.observed) }}</td>
               </tr>
             </tbody>
           </table>
@@ -466,13 +466,13 @@ const loss = computed(() => {
         <tbody>
           <tr v-for="m in report.models" :key="m.model">
             <td>{{ term(m.model) }}</td>
-            <td>{{ pct(m.diagnostics?.predicted_up_share) }}</td>
-            <td>{{ pct(m.diagnostics?.up_share) }}</td>
-            <td>{{ pct(m.diagnostics?.hit_rate) }}</td>
-            <td>{{ pct(m.diagnostics?.balanced_accuracy) }}</td>
-            <td>{{ decimal(m.diagnostics?.auc) }}</td>
-            <td>{{ decimal(m.diagnostics?.brier) }}</td>
-            <td>{{ decimal(m.diagnostics?.rank_ic?.ensemble) }}</td>
+            <td class="af-number">{{ pct(m.diagnostics?.predicted_up_share) }}</td>
+            <td class="af-number">{{ pct(m.diagnostics?.up_share) }}</td>
+            <td class="af-number">{{ pct(m.diagnostics?.hit_rate) }}</td>
+            <td class="af-number">{{ pct(m.diagnostics?.balanced_accuracy) }}</td>
+            <td class="af-number">{{ decimal(m.diagnostics?.auc) }}</td>
+            <td class="af-number">{{ decimal(m.diagnostics?.brier) }}</td>
+            <td class="af-number">{{ decimal(m.diagnostics?.rank_ic?.ensemble) }}</td>
           </tr>
         </tbody>
       </table>
@@ -510,14 +510,14 @@ const loss = computed(() => {
             <td>{{ k }} 日</td>
             <td>{{report.paths?.[k]?.mature??'—'}}</td><td>{{report.paths?.[k]?.pending??'—'}}</td>
             <td>{{v.three_counts?[1,0,-1].map(n=>v.three_counts?.[n]??0).join(' / '):'—'}}</td>
-            <td>{{ pct(v.mae) }}</td>
-            <td>{{ pct(v.excess_mae) }}</td>
-            <td>{{ decimal(v.rank_ic) }}</td>
-            <td>{{ pct(v.three_accuracy) }}</td>
-            <td>{{ pct(v.volatility_mae) }}</td>
-            <td>{{ pct(v.drawdown_mae) }}</td>
-            <td>{{ pct(v.net_mae) }}</td>
-            <td>{{ pct(v.coverage) }}</td>
+            <td class="af-number">{{ pct(v.mae) }}</td>
+            <td class="af-number">{{ pct(v.excess_mae) }}</td>
+            <td class="af-number">{{ decimal(v.rank_ic) }}</td>
+            <td class="af-number">{{ pct(v.three_accuracy) }}</td>
+            <td class="af-number">{{ pct(v.volatility_mae) }}</td>
+            <td class="af-number">{{ pct(v.drawdown_mae) }}</td>
+            <td class="af-number">{{ pct(v.net_mae) }}</td>
+            <td class="af-number">{{ pct(v.coverage) }}</td>
           </tr>
         </tbody>
       </table>

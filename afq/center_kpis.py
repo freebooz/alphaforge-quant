@@ -13,7 +13,8 @@ from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
 
 from . import center, center_dashboard as dashboard, jobs, runtime_control
-from .center_metrics import millis
+from . import center_monitor as monitor
+from .center_metrics import millis, feed_state
 from .data import utc
 from .jobs import sql
 
@@ -29,13 +30,18 @@ PERIODS = {
 }
 
 
-def cached(name, seconds, compute):
+def cached(name, seconds, compute, version=None):
     # No unbounded per-user caches. A failed computation never refreshes the stamp.
     with lock:
         now = time.monotonic()
         value = cache.get(name)
-        if not value or value[0] != jobs.ROOT or now - value[1] >= seconds:
-            value = (jobs.ROOT, now, compute())
+        if (
+            not value
+            or value[0] != jobs.ROOT
+            or now - value[1] >= seconds
+            or value[3] != version
+        ):
+            value = (jobs.ROOT, now, compute(), version)
             cache[name] = value
         return value[2]
 
@@ -47,16 +53,52 @@ def projection():
         feed = dashboard.realtime(db, cfg, now)
         flow = dashboard.throughput(db, now)
         tasks = dashboard.tasks(db, now)
-        enabled = runtime_control.allowed(db, "data") and cfg["enabled"]
+        scheduled = runtime_control.allowed(db, "data")
+        enabled = scheduled and cfg["enabled"]
         issues = dashboard.incidents(db, now)
+        version = dashboard.one(
+            db,
+            """SELECT (SELECT MAX(stamp) FROM center_evaluations) AS proof,
+            (SELECT MAX(changed) FROM center_demands) AS demand,
+            (SELECT MAX(checked) FROM center_reviews) AS review,
+            (SELECT id FROM center_parts WHERE stream='archive' ORDER BY revision DESC LIMIT 1) AS archive""",
+        )
         quality = cached(
             "quality",
             25,
             lambda: dict(dashboard.quality(db, feed, cfg), assessed=utc()),
+            (
+                version,
+                now // 86400000,
+                feed["ratio"] == 1,
+                feed["connected"],
+                feed["held_missing"],
+                feed["order_missing"],
+                issues["counts"],
+            ),
         )
-        providers = cached("providers", 15, lambda: dashboard.providers(db, now))
+        providers = [
+            dict(p)
+            for p in cached(
+                "providers", 15, lambda: dashboard.providers(db, now), now // 60000
+            )
+        ]
+        monitor.statistics(db, now, tasks, providers)
+        monitor.severity(db, feed, tasks, issues, quality)
+        partitions = monitor.assets(db, quality["partitions"], now)
+        prev = sql(
+            db,
+            "SELECT body FROM center_kpi_history WHERE bucket=?",
+            (now // 60000 - 1,),
+        ).fetchone()
+        previous = json.loads(prev["body"]) if prev else {}
     # A stale cached realtime decision can never override a lost connection.
-    if feed["ratio"] != 1 or feed["held_missing"] or not feed["connected"]:
+    if (
+        feed["ratio"] != 1
+        or feed["held_missing"]
+        or feed["order_missing"]
+        or not feed["connected"]
+    ):
         uses = []
         for u in quality["uses"]:
             if u["key"] in ("paper", "risk") and u["status"] in ("可用", "部分可用"):
@@ -84,8 +126,10 @@ def projection():
     n = sum(issues["counts"].values()) + tasks["blocked"] + int(feed["alert"])
     if not enabled:
         tasks["backfill"]["eta_s"] = None
-    return dict(
+    result = dict(
         as_of=utc(),
+        scheduled=scheduled,
+        admitted=sum(u["status"] == "可用" for u in quality["uses"]),
         enabled=enabled,
         configured=cfg["enabled"],
         tasks=tasks,
@@ -96,6 +140,37 @@ def projection():
         open=n if monitored else None,
         live_trading=False,
         **quality,
+    )
+    result["partitions"] = partitions
+    result["metrics"] = monitor.indicators(
+        result, previous if previous.get("version") == "3.2" else {}
+    )
+    return result
+
+
+@router.get("/summary")
+def compact():
+    d = summary()
+    return dict(
+        as_of=d["as_of"],
+        metrics=d["metrics"],
+        admitted=d["admitted"],
+        businesses=len(d["uses"]),
+        last_commit=d["last_commit"],
+        level=d["incidents"]["level"],
+        feed={
+            k: d["feed"][k]
+            for k in (
+                "status",
+                "alert",
+                "target",
+                "selected",
+                "fresh",
+                "eligible",
+                "ratio",
+            )
+        },
+        tasks={k: d["tasks"][k] for k in ("blocked", "states")},
     )
 
 
@@ -138,7 +213,10 @@ def providers():
 @router.get("/readiness")
 def readiness():
     data = summary()
-    return {k: data[k] for k in ("assessed", "uses", "readiness", "quality", "weights")}
+    return {
+        k: data[k]
+        for k in ("assessed", "uses", "readiness", "quality", "weights", "supply")
+    }
 
 
 @router.get("/incidents")
@@ -148,22 +226,47 @@ def incidents():
 
 def sample():
     d = summary()
-    f, a = d["feed"], d["windows"][-1] if d["windows"] else None
-    point = dict(
-        covered=d["stock"]["covered"],
-        valid=d["valid"],
-        rate=d["flow"]["rate"],
+    point = {k: v["value"] for k, v in d["metrics"].items()}
+    for k in ("fresh", "complete", "readiness"):
+        m = d["metrics"][k]
+        if m["value"] is not None:
+            point[k + "_ok"] = m["numerator"]
+            point[k + "_total"] = m["denominator"]
+    f = d["feed"]
+    point.update(
+        version="3.2",
+        day=d["as_of"][:10],
         rx=d["flow"]["rx"],
-        fresh=f["ratio"],
-        lag=f["latency"][1] if f["latency"] else None,
-        complete=dashboard.fraction(a["observed"], a["expected"]) if a else None,
-        score=(d["quality"] or {}).get("score"),
-        readiness=d["readiness"],
-        issues=d["open"],
+        commit=f["commit"][1] if f["commit"] else None,
+        duplicates=d["flow"]["duplicates"],
+        rejected=d["flow"]["rejected"],
+        backlog=d["tasks"]["blocked"],
+        new=d["incidents"]["new"],
+        recovered=d["incidents"]["recovered"],
+        quota=sum(p["used"] for p in d["providers"] if p["used"] is not None)
+        if any(p["limit"] for p in d["providers"])
+        else None,
+        lag_days=d["windows"][-1]["lag"] if d["windows"] else None,
     )
     now = millis()
     minute = now // 60000
     with jobs.connect() as db:
+        state = feed_state(db, "iex")
+        for key, field in (("lag", "latencies"), ("commit", "commits")):
+            point[key + "_hist"] = monitor.histogram(
+                v
+                for at, v in state.get(field, [])
+                if (minute - 1) * 60000 <= at < minute * 60000 and v >= 0
+            )
+        r = dashboard.one(
+            db,
+            """SELECT count(*) AS n, count(CASE WHEN state IN ('done','ok') THEN 1 END) AS ok
+            FROM center_ingestion_events WHERE kind='task' AND at_ms>=? AND at_ms<?""",
+            ((minute - 1) * 60000, minute * 60000),
+        )
+        point.update(
+            success_ok=r["ok"], success_total=r["n"], success_today=point["success"]
+        )
         sql(
             db,
             "INSERT INTO center_kpi_history VALUES(?,?) ON CONFLICT DO NOTHING",
@@ -199,24 +302,23 @@ async def serve(stop):
 def trends(period: Literal["15m", "1h", "24h", "7d", "30d"] = "1h"):
     minutes, step = PERIODS[period]
     start = millis() // 60000 - minutes + 1
-    with jobs.connect() as db:
-        rows = sql(
-            db,
-            """SELECT h.bucket,h.body FROM center_kpi_history h JOIN
-            (SELECT max(bucket) AS b FROM center_kpi_history WHERE bucket>=?
-              GROUP BY CAST(bucket / ? AS BIGINT)) s ON h.bucket=s.b ORDER BY h.bucket""",
-            (start, step),
-        ).fetchall()
-    return dict(
-        period=period,
-        step=step,
-        points=[dict(at=r["bucket"] * 60000, **json.loads(r["body"])) for r in rows],
-    )
+
+    def load():
+        with jobs.connect() as db:
+            rows = sql(
+                db,
+                "SELECT bucket,body FROM center_kpi_history WHERE bucket BETWEEN ? AND ? ORDER BY bucket",
+                (start, start + minutes - 1),
+            )
+            return dict(period=period, step=step, points=monitor.aggregate(rows, step))
+
+    return cached("trend:" + period, 30, load, start)
 
 
 def alert_state():
     data = summary()
     return {
+        "as_of": data["as_of"],
         "open": data["open"],
         "feed": data["feed"]["status"],
         "items": [i["id"] for i in data["incidents"]["items"][:5]],

@@ -153,21 +153,21 @@ def sample_page(root, series, page):
     )
 
 
-def search(root, query, page, size):
+def search(root, query, page, size, delisted=False):
     doc = inventory(root)
     if not doc:
         return dict(summary=None, items=[], total=0)
     q = query.strip().casefold()
     matches = [
         s for s in doc["securities"].values()
-        if q in s["code"].casefold() or q in s["name"].casefold()
+        if (not delisted or s["delisted"]) and (q in s["code"].casefold() or q in s["name"].casefold())
     ]
     matches.sort(key=lambda s: (s["code"].casefold() != q, not s["code"].casefold().startswith(q), s["code"]))
     items = [{k: v for k, v in s.items() if k != "parts"} for s in matches[page*size:(page+1)*size]]
     return dict(summary=doc["summary"], total=len(matches), items=items)
 
 
-def bars(root, snapshot, symbol, end: date | None):
+def bars(root, snapshot, symbol, end: date | None, start: date | None = None):
     doc = inventory(root)
     if not doc or doc["summary"]["snapshot"] != snapshot:
         raise ValueError("浏览版本已变化")
@@ -175,8 +175,11 @@ def bars(root, snapshot, symbol, end: date | None):
     if not item:
         return None
     before = end.isoformat() if end else item["last"]
+    after = start.isoformat() if start else item["first"]
     result = []
     for part in reversed(item["parts"]):
+        if part["last"] < after:
+            break
         if part["first"] > before:
             continue
         sha = part["sha256"]
@@ -188,7 +191,7 @@ def bars(root, snapshot, symbol, end: date | None):
             columns.append("repair_vendor")
         frame = table.read(columns=columns).to_pandas()
         days = frame.date.dt.strftime("%Y-%m-%d")
-        selected = frame[days <= before].tail(51 - len(result)).iloc[::-1]
+        selected = frame[days.between(after, before)].tail(51 - len(result)).iloc[::-1]
         result.extend(json.loads(selected.to_json(orient="records", date_format="iso", double_precision=15)))
         if len(result) == 51:
             break

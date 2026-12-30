@@ -83,6 +83,12 @@ def account_check(broker):
     return account
 
 
+def _changed(db, account):
+    from .sim_bus import publish
+
+    publish(db, account, "execution", "risk", "broker")
+
+
 def record(row, receipt):
     ticket = json.loads(row["ticket"])
     if (
@@ -132,6 +138,7 @@ def record(row, receipt):
             "UPDATE sim_broker SET status=?,receipt=?,changed=? WHERE client_id=?",
             (receipt["status"], body, utc(), row["client_id"]),
         )
+        _changed(db, old["account"])
 
 
 def run_once():
@@ -191,6 +198,8 @@ def run_once():
                 "UPDATE sim_broker SET status=?,changed=? WHERE client_id=? AND status='QUEUED'",
                 ("UNKNOWN" if valid else "BLOCKED", utc(), client),
             ).rowcount
+            if changed:
+                _changed(db, local)
         if not changed or not valid:
             return
         # UNKNOWN was committed before I/O. Recheck under the stop lock to
@@ -203,6 +212,7 @@ def run_once():
                     or not 0 <= int(time.time()*1000)-ticket["submitted"] <= TTL):
                 sql(db, """UPDATE sim_broker SET status='BLOCKED',changed=?
                            WHERE client_id=? AND status='UNKNOWN'""", (utc(),client))
+                _changed(db, local)
                 return
             receipt = api(
                 "POST",

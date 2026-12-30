@@ -1,223 +1,117 @@
 <script setup lang="ts">
-import { timeNo } from "./display"
-import { computed, ref, watch } from "vue";
-import type { Api, Snapshot, Page } from "./research";
-type Bar = {
-  date: string;
-  symbol: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  split: number;
-  dividend: number;
-  member?: boolean;
-  available_at?: string;
-};
-const props = defineProps<{
-  api: Api;
-  sid?: string;
-  list: Snapshot[];
-  page: Page;
-}>();
-const sid = ref(""),
-  symbol = ref(""),
-  limit = ref(64),
-  rows = ref<Bar[]>([]),
-  error = ref(""),
-  busy = ref(false);
-const entry = computed(() => props.list.find((s) => s.snapshot === sid.value));
-watch(
-  () => [props.list, props.sid],
-  () => {
-    if (!entry.value)
-      sid.value =
-        props.list.find((s) => s.snapshot === props.sid)?.snapshot ||
-        props.list[0]?.snapshot ||
-        "";
-  },
-  { immediate: true },
-);
-watch(
-  sid,
-  () => {
-    symbol.value = entry.value?.symbols[0] || "";
-  },
-  { immediate: true },
-);
-let request = 0;
-async function load() {
-  const seq = ++request;
-  rows.value = [];
-  error.value = "";
-  if (!symbol.value || !sid.value || props.page !== "prices") return;
-  busy.value = true;
-  try {
-    const bars = await props.api<Bar[]>(
-      "snapshots/" +
-        sid.value +
-        "/bars?" +
-        new URLSearchParams({
-          symbol: symbol.value,
-          limit: String(limit.value),
-        }),
-    );
-    if (seq === request) rows.value = bars;
-  } catch (e) {
-    if (seq === request) error.value = String(e);
-  } finally {
-    if (seq === request) busy.value = false;
-  }
+import {computed,ref,shallowRef,onBeforeUnmount,defineAsyncComponent} from 'vue'
+import {type Api,type Snapshot,type Page} from './research'
+import {dataLink,quoteLink,params,saveQuery,library,codeFor} from './dataNav'
+import BrowseGrid from './BrowseGrid.vue'
+const PriceChart=defineAsyncComponent(()=>import('./PriceChart.vue'))
+type Row=Record<string,any>
+const props=defineProps<{api:Api;archiveAvailable?:boolean;sid?:string;list:Snapshot[];page:Page;tab:string;scope:string}>()
+const q=params(),at=q.get('at')||''
+const sid=ref(q.get('snapshot')||props.sid||props.list[0]?.snapshot||'archive')
+const entry=computed(()=>props.list.find(s=>s.snapshot===sid.value))
+const symbol=ref(q.get('symbol')||entry.value?.symbols[0]||'AAPL'),compare=ref(q.get('compare')||'')
+const start=ref(q.get('from')||''),end=ref(q.get('to')||'')
+const days=ref(Number(q.get('days')??(start.value||end.value||props.tab==='actions'?0:252)))
+const series=shallowRef<Row[][]>([]),version=ref(''),error=ref(''),busy=ref(false),link=ref(''),label=ref('')
+const {star,stars,visit,warning}=library(props.scope)
+const isCompare=props.tab==='compare'
+function defaults(){
+ if(isCompare&&!compare.value)compare.value=(entry.value?.symbols||['MSFT','NVDA']).find(s=>s!==symbol.value)||''
 }
-watch([sid, symbol, limit], load, { immediate: true });
-const extent = computed(() => {
-  const hi = Math.max(...rows.value.map((b) => b.high)),
-    lo = Math.min(...rows.value.map((b) => b.low));
-  return (v: number) => 6 + ((hi - v) * 185) / (hi - lo || 1);
-});
+defaults()
+let request:AbortController|undefined
+function update(){
+ const values={snapshot:sid.value,symbol:symbol.value,from:start.value,to:end.value,days:String(days.value),compare:compare.value,...(at?{at}:{})}
+ saveQuery(values)
+ return dataLink('prices',props.tab,values)
+}
+function changeSource(){
+ if(entry.value&&!entry.value.symbols.includes(symbol.value))symbol.value=entry.value.symbols[0]
+ compare.value='';defaults()
+ if(props.page==='market'){saveQuery({snapshot:sid.value});return}
+ load()
+}
+function changeDate(){days.value=0;series.value=[];link.value=''}
+function calendar(years:number){
+ const last=series.value[0]?.at(-1)?.date||entry.value?.end||new Date().toISOString().slice(0,10)
+ const date=new Date(last+'T00:00:00Z')
+ if(years===0)date.setUTCMonth(0,1)
+ else date.setUTCFullYear(date.getUTCFullYear()-years)
+ start.value=date.toISOString().slice(0,10);end.value=last;days.value=0;load()
+}
+function quick(){start.value='';end.value='';load()}
+async function load(){
+ request?.abort()
+ const req=request=new AbortController()
+ series.value=[];error.value='';version.value='';link.value='';busy.value=true
+ try{
+  symbol.value=codeFor(symbol.value).toUpperCase()
+  const codes=[...new Set([symbol.value,...(isCompare?compare.value.split(/[,，、\s]+/).map(s=>codeFor(s).toUpperCase()).filter(Boolean):[])])]
+  if(!symbol.value||codes.length>5||isCompare&&codes.length<2)throw Error('请输入证券代码，对比时请选择 2 至 5 只不同证券。')
+  if(start.value&&end.value&&start.value>end.value)throw Error('起始日不能晚于截止日。')
+  if(sid.value!=='archive'&&!entry.value)throw Error('指定快照不在当前列表，请核对版本。')
+  if(entry.value&&codes.some(c=>!entry.value!.symbols.includes(c)))throw Error('证券不在所选快照中，请核对代码或切换来源。')
+  const href=update()
+  const args=new URLSearchParams({snapshot:sid.value})
+  if(start.value)args.set('start',start.value)
+  if(end.value)args.set('end',end.value)
+  if(at)args.set('at',new Date(at).toISOString())
+  const results=await Promise.all(codes.map(symbol=>props.api<{items:Row[];version:string}>('center/browser/series?'+args+'&symbol='+encodeURIComponent(symbol),{signal:req.signal})))
+  if(req.signal.aborted)return
+  if(results.some(r=>r.version!==results[0].version))throw Error('查询期间归档版本已更新，请重新查询。')
+  version.value=results[0].version
+  const missing=codes.filter((_,i)=>!results[i].items.length)
+  if(missing.length)throw Error(missing.join('、')+' 在所选来源与区间内没有记录。')
+  const until=results[0].items.at(-1)!.date
+  const cutoff=days.value>0?results[0].items.at(-days.value)?.date||results[0].items[0].date:''
+  const groups=results.map(r=>r.items.filter(v=>v.date>=cutoff&&(!days.value||v.date<=until)).map(v=>({...v,date:v.date.slice(0,10)})))
+  if(groups.some(a=>!a.length))throw Error('所选区间缺少对比行情，请扩大范围。')
+  series.value=groups
+  label.value=codes.join(' / ')+' · '+groups[0][0].date+' 至 '+groups[0].at(-1)!.date+' · '+(sid.value==='archive'?'归档':sid.value)
+  link.value=href
+  visit({label:label.value,link:href})
+ }catch(e){if(!req.signal.aborted)error.value=String(e).replace(/^Error: /,'')}
+ finally{if(!req.signal.aborted)busy.value=false}
+}
+const rows=computed(()=>series.value.flat().filter(r=>props.tab!=='actions'||r.dividend>0||r.split>0&&r.split!==1).sort((a,b)=>b.date.localeCompare(a.date)))
+const fields=computed(()=>props.tab==='actions'?{date:'日期',symbol:'证券',split:'拆股比例',dividend:'分红',close:'收盘价'}:
+ {date:'日期',symbol:'证券',open:'开盘',high:'最高',low:'最低',close:'收盘',volume:'成交量',split:'拆股',dividend:'分红',...(sid.value==='archive'?{adj_close:'调整收盘价',source:'来源'}:{member:'当日成分',available_at:'可见时间'})})
+if(props.page==='prices'){
+ if(sid.value==='archive'&&!props.archiveAvailable&&!q.has('symbol'))error.value='当前没有可用历史归档，请先选择已核验快照或导入行情。'
+ else load()
+}
+onBeforeUnmount(()=>request?.abort())
 </script>
 <template>
-  <section class="card">
-    <div class="top">
-      <h2>
-        {{ page === "market" ? "美股研究快照 · XNYS" : "未复权日线 · USD" }}
-      </h2>
-      <div class="row" v-if="list.length">
-        <select v-model="sid" aria-label="行情快照">
-          <option v-for="s in list" :key="s.snapshot" :value="s.snapshot">
-            {{ s.end }} · {{ timeNo(s.snapshot,s.created) }}
-          </option>
-        </select>
-        <template v-if="page === 'prices'">
-          <select v-model="symbol" aria-label="行情代码">
-            <option v-for="s in entry?.symbols" :key="s">{{ s }}</option>
-          </select>
-          <select v-model="limit" aria-label="最近交易日">
-            <option v-for="n of [20, 64, 126, 252]" :key="n" :value="n">
-              最近 {{ n }} 日
-            </option>
-          </select></template
-        >
-      </div>
-    </div>
-    <template v-if="entry">
-      <p>
-        {{ entry.source }} · {{ entry.start }} 至 {{ entry.end }} ·
-        {{ entry.quality }}
-      </p>
-      <template v-if="page === 'market'">
-        <div class="row">
-          <b v-for="s in entry.symbols" :key="s" class="badge"
-            >{{ s }}{{ s === "SPY" ? " · 基准" : "" }}</b
-          >
-        </div>
-        <p>
-          USD · 纽约交易日。证券清单按实验快照列示，逐日成分以当日资格为准。<a
-            class="link"
-            href="#/prices"
-            >查看日线与公司行动</a
-          >
-        </p>
-      </template>
-      <p v-else-if="error" class="alert">
-        {{ error }} <button class="plain" @click="load">重试</button>
-      </p>
-      <p v-else-if="busy">正在核验快照并读取日线…</p>
-      <template v-else-if="rows.length">
-        <div class="top">
-          <b
-            >{{ symbol }} · {{ rows.at(-1)?.date.slice(0, 10) }}　收盘
-            {{ rows.at(-1)?.close }}</b
-          ><small>青色收涨，橙色收跌。除权前后价格直接列示。</small>
-        </div>
-        <svg
-          class="candles"
-          :viewBox="'0 0 ' + rows.length * 8 + ' 200'"
-          preserveAspectRatio="none"
-          role="img"
-          :aria-label="symbol + ' 最近 ' + rows.length + ' 日开高低收'"
-        >
-          <g
-            v-for="(r, i) in rows"
-            :key="r.date"
-            :transform="'translate(' + (i * 8 + 4) + ',0)'"
-            :color="r.close >= r.open ? '#4ee8d2' : '#ff9986'"
-          >
-            <title>
-              {{ r.date.slice(0, 10) }}　开 {{ r.open }}　高 {{ r.high }}　低
-              {{ r.low }}　收 {{ r.close }}
-            </title>
-            <path
-              :d="'M0 ' + extent(r.high) + ' V' + extent(r.low)"
-              stroke="currentColor"
-              vector-effect="non-scaling-stroke"
-            />
-            <rect
-              x="-2.7"
-              width="5.4"
-              :y="extent(Math.max(r.open, r.close))"
-              :height="Math.max(1, Math.abs(extent(r.close) - extent(r.open)))"
-              fill="currentColor"
-            />
-          </g>
-        </svg>
-        <div class="top">
-          <small>{{ rows[0].date.slice(0, 10) }}</small
-          ><small>{{ rows.at(-1)?.date.slice(0, 10) }}</small>
-        </div>
-        <div class="scroll">
-          <table>
-            <thead>
-              <tr>
-                <th>交易日</th>
-                <th>代码</th>
-                <th>开盘</th>
-                <th>最高</th>
-                <th>最低</th>
-                <th>收盘</th>
-                <th>成交量</th>
-                <th>拆股比</th>
-                <th>分红</th>
-                <th>成分</th>
-                <th>可见时刻</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="r in [...rows].reverse()" :key="r.date">
-                <td>{{ r.date.slice(0, 10) }}</td>
-                <td>{{ r.symbol }}</td>
-                <td>{{ r.open }}</td>
-                <td>{{ r.high }}</td>
-                <td>{{ r.low }}</td>
-                <td>{{ r.close }}</td>
-                <td>{{ r.volume.toLocaleString() }}</td>
-                <td>{{ r.split }}</td>
-                <td>{{ r.dividend }}</td>
-                <td>
-                  {{ r.member == null ? "未知" : r.member ? "是" : "否" }}
-                </td>
-                <td>{{ r.available_at || "按快照口径" }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </template>
-    </template>
-    <p v-else>
-      尚无训练快照。<a href="#/sources" class="link">导入授权日线</a>
-    </p>
-  </section>
+<section class="card db-view">
+ <div class="db-head"><h2>{{page==='market'?'美股研究快照':tab==='actions'?'分红与拆股':isCompare?'多证券对比':'历史日线 · USD'}}</h2>
+  <select v-model="sid" aria-label="行情快照" @change="changeSource" :disabled="busy">
+   <option v-if="page==='prices'" value="archive">历史归档 · 按代码浏览</option>
+   <option v-for="s in list.filter(s=>!at||s.created&&Date.parse(s.created)<=Date.parse(at))" :key="s.snapshot" :value="s.snapshot">{{s.end}} · {{s.snapshot}}</option>
+  </select>
+ </div>
+ <small v-if="entry">{{entry.source}} · {{entry.start}} 至 {{entry.end}} · {{entry.quality}}　<a class="link" :href="dataLink('snapshots','detail',{sid})">快照明细</a></small>
+ <small v-else-if="page==='prices'">历史代码仅供核验，与现行证券身份分开。{{at?'可见时点 '+at:''}}</small>
+ <div class="row" v-if="page==='market'"><a class="link" v-for="s in entry?.symbols" :key="s" :href="quoteLink(s,sid)">{{s}} ›</a><span v-if="!entry">未选择可用快照</span></div>
+ <template v-else>
+  <form class="row" @submit.prevent="load">
+   <select v-if="entry" aria-label="行情代码" v-model="symbol" @change="load" :disabled="busy"><option v-for="s in entry.symbols" :key="s">{{s}}</option></select>
+   <input v-else aria-label="行情代码" v-model="symbol" @input="series=[]" placeholder="证券代码或中文简称" required maxlength="64" :disabled="busy">
+   <input v-if="isCompare" aria-label="对比代码" v-model="compare" @input="series=[]" placeholder="对比代码，逗号分隔" :disabled="busy">
+   <label>起始日 <input type="date" aria-label="行情起始日" v-model="start" @input="changeDate" :disabled="busy"></label>
+   <label>截止日 <input type="date" aria-label="行情截止日" v-model="end" @input="changeDate" :disabled="busy"></label>
+   <select v-model="days" aria-label="最近交易日" @change="quick" :disabled="busy"><option :value="0">{{start||end?'自定义区间':'全部日期'}}</option><option v-for="n in [5,20,60,64,126,252,756,1260,2520,5040,7560,12600]" :key="n" :value="n">最近 {{n}} 日</option></select>
+   <button :disabled="busy">{{busy?'查询中…':'查询行情'}}</button>
+   <button type="button" class="plain" :disabled="busy" @click="days=0;quick()">全部日期</button>
+  </form>
+  <div class="row"><small>以当前末日回溯</small><button v-for="n in [0,1,3,5,10,20,30,50]" :key="n" :disabled="busy" class="link" @click="calendar(n)">{{n?'近 '+n+' 年':'今年以来'}}</button></div>
+  <p role="alert" class="alert" v-if="error">{{error}}</p>
+  <template v-if="series.length">
+   <div class="db-head"><strong>{{label}} · {{rows.length.toLocaleString()}} 条</strong><button class="plain" @click="star({label,link})">{{stars.some(v=>v.link===link)?'取消收藏':'收藏查询'}}</button></div>
+   <small>版本 {{version}}　{{warning}}</small>
+   <PriceChart v-if="isCompare||tab==='chart'" :series="series" :compare="isCompare"/>
+   <BrowseGrid :rows="rows" :fields="fields" :custom="scope+'.quotes'"/>
+  </template>
+ </template>
+</section>
 </template>
-<style scoped>
-.candles {
-  margin-top: 14px;
-  width: 100%;
-  height: 200px;
-  background: repeating-linear-gradient(
-    to bottom,
-    #203b5b 0 1px,
-    transparent 1px 25%
-  );
-}
-</style>

@@ -304,3 +304,13 @@ def test_inactive_ticker_backfill_survives_empty_year(local, monkeypatch, tmp_pa
             ).fetchone()["n"]
             == 1
         )
+
+
+def test_numeric_aggregate_json_preserves_units_and_nulls():
+    import duckdb
+    from afq.center_api import records
+
+    with duckdb.connect() as con:
+        rows = records(con, """SELECT 9007199254740993::HUGEINT AS shares, 3.25::DECIMAL(10,2) AS price
+                               UNION ALL SELECT NULL, NULL ORDER BY shares NULLS LAST""")
+    assert rows == [dict(shares=9007199254740993, price=3.25), dict(shares=None, price=None)]

@@ -304,6 +304,7 @@ class Engine:
             dict(
                 seq=b["seq"],
                 kind=kind,
+                account_day=b["day"],
                 at=b["clock"],
                 symbol=symbol,
                 order_id=oid,

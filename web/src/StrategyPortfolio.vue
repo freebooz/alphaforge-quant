@@ -34,7 +34,7 @@ const tint=(r:number|null)=> r==null?'transparent':r>=.8?'rgba(224,112,73,.35)':
  <p>行业组 · {{Object.entries(sectors).map(([name,v])=>name+' '+pct(v.current)+' → '+pct(v.goal)).join('　')}}</p>
  <p v-if="weights">开发期冻结的子策略预算 · {{Object.entries(weights).map(([name,v])=>names[name]+' '+pct(v/weightSum)).join('　')}}</p>
  <div class="scroll"><table><thead><tr><th>证券</th><th>行业组</th><th>当前仓位</th><th>目标仓位</th><th>净调整股数</th><th>方差贡献</th><th>估算往返费用 USD</th></tr></thead>
- <tbody><tr v-for="row in rows" :key="row.symbol"><td>{{row.symbol}}</td><td>{{row.sector}}</td><td>{{pct(row.current_weight)}}</td><td>{{pct(row.target_weight)}}</td><td>{{row.quantity}}</td><td>{{pct(risk.risk_share[risk.symbols.indexOf(row.symbol)])}}</td><td>{{row.expected_cost?money(row.expected_cost/100):'—'}}</td></tr></tbody></table></div>
+ <tbody><tr v-for="row in rows" :key="row.symbol"><td>{{row.symbol}}</td><td>{{row.sector}}</td><td class="af-number">{{pct(row.current_weight)}}</td><td class="af-number">{{pct(row.target_weight)}}</td><td>{{row.quantity}}</td><td class="af-number">{{pct(risk.risk_share[risk.symbols.indexOf(row.symbol)])}}</td><td>{{row.expected_cost?money(row.expected_cost/100):'—'}}</td></tr></tbody></table></div>
  <details><summary>60 日收益相关性热力图</summary>
  <div class="scroll"><table><thead><tr><th>证券</th><th v-for="s in risk.symbols" :key="s">{{s}}</th></tr></thead>
  <tbody><tr v-for="(line,i) in risk.correlation" :key="i"><td>{{risk.symbols[i]}}</td><td v-for="(r,j) in line" :key="j" :style="{backgroundColor:tint(r)}">{{r?.toFixed(2)??'缺失'}}</td></tr></tbody></table></div>
@@ -46,14 +46,14 @@ const tint=(r:number|null)=> r==null?'transparent':r>=.8?'rgba(224,112,73,.35)':
  <h2>历史表现监测</h2>
  <p>相对 SPY 超额 {{pct(curves.spy_excess,true)}} · 年化 Alpha {{pct(curves.alpha,true)}} · Beta {{curves.beta?.toFixed(2)??'—'}} · 信息比率 {{curves.information_ratio?.toFixed(2)??'—'}} · 盈利月份 {{pct(curves.positive_months)}}</p>
  <div class="scroll"><table><thead><tr><th>区间末尾交易日数</th><th>交易净收益</th><th>相对 SPY 超额</th><th>最大回撤</th><th>年化夏普</th></tr></thead>
- <tbody><tr v-for="(row,n) in curves.monitoring" :key="n"><td>{{n}}</td><td>{{pct(row.net,true)}}</td><td>{{pct(row.excess,true)}}</td><td>{{pct(row.drawdown)}}</td><td>{{row.sharpe?.toFixed(2)??'—'}}</td></tr></tbody></table></div>
+ <tbody><tr v-for="(row,n) in curves.monitoring" :key="n"><td>{{n}}</td><td class="af-number">{{pct(row.net,true)}}</td><td class="af-number">{{pct(row.excess,true)}}</td><td class="af-number">{{pct(row.drawdown)}}</td><td>{{row.sharpe?.toFixed(2)??'—'}}</td></tr></tbody></table></div>
  <small>SPY 为含分红的市场参照，未扣买卖费用。监测止于所选历史区间末日。</small>
 </section>
 <section v-if="groups" class="card">
  <h2>机会复盘 · 反事实</h2>
  <p>按次日开盘至预测到期日收盘计算假设持有的毛收益。样本含重叠日期，不计入账户净值。</p>
  <div class="scroll"><table><thead><tr><th>处理结果</th><th>到期样本</th><th>假设毛收益均值</th><th>正收益比例</th></tr></thead>
- <tbody><tr v-for="(v,k) in groups" :key="k"><td>{{k}}</td><td>{{v.samples}}</td><td>{{pct(v.gross,true)}}</td><td>{{pct(v.positive)}}</td></tr></tbody></table></div>
+ <tbody><tr v-for="(v,k) in groups" :key="k"><td>{{k}}</td><td>{{v.samples}}</td><td class="af-number">{{pct(v.gross,true)}}</td><td class="af-number">{{pct(v.positive)}}</td></tr></tbody></table></div>
 </section>
 <section v-if="simulation" class="card">
  <h2>模拟引擎交叉核验 · 历史回放</h2>
@@ -64,7 +64,7 @@ const tint=(r:number|null)=> r==null?'transparent':r>=.8?'rgba(224,112,73,.35)':
  <summary>模拟成交明细 · {{fills.length}} 笔</summary>
  <p>金额单位为美元。含费用的成交净损益仅在卖出时确认。</p>
  <div class="scroll"><table><thead><tr><th>成交日</th><th>证券</th><th>买入 / 卖出股数</th><th>开盘价</th><th>成交价</th><th>手续费</th><th>滑点</th><th>冲击</th><th>交易成本</th><th>已实现损益</th><th>成交后持仓</th><th>决策标识</th><th>成交标识</th></tr></thead>
- <tbody><tr v-for="f in fills.slice(page*25,page*25+25)" :key="f.execution_id"><td>{{f.day}}</td><td>{{f.symbol}}</td><td>{{f.quantity}}</td><td>{{money(f.reference/100)}}</td><td>{{money(f.price/100)}}</td><td>{{money(f.fee/100)}}</td><td>{{money(f.slippage/100)}}</td><td>{{money(f.impact/100)}}</td><td>{{money(f.cost/100)}}</td><td>{{f.quantity<0?money(f.realized/100):'—'}}</td><td>{{f.held}}</td><td>{{f.signal||'账户保护'}}</td><td>{{f.execution_id}}</td></tr></tbody></table></div>
+ <tbody><tr v-for="f in fills.slice(page*25,page*25+25)" :key="f.execution_id"><td>{{f.day}}</td><td>{{f.symbol}}</td><td>{{f.quantity}}</td><td class="af-number">{{money(f.reference/100)}}</td><td class="af-number">{{money(f.price/100)}}</td><td class="af-number">{{money(f.fee/100)}}</td><td class="af-number">{{money(f.slippage/100)}}</td><td class="af-number">{{money(f.impact/100)}}</td><td class="af-number">{{money(f.cost/100)}}</td><td>{{f.quantity<0?money(f.realized/100):'—'}}</td><td>{{f.held}}</td><td>{{f.signal||'账户保护'}}</td><td>{{f.execution_id}}</td></tr></tbody></table></div>
  <div v-if="count>1" class="row"><button type="button" :disabled="page===0" @click="page--">上一页</button><span>第 {{page+1}} / {{count}} 页</span><button type="button" :disabled="page+1>=count" @click="page++">下一页</button></div>
  </details>
  <small>使用冻结的历史意图，在独立模拟账户按开盘与收盘事件核算。成交容量、风险限制和实际持仓会影响执行，不计入未知市场前瞻天数。</small>

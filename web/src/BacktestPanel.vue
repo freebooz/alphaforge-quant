@@ -122,10 +122,10 @@ const trace = ref<Fill>();
                   : pct(s.metrics.net_return)
               }}
             </td>
-            <td>{{ pct(s.metrics.max_drawdown) }}</td>
+            <td class="af-number">{{ pct(s.metrics.max_drawdown) }}</td>
             <td>{{ s.metrics.sharpe?.toFixed(2) ?? "—" }}</td>
             <td>{{ s.metrics.trades }}</td>
-            <td>{{ money(s.metrics.fee_usd + s.metrics.impact_usd) }}</td>
+            <td class="af-number">{{ money(s.metrics.fee_usd + s.metrics.impact_usd) }}</td>
             <td>
               {{
                 s.frozen
@@ -174,8 +174,8 @@ const trace = ref<Fill>();
             <td>{{ e.day }}</td>
             <td>{{ e.symbol }}</td>
             <td>{{ e.quantity }}</td>
-            <td>{{ money(e.price_cents / 100) }}</td>
-            <td>{{ money(e.cash_cents / 100) }}</td>
+            <td class="af-number">{{ money(e.price_cents / 100) }}</td>
+            <td class="af-number">{{ money(e.cash_cents / 100) }}</td>
             <td>
               <button class="link" @click="trace = e">追溯</button>
             </td>

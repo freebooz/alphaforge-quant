@@ -2,6 +2,8 @@
 import { useNumber, timeNo } from "./display"
 const numberOf = useNumber()
 import {computed} from 'vue'
+import {useActivity} from './workspaceActivity'
+const activity=useActivity()
 import Icon from './Icon.vue'
 import type {Job,Report,Ops,GlobalRisk,Page} from './research'
 const props=defineProps<{
@@ -16,6 +18,12 @@ const status=computed(()=>{
   case 'wallet': return {label:'全局风险',value:props.risk?.frozen?'已停止':props.risk?'正常':'待核验',href:'#/risk'}
   default: return {label:'训练资源',value:props.ops?.training_concurrency==null?'待核验':props.ops.training_concurrency+' 个并发位',href:'#/resources'}
  }
+})
+const tone=computed(()=>{
+ if(activity.status.value!=='已连接'||status.value.value==='待核验')return 'unknown'
+ if(props.group.icon==='wallet')return props.risk?.frozen?'critical':'healthy'
+ if(props.group.icon==='panel'&&props.ops?.training_concurrency===0)return 'caution'
+ return 'info'
 })
 const descriptions:Record<string,string>={
  data:'管理市场、采集、行情质量与可复现的数据快照。',
@@ -38,7 +46,7 @@ const details:Record<string,string>={
  <div class="module-center">
   <section class="card module-intro">
    <div><small>功能中心 / {{props.group.items.length-1}} 个工作区</small><h1>{{props.group.label}}</h1><p>{{descriptions[props.group.icon]}}</p></div>
-   <a class="module-status" :href="status.href"><span>{{status.label}} <b>{{status.value}}</b></span><Icon name="right"/></a>
+   <a class="module-status" :href="status.href"><span>{{status.label}} <b :data-emphasis="tone">{{status.value}}</b></span><Icon name="right"/></a>
   </section>
   <h2 class="module-section-title">工作区</h2>
   <div class="module-grid">

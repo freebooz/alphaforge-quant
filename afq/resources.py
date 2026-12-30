@@ -51,6 +51,7 @@ def training_gpu():
 def worker_state(root):
     import torch
 
+    from .browser_native import gpu_sensors
     available = torch.cuda.is_available()
     system = native.system(sample=True)
     device = training_gpu() if available else native.gpu()
@@ -67,6 +68,7 @@ def worker_state(root):
             train_device=os.getenv("AFQ_TRAIN_DEVICE", "auto"),
             **system,
             **device,
+            **gpu_sensors(),
             max_seconds=int(os.environ.get("AFQ_MAX_SECONDS", "3600")),
             max_memory_mb=int(os.environ.get("AFQ_MAX_MEMORY_MB", "3072")),
             min_free_mb=int(os.environ.get("AFQ_MIN_FREE_MB", "512")),
@@ -92,6 +94,8 @@ def status(root):
         "gpu_free_mb",
         "gpu_total_mb",
         "gpu_utilization",
+        "temperature",
+        "milliwatts",
         "cuda",
     )
     state = read(

@@ -60,7 +60,11 @@ def coverage(db, cfg, *, include_exposure=False):
     selected = all_names[:limit] if enabled else []
     return dict(
         selected=selected,
-        **(dict(positions=list(dict.fromkeys(priority[1])), exposure=exposure) if include_exposure else {}),
+        **(dict(positions=list(dict.fromkeys(priority[1])), exposure=exposure,
+                orders=sorted(set(priority[0]+priority[2])),
+                reasons={s: [name for name, symbols in zip(
+                    ("保护委托", "持仓", "活动委托", "信号", "账户自选", "系统重点"), priority
+                ) if s in symbols] for s in all_names}) if include_exposure else {}),
         uncovered=all_names[len(selected) :],
         limit=limit,
         enabled=enabled,
@@ -310,6 +314,12 @@ def plan(db, e, selected, stop):
             expected=v["expected_return"],
             probability=v.get("probability"),
             selected=signal["approved"],
+            version=b["version"],
+            horizon=v.get("horizon"),
+            factor_version=v.get("factor_set_version"),
+            regime=signal["context"].get("market_regime"),
+            strategy_version=v.get("strategy_version"),
+            prediction_status=v.get("prediction_status"),
             reason=signal["reason"],
             decision=v.get("decision"),
             strategy=b["strategy"],

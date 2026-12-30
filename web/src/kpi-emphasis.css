@@ -1,0 +1,22 @@
+/* Hue supplements the KPI label and its measured value. */
+.dq-workspace [data-emphasis=critical]{--kpi-ink:var(--dq-danger)}
+.dq-workspace [data-emphasis=caution]{--kpi-ink:var(--dq-warning)}
+.dq-workspace [data-emphasis=healthy]{--kpi-ink:var(--dq-success)}
+.dq-workspace [data-emphasis=unknown]{--kpi-ink:#b3bfd2}
+.dq-workspace [data-emphasis=info]{--kpi-ink:#75bfff}
+.dq-workspace :is(b,strong)[data-emphasis],
+.dq-workspace .facts b[data-emphasis],
+.dq-workspace .module-status b[data-emphasis],
+.dq-workspace button.metric[data-emphasis] > strong,
+.dq-workspace button[data-emphasis] > strong{color:var(--kpi-ink)}
+.dq-workspace button[data-kpi]:is([data-kpi=readiness],[data-kpi=complete],[data-kpi=fresh]){
+ border-top:3px solid var(--kpi-ink);
+ background-image:linear-gradient(180deg,color-mix(in srgb,var(--kpi-ink) 9%,transparent),transparent 80%);
+}
+.dq-workspace .overview-center.error .center-state,
+.dq-workspace .kpi-row strong.minus,
+.dq-workspace .sim-metric b.danger{color:var(--dq-danger)}
+.dq-workspace .sim-metric b.warn,
+.dq-workspace .overview-center.warning .center-state{color:var(--dq-warning)}
+.dq-workspace .sim-metric b.ok,.dq-workspace .rc-ok{color:var(--dq-success)}
+.dq-workspace .sim-metric:first-child b,.dq-workspace .reading b{color:#75bfff}

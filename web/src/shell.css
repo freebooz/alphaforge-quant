@@ -37,12 +37,12 @@
 }
 .dq-rail-brand {display:flex;align-items:center;gap:10px}
 .wrap .dq-menu-toggle {
-  display:none;height:36px;width:36px;background:transparent;
+  display:grid;place-items:center;flex:none;padding:0;height:36px;width:36px;background:transparent;
   color:var(--ink);border:0;border-radius:8px;
 }
-.dq-shell>header .af-search {order:initial;flex:1;min-width:124px}
+.dq-shell>header .af-search {order:initial;flex:1;min-width:0;margin-left:auto}
 .dq-location {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.dq-shell>header .af-actions {display:flex;flex:none;flex-wrap:nowrap;margin-left:auto}
+.dq-shell>header .af-actions {display:flex;flex:none;flex-wrap:nowrap}
 .dq-shell .wrap.dq-footer {
   grid-area:foot;max-width:none;display:flex;align-items:center;justify-content:flex-start;gap:18px;white-space:nowrap;
   flex-wrap:nowrap;height:100%;padding:0 var(--gutter);margin:0;width:100%;background:var(--dq-bg-statusbar);
@@ -76,7 +76,9 @@
 .dq-sidebar .dq-item[aria-current] .icon {color:inherit}
 .dq-folded .af-menu {padding:16px 8px}
 .dq-folded .dq-rail-brand,.dq-folded button {justify-content:center;padding-inline:0}
-.dq-folded .dq-fold .icon {transform:scaleX(-1)}
+.dq-menu-toggle[aria-expanded=false] .icon {transform:scaleX(-1)}
+.dq-shell>header .dq-menu-toggle:hover {background:var(--dq-bg-nav-hover)}
+.dq-menu-toggle:hover .icon {color:var(--accent)}
 dialog.dq-sidebar.wrap:not([open]) {display:none}
 @media(min-width:901px) and (max-width:1100px){
   .dq-shell>header .af-search kbd {display:none}
@@ -89,14 +91,7 @@ dialog.dq-sidebar.wrap:not([open]) {display:none}
   .dq-shell {
       grid-template:"head" var(--header-h) "body" minmax(0,1fr) "foot" var(--footer-h) / minmax(0,1fr);
   }
-  .dq-shell>header .wrap.top {
-    display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:44px 38px;gap:5px;padding-block:6px;
-  }
-  .dq-shell>header :is(.af-search,.dq-location) {grid-area:2/1/3/-1;max-width:none;min-width:0;margin:0}
-  .dq-shell>header .af-actions {grid-area:1/2}
   .dq-shell .wrap.dq-footer {gap:10px;font-size:var(--dq-caption)}
-  .dq-shell .dq-account {grid-area:1/3;justify-self:end;max-width:min(40vw,208px)}
-  .wrap .dq-menu-toggle {display:grid;place-items:center;padding:7px}
   dialog.dq-sidebar.wrap {
     --header-h:64px;position:fixed;inset:0 auto 0 0;width:min(278px,87vw);height:100dvh;max-height:none;
     background:var(--deep);padding-block:env(safe-area-inset-top) env(safe-area-inset-bottom);
@@ -119,6 +114,7 @@ dialog.dq-sidebar.wrap:not([open]) {display:none}
 @media(prefers-reduced-motion:reduce){dialog.dq-sidebar[open]{animation:none}}
 
 .af-search{flex:1;position:relative;min-width:200px;max-width:560px}
+.af-search .close-search{display:none}
 .af-search input{width:100%;padding-inline:34px 58px!important;height:38px}
 .af-search>svg,.af-search>kbd{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
 .af-search>kbd{left:auto;right:9px;font-size:var(--dq-caption)}

@@ -2,9 +2,10 @@
 import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
 import type { Api } from "./research"
 import { count, securityName, venue, type EquityList, type EquitySelection } from "./equities"
+import {codeFor} from './dataNav'
 import EquityHistory from "./EquityHistory.vue"
 
-const props = defineProps<{ api: Api }>()
+const props = defineProps<{ api: Api;delisted?:boolean }>()
 const data = shallowRef<EquityList>()
 const selection = ref<EquitySelection>()
 const term = ref(""), page = ref(0), busy = ref(false), failed = ref(false)
@@ -16,7 +17,7 @@ async function search(p = 0, text = term.value.trim()) {
   busy.value = true
   failed.value = false
   try {
-    const params = new URLSearchParams({ q: text, page: String(p), size: String(size) })
+    const params = new URLSearchParams({ q: codeFor(text), delisted:String(!!props.delisted), page: String(p), size: String(size) })
     const result = await props.api<EquityList>("center/equities?" + params, { signal: req.signal })
     if (req.signal.aborted) return
     data.value = result
@@ -36,7 +37,7 @@ onBeforeUnmount(() => request?.abort())
 <template>
   <section class="card equity-archive">
     <div class="top">
-      <h2>美股历史行情</h2>
+      <h2>{{delisted?'有退市标签的证券':'独立美股历史库'}}</h2>
       <small v-if="data?.summary">{{ data.summary.first }} 至 {{ data.summary.last }} · 仅供浏览</small>
     </div>
     <p v-if="failed" role="alert" class="alert">历史目录读取失败。<button class="link" @click="search()">重新读取</button></p>
@@ -71,7 +72,7 @@ onBeforeUnmount(() => request?.abort())
       <small>点击代码查看每日量价。首笔行情日期不代表上市日。全库另有 {{ count(data.summary.gaps) }} 个证券交易日待核实，未计入日线总数。与下方研究快照存在重叠。</small>
     </template>
     <p v-else-if="busy" role="status">正在校验证券目录…</p>
-    <p v-else>尚未导入历史浏览库。<button class="link" @click="search()">刷新目录</button></p>
+    <p v-else>独立浏览库未接入。{{delisted?'暂无可核验的退市标签，不以退出指数推断退市。':'可在历史归档中按证券查询。'}}<button class="link" @click="search()">刷新目录</button></p>
     <EquityHistory v-if="selection" :api="api" :selection="selection" @close="selection=undefined" />
   </section>
 </template>

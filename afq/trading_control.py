@@ -120,6 +120,8 @@ def revoke_orders(db, reason, account="", mode="OFF"):
 
 
 def disarm(db, actor, reason, *, cancel=True, force=False):
+    from .sim_bus import publish
+    publish(db, "", "risk")
     g = grant(db)
     if force or g["mode"] != "OFF":
         sql(
@@ -410,6 +412,8 @@ def change(db, actor, action, body):
            changed=? WHERE id=1""",
         (mode, b["id"], SESSION, binding(b), utc()),
     )
+    from .sim_bus import publish
+    publish(db, "", "risk")
     jobs.audit(
         db, b["id"], "trade-" + action, actor + " · " + mode + " · " + binding(b)
     )

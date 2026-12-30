@@ -4,7 +4,7 @@ import { roles, type Workbench } from "./research"
 import Icon from "./Icon.vue"
 
 defineProps<{username:string; role:Workbench["role"]; workspace?:boolean; wall?:boolean}>()
-defineEmits<{logout:[]; fullscreen:[]}>()
+defineEmits<{logout:[]; fullscreen:[]; home:[]}>()
 const id = useId()
 const open = ref(false)
 const root = ref<HTMLElement>()
@@ -32,7 +32,7 @@ async function move(step:number) {
   open.value = true
   await nextTick()
   if (!open.value || !panel.value) return
-  const items = [...panel.value.querySelectorAll<HTMLElement>("a,button")]
+  const items = [...panel.value.querySelectorAll<HTMLElement>("a,button")].filter(el=>el.getClientRects().length)
   const index = items.findIndex(item => item === document.activeElement)
   const next = index < 0 ? (step > 0 ? 0 : items.length - 1) : (index + step + items.length) % items.length
   items[next]?.focus()
@@ -54,6 +54,7 @@ async function move(step:number) {
         <span>{{roles[role]}}</span>
       </div>
       <a href="#/audit" @click="dismiss"><Icon name="shield"/>权限与审计</a>
+      <button v-if="workspace" class="mobile-home" type="button" @click="dismiss(); $emit('home')"><Icon name="grid"/>返回中心选择</button>
       <button v-if="workspace" type="button" @click="dismiss(); $emit('fullscreen')">
         <Icon name="display"/>{{wall?'退出全屏':'全屏展示'}}
       </button>
@@ -95,6 +96,7 @@ async function move(step:number) {
 .dq-account-panel .icon {width:18px;height:18px;color:var(--dq-primary-light)}
 .dq-account-panel .dq-signout,.dq-signout .icon {color:var(--dq-risk-emergency)}
 .dq-account-panel button.dq-signout:hover {background:var(--dq-bg-danger)}
+@media(min-width:601px){.dq-account-panel button.mobile-home{display:none}}
 @media(max-width:900px) {
   .dq-account .dq-user {gap:6px;padding-inline-end:2px}
   .dq-avatar {width:34px;height:34px}

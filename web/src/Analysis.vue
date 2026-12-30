@@ -32,7 +32,7 @@ const stress=computed(()=>[m.value,r.value.stress['2'],r.value.stress['3']])
 <h2>成本压力测试</h2>
 <p>对同一滚动回测提高交易成本，比较各档净收益与回撤。</p>
 <div class="scroll"><table><thead><tr><th>成本情景</th><th>佣金 (USD)</th><th>滑点 (USD)</th><th>合计 (USD)</th><th>净收益</th><th>最大回撤</th></tr></thead>
-<tbody><tr v-for="(s,i) in stress" :key="i"><td>{{['常规','双倍','三倍'][i]}}</td><td>{{money(s.fee_usd)}}</td><td>{{money(s.impact_usd)}}</td><td>{{money(costs(s))}}</td><td :class="tone(s.net_return)">{{pct(s.net_return,true)}}</td><td>{{pct(s.max_drawdown)}}</td></tr></tbody></table></div>
+<tbody><tr v-for="(s,i) in stress" :key="i"><td>{{['常规','双倍','三倍'][i]}}</td><td class="af-number">{{money(s.fee_usd)}}</td><td class="af-number">{{money(s.impact_usd)}}</td><td class="af-number">{{money(costs(s))}}</td><td :class="tone(s.net_return)">{{pct(s.net_return,true)}}</td><td class="af-number">{{pct(s.max_drawdown)}}</td></tr></tbody></table></div>
 <p v-if="mode==='profit'">收益按期末收盘价计量，未扣强制清仓、税费与运营成本。回测结果无法保证未来收益。</p>
 </template>
 </template>

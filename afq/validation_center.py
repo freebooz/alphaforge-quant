@@ -266,7 +266,9 @@ def overview(db):
         from .backtest_data import catalog
 
         try:
-            meta, daily, _, last = catalog(jobs.ROOT)
+            from .center_governance import windows
+            meta, daily, today, last = catalog(jobs.ROOT)
+            window = windows(jobs.ROOT, meta["snapshot"], str(today))[-1]
             member = meta["members"]
             expected = int(daily.expected.sum())
             archive = dict(
@@ -275,6 +277,7 @@ def overview(db):
                 index_checked=meta["index"].get("checked"),
                 index_divergent=meta["index"].get("differences_gt_005"),
                 full=[daily[daily.ohlcv > 0].index[0], last],
+                rolling=window,
                 expected=expected,
                 missing=member["missing"],
                 excluded=member.get("excluded"),

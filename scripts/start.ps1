@@ -2,8 +2,17 @@
 param([switch]$Verify, [switch]$ConfigOnly, [switch]$Offline, [switch]$OpenBrowser, [switch]$Watch, [switch]$Automatic, [switch]$Gpu)
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath (Split-Path -Parent $PSScriptRoot)
+# A separate watcher starts with a fresh environment. Keep this checkout's
+# explicit device selection across automatic releases, never across projects.
+$deviceReceipt = Join-Path $PWD '.dev\release-device.txt'
+$defaultProject = !$env:COMPOSE_PROJECT_NAME -and !$env:COMPOSE_FILE -and !$Verify
 if ($Gpu) {
     $env:AFQ_TRAIN_DEVICE = 'cuda'
+} elseif ($Automatic -and $defaultProject -and !$env:AFQ_TRAIN_DEVICE -and [IO.File]::Exists($deviceReceipt)) {
+    if ([IO.File]::ReadAllText($deviceReceipt).Trim() -eq 'cuda') {
+        $env:AFQ_TRAIN_DEVICE = 'cuda'
+        Write-Output 'Using GPU worker from the last successful local deployment.'
+    }
 }
 $gpuWorker = $env:AFQ_TRAIN_DEVICE -eq 'cuda'
 if ($gpuWorker) {
@@ -158,7 +167,12 @@ if ($Verify) {
     Invoke-AfqDocker compose exec -T api python -m afq.smoke --read-only
 }
 Write-Output "Ready $base | Simulation only"
-if (!$Offline -and !$isolated) { [IO.File]::WriteAllText("$PWD\.dev\release-version.txt",$revision) }
+if (!$Offline -and !$isolated) {
+    if ($defaultProject -and $env:AFQ_TRAIN_DEVICE -in @('cuda','cpu','auto')) {
+        [IO.File]::WriteAllText($deviceReceipt,$env:AFQ_TRAIN_DEVICE)
+    }
+    [IO.File]::WriteAllText("$PWD\.dev\release-version.txt",$revision)
+}
 } finally {
     $deploymentLock.Dispose()
 }

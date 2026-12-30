@@ -1,9 +1,10 @@
-import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue"
-import { changes } from "./workspaceActivity"
-import type { Api } from "./research"
+import { onBeforeUnmount, onMounted, ref, shallowRef } from "vue"
+import { onKpi } from "./workspaceActivity"
+import type { Api, Ops } from "./research"
 
 export type Cohort = {run_id:string;version:number;start:string;end:string;days:number;total:number;today:number;samples:number;mature_days:number}
 export type Efficiency = {
+  registered:number;passed:number
   reviews:Record<string,{passed:number;blocked:number;last_pass?:string}>
   windows:{days:number;done:number;failed:number;automatic:number}[]
   warnings:string[];mean_seconds:number|null;states:Record<string,number>;monitored_run?:string;drift_limit:number;window_days:number
@@ -12,13 +13,23 @@ export type Epoch = {
   at:string;step:number;fold:string;network:string;device:string;epoch:number;epochs:number;training:number;validation:number
   best:number;best_loss:number;resumed:number;checkpoint:boolean;wait:number;lr:number;seconds:number;samples_per_second:number
   remaining:number;memory_mb:number|null;gpu_mb:number|null
+  train_samples?:number;validation_samples?:number;patience?:number
+}
+type Pace = {seconds:number;window:number;samples_per_second:number|null;remaining:number;early_stop:boolean}
+export type Backlog = {
+  next_day:string;deadline:string;through:string|null;pending:number;missing_days:number;received_days:number
+  first_missing:string|null;state:string;missing:boolean;repair_blockers:string[]
+  free_daily?:{source:string;note:string;start?:string;through?:string;expected?:number;rows?:number;checked_at?:string;next_check?:string}|null
+  gpu_research?:{note:string;job?:string;state:string;through?:string}
 }
 export type Live = {
-  task?:{id:string;note:string;expired:boolean;started:string;updated:string;retries:number;training:boolean;epochs:Epoch[]}
+  backlog?:Backlog|null
+  task?:{id:string;note:string;expired:boolean;started:string|null;updated:string;retries:number;training:boolean;epochs:Epoch[];pace:Pace|null}|null
+  running:number;queued_since:string|null;recent:{done:number;failed:number}
+  last_result:{id:string;state:'done'|'failed';at:string}|null
   counts:Record<string,number>;enabled:boolean;allowed:boolean;configured:boolean;note:string;triggers:string[]
-  fresh:number;every?:number;day?:string;alerts:string[];age:number|null;as_of:string
-  device:{train_device?:string;training_concurrency:number;memory_mb:number|null;max_memory_mb:number;cpu_cores:number|null;cpu_limit:number;
-    collector?:string|null;gpu_available:boolean|null;gpu_name?:string|null;gpu_total_mb?:number|null;gpu_free_mb?:number|null;gpu_utilization?:number|null}
+  missing?:boolean;next_day?:string;fresh:number;every?:number;day?:string;alerts:string[];age:number|null;as_of:string
+  device:Ops & {time:number|null;free_bytes:number|null}
 }
 
 export function duration(seconds?:number|null){
@@ -35,22 +46,23 @@ export function useModelFeed<T>(api:Api,path:string,stream?:(v?:T)=>string|undef
     const response=await api<Response>(url,{signal,headers:{Accept:"text/event-stream"}})
     if(!response.body||!response.headers.get("content-type")?.includes("text/event-stream"))throw Error("训练推送暂不可用")
     const reader=response.body.pipeThrough(new TextDecoderStream()).getReader()
-    let buffer=""
+    let buffer="", received=false
     try{
       while(!signal.aborted){
         const part=await reader.read()
         if(part.done||signal.aborted)break
-        buffer+=part.value
-        const messages=buffer.replaceAll("\r\n","\n").split("\n\n")
+        const messages=(buffer+part.value).replaceAll("\r\n","\n").split("\n\n")
         buffer=messages.pop()||""
         for(const message of messages){
           const data=message.split("\n").find(line=>line.startsWith("data:"))
           if(!data)continue
           value.value=JSON.parse(data.slice(5)) as T
+          received=true
           error.value=""; failures=0
           onEvent()
         }
       }
+      if(!received || signal.aborted)throw Error("训练推送中断")
     }finally{reader.cancel().catch(()=>{})}
   }
   async function refresh(){
@@ -60,7 +72,8 @@ export function useModelFeed<T>(api:Api,path:string,stream?:(v?:T)=>string|undef
     window.clearTimeout(timer)
     request=new AbortController()
     let timeout=window.setTimeout(()=>request?.abort(),20000)
-    const url=stream?.(value.value)
+    // Recover from a broken stream with an authenticated snapshot first.
+    const url=failures ? undefined : stream?.(value.value)
     try{
       if(url)await subscribe(url,request.signal,()=>{
         window.clearTimeout(timeout)
@@ -80,13 +93,16 @@ export function useModelFeed<T>(api:Api,path:string,stream?:(v?:T)=>string|undef
       request=undefined
       window.clearTimeout(timeout)
       if(!stopped&&!document.hidden){
-        if(stream?.(value.value))timer=window.setTimeout(refresh,url?Math.min(30000,1000*2**Math.min(failures,5)):0)
+        if(failures)timer=window.setTimeout(refresh,Math.min(30000,1000*2**Math.min(failures,5)))
+        else if(stream?.(value.value))timer=window.setTimeout(refresh,url?1000:0)
         else if(queued)void refresh()
       }
     }
   }
   function visibility(){if(document.hidden){window.clearTimeout(timer);request?.abort()}else refresh()}
-  watch(changes("training","factor","data"),next=>{if(next)void refresh()})
+  onKpi(stream?["training"]:["model_summary"],()=>{
+    if(!failures && !(request && stream?.(value.value)))return refresh()
+  })
   onMounted(()=>{refresh();document.addEventListener("visibilitychange",visibility)})
   onBeforeUnmount(()=>{stopped=true;window.clearTimeout(timer);request?.abort();document.removeEventListener("visibilitychange",visibility)})
   return {value,error,refresh}
