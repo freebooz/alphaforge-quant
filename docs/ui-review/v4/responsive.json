@@ -5912,7 +5912,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/factors-1920.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -6099,7 +6099,7 @@
   "width": 1680,
   "height": 945,
   "file": "model/factors-1680.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -6286,7 +6286,7 @@
   "width": 1600,
   "height": 900,
   "file": "model/factors-1600.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -6473,7 +6473,7 @@
   "width": 1440,
   "height": 900,
   "file": "model/factors-1440.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -6660,7 +6660,7 @@
   "width": 1366,
   "height": 768,
   "file": "model/factors-1366.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -6847,7 +6847,7 @@
   "width": 2560,
   "height": 1440,
   "file": "model/factors-2560.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -7034,7 +7034,7 @@
   "width": 1093,
   "height": 614,
   "file": "model/factors-1093.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1193,
   "headings": [
    "因子库",
@@ -7221,7 +7221,7 @@
   "width": 390,
   "height": 844,
   "file": "model/factors-390.png",
-  "ms": 1083,
+  "ms": 1103,
   "chars": 1165,
   "headings": [
    "因子库",
@@ -7391,7 +7391,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/jobs-1920.png",
-  "ms": 1087,
+  "ms": 1109,
   "chars": 2646,
   "headings": [
    "训练任务",
@@ -7455,6 +7455,11 @@
     12.41,
     "rgb(181, 215, 248)",
     "0,19,45"
+   ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
    ],
    "button.plain.row": [
     14.04,
@@ -7572,6 +7577,7 @@
    "summary": "14px",
    "h1": "30px",
    "small": "14px",
+   "select.row": "15px",
    "button.plain.row": "15px",
    "summary.card": "14px",
    "summary.readiness": "15px",
@@ -7601,8 +7607,8 @@
   "width": 1680,
   "height": 945,
   "file": "model/jobs-1680.png",
-  "ms": 1087,
-  "chars": 2646,
+  "ms": 1109,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -7817,8 +7823,8 @@
   "width": 1600,
   "height": 900,
   "file": "model/jobs-1600.png",
-  "ms": 1087,
-  "chars": 2646,
+  "ms": 1109,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -8033,8 +8039,8 @@
   "width": 1440,
   "height": 900,
   "file": "model/jobs-1440.png",
-  "ms": 1087,
-  "chars": 2646,
+  "ms": 1109,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -8249,8 +8255,8 @@
   "width": 1366,
   "height": 768,
   "file": "model/jobs-1366.png",
-  "ms": 1087,
-  "chars": 2646,
+  "ms": 1109,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -8465,8 +8471,8 @@
   "width": 2560,
   "height": 1440,
   "file": "model/jobs-2560.png",
-  "ms": 1087,
-  "chars": 2646,
+  "ms": 1109,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -8681,8 +8687,8 @@
   "width": 1093,
   "height": 614,
   "file": "model/jobs-1093.png",
-  "ms": 1087,
-  "chars": 2646,
+  "ms": 1109,
+  "chars": 2644,
   "headings": [
    "训练任务",
    "实验参数",
@@ -8897,7 +8903,7 @@
   "width": 390,
   "height": 844,
   "file": "model/jobs-390.png",
-  "ms": 1087,
+  "ms": 1109,
   "chars": 2616,
   "headings": [
    "训练任务",
@@ -9096,7 +9102,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/models-1920.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -9262,7 +9268,7 @@
   "width": 1680,
   "height": 945,
   "file": "model/models-1680.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -9428,7 +9434,7 @@
   "width": 1600,
   "height": 900,
   "file": "model/models-1600.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -9594,7 +9600,7 @@
   "width": 1440,
   "height": 900,
   "file": "model/models-1440.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -9760,7 +9766,7 @@
   "width": 1366,
   "height": 768,
   "file": "model/models-1366.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -9926,7 +9932,7 @@
   "width": 2560,
   "height": 1440,
   "file": "model/models-2560.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -10092,7 +10098,7 @@
   "width": 1093,
   "height": 614,
   "file": "model/models-1093.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1654,
   "headings": [
    "模型版本",
@@ -10258,7 +10264,7 @@
   "width": 390,
   "height": 844,
   "file": "model/models-390.png",
-  "ms": 1104,
+  "ms": 1147,
   "chars": 1626,
   "headings": [
    "模型版本",
@@ -10407,7 +10413,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/validation-center-1920.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -10677,7 +10683,7 @@
   "width": 1680,
   "height": 945,
   "file": "chart/validation-center-1680.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -10947,7 +10953,7 @@
   "width": 1600,
   "height": 900,
   "file": "chart/validation-center-1600.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -11217,7 +11223,7 @@
   "width": 1440,
   "height": 900,
   "file": "chart/validation-center-1440.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -11487,7 +11493,7 @@
   "width": 1366,
   "height": 768,
   "file": "chart/validation-center-1366.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -11511,7 +11517,7 @@
   "overflow": [],
   "unequal": [],
   "alignment": 0.015625,
-  "footGap": -13,
+  "footGap": 24,
   "colors": {
    "button.dq-item.dq-subpages": [
     6.29,
@@ -11757,7 +11763,7 @@
   "width": 2560,
   "height": 1440,
   "file": "chart/validation-center-2560.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -12027,7 +12033,7 @@
   "width": 1093,
   "height": 614,
   "file": "chart/validation-center-1093.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -12295,7 +12301,7 @@
   "width": 390,
   "height": 844,
   "file": "chart/validation-center-390.png",
-  "ms": 1421,
+  "ms": 1457,
   "chars": 4815,
   "headings": [
    "策略研究与验证中心",
@@ -12546,7 +12552,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/strategy-1920.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -12749,7 +12755,7 @@
   "width": 1680,
   "height": 945,
   "file": "chart/strategy-1680.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -12952,7 +12958,7 @@
   "width": 1600,
   "height": 900,
   "file": "chart/strategy-1600.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -13155,7 +13161,7 @@
   "width": 1440,
   "height": 900,
   "file": "chart/strategy-1440.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -13358,7 +13364,7 @@
   "width": 1366,
   "height": 768,
   "file": "chart/strategy-1366.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -13561,7 +13567,7 @@
   "width": 2560,
   "height": 1440,
   "file": "chart/strategy-2560.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -13764,7 +13770,7 @@
   "width": 1093,
   "height": 614,
   "file": "chart/strategy-1093.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1694,
   "headings": [
    "策略研究与对比",
@@ -13967,7 +13973,7 @@
   "width": 390,
   "height": 844,
   "file": "chart/strategy-390.png",
-  "ms": 1162,
+  "ms": 1171,
   "chars": 1665,
   "headings": [
    "策略研究与对比",
@@ -14153,7 +14159,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/backtest-1920.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -14385,7 +14391,7 @@
   "width": 1680,
   "height": 945,
   "file": "chart/backtest-1680.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -14617,7 +14623,7 @@
   "width": 1600,
   "height": 900,
   "file": "chart/backtest-1600.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -14849,7 +14855,7 @@
   "width": 1440,
   "height": 900,
   "file": "chart/backtest-1440.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -15081,7 +15087,7 @@
   "width": 1366,
   "height": 768,
   "file": "chart/backtest-1366.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -15313,7 +15319,7 @@
   "width": 2560,
   "height": 1440,
   "file": "chart/backtest-2560.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -15545,7 +15551,7 @@
   "width": 1093,
   "height": 614,
   "file": "chart/backtest-1093.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1471,
   "headings": [
    "历史回测",
@@ -15777,7 +15783,7 @@
   "width": 390,
   "height": 844,
   "file": "chart/backtest-390.png",
-  "ms": 1113,
+  "ms": 1123,
   "chars": 1442,
   "headings": [
    "历史回测",
@@ -15992,7 +15998,7 @@
   "width": 1920,
   "height": 1080,
   "file": "chart/profit-1920.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -16154,7 +16160,7 @@
   "width": 1680,
   "height": 945,
   "file": "chart/profit-1680.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -16316,7 +16322,7 @@
   "width": 1600,
   "height": 900,
   "file": "chart/profit-1600.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -16478,7 +16484,7 @@
   "width": 1440,
   "height": 900,
   "file": "chart/profit-1440.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -16640,7 +16646,7 @@
   "width": 1366,
   "height": 768,
   "file": "chart/profit-1366.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -16802,7 +16808,7 @@
   "width": 2560,
   "height": 1440,
   "file": "chart/profit-2560.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -16964,7 +16970,7 @@
   "width": 1093,
   "height": 614,
   "file": "chart/profit-1093.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3401,
   "headings": [
    "收益与成本验证",
@@ -17126,7 +17132,7 @@
   "width": 390,
   "height": 844,
   "file": "chart/profit-390.png",
-  "ms": 1112,
+  "ms": 1117,
   "chars": 3372,
   "headings": [
    "收益与成本验证",
@@ -17271,7 +17277,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/trading-center-1920.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -17496,7 +17502,7 @@
   "width": 1680,
   "height": 945,
   "file": "wallet/trading-center-1680.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -17721,7 +17727,7 @@
   "width": 1600,
   "height": 900,
   "file": "wallet/trading-center-1600.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -17946,7 +17952,7 @@
   "width": 1440,
   "height": 900,
   "file": "wallet/trading-center-1440.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18171,7 +18177,7 @@
   "width": 1366,
   "height": 768,
   "file": "wallet/trading-center-1366.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18396,7 +18402,7 @@
   "width": 2560,
   "height": 1440,
   "file": "wallet/trading-center-2560.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18621,7 +18627,7 @@
   "width": 1093,
   "height": 614,
   "file": "wallet/trading-center-1093.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1744,
   "headings": [
    "模拟交易中心",
@@ -18846,7 +18852,7 @@
   "width": 390,
   "height": 844,
   "file": "wallet/trading-center-390.png",
-  "ms": 1167,
+  "ms": 1091,
   "chars": 1710,
   "headings": [
    "模拟交易中心",
@@ -19054,7 +19060,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/account-1920.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -19310,7 +19316,7 @@
   "width": 1680,
   "height": 945,
   "file": "wallet/account-1680.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -19566,7 +19572,7 @@
   "width": 1600,
   "height": 900,
   "file": "wallet/account-1600.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -19822,7 +19828,7 @@
   "width": 1440,
   "height": 900,
   "file": "wallet/account-1440.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -20078,7 +20084,7 @@
   "width": 1366,
   "height": 768,
   "file": "wallet/account-1366.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -20334,7 +20340,7 @@
   "width": 2560,
   "height": 1440,
   "file": "wallet/account-2560.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -20403,6 +20409,11 @@
     "rgb(181, 215, 248)",
     "0,19,45"
    ],
+   "select.row": [
+    14.04,
+    "rgb(239, 246, 255)",
+    "6,37,75"
+   ],
    "button.plain.row": [
     14.04,
     "rgb(239, 246, 255)",
@@ -20412,11 +20423,6 @@
     15.27,
     "rgb(245, 249, 255)",
     "3,32,71"
-   ],
-   "select.row": [
-    14.04,
-    "rgb(239, 246, 255)",
-    "6,37,75"
    ],
    "button.row": [
     5.43,
@@ -20554,9 +20560,9 @@
    "summary": "13px",
    "h1": "30px",
    "small": "14px",
+   "select.row": "15px",
    "button.plain.row": "15px",
    "h2.top": "20px",
-   "select.row": "15px",
    "button.row": "15px",
    "strong.ok.sim-state": "15px",
    "span.warn.sim-state": "15px",
@@ -20590,7 +20596,7 @@
   "width": 1093,
   "height": 614,
   "file": "wallet/account-1093.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2041,
   "headings": [
    "模拟账户",
@@ -20846,7 +20852,7 @@
   "width": 390,
   "height": 844,
   "file": "wallet/account-390.png",
-  "ms": 1136,
+  "ms": 1115,
   "chars": 2007,
   "headings": [
    "模拟账户",
@@ -21085,7 +21091,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/signals-1920.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -21245,7 +21251,7 @@
   "width": 1680,
   "height": 945,
   "file": "wallet/signals-1680.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -21405,7 +21411,7 @@
   "width": 1600,
   "height": 900,
   "file": "wallet/signals-1600.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -21565,7 +21571,7 @@
   "width": 1440,
   "height": 900,
   "file": "wallet/signals-1440.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -21725,7 +21731,7 @@
   "width": 1366,
   "height": 768,
   "file": "wallet/signals-1366.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -21885,7 +21891,7 @@
   "width": 2560,
   "height": 1440,
   "file": "wallet/signals-2560.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -22045,7 +22051,7 @@
   "width": 1093,
   "height": 614,
   "file": "wallet/signals-1093.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 999,
   "headings": [
    "信号与委托",
@@ -22205,7 +22211,7 @@
   "width": 390,
   "height": 844,
   "file": "wallet/signals-390.png",
-  "ms": 1117,
+  "ms": 1116,
   "chars": 965,
   "headings": [
    "信号与委托",
@@ -22348,7 +22354,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/journal-1920.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -22515,7 +22521,7 @@
   "width": 1680,
   "height": 945,
   "file": "wallet/journal-1680.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -22682,7 +22688,7 @@
   "width": 1600,
   "height": 900,
   "file": "wallet/journal-1600.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -22849,7 +22855,7 @@
   "width": 1440,
   "height": 900,
   "file": "wallet/journal-1440.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -23016,7 +23022,7 @@
   "width": 1366,
   "height": 768,
   "file": "wallet/journal-1366.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -23183,7 +23189,7 @@
   "width": 2560,
   "height": 1440,
   "file": "wallet/journal-2560.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -23350,7 +23356,7 @@
   "width": 1093,
   "height": 614,
   "file": "wallet/journal-1093.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2831,
   "headings": [
    "成交与对账",
@@ -23517,7 +23523,7 @@
   "width": 390,
   "height": 844,
   "file": "wallet/journal-390.png",
-  "ms": 1095,
+  "ms": 1101,
   "chars": 2797,
   "headings": [
    "成交与对账",
@@ -23667,7 +23673,7 @@
   "width": 1920,
   "height": 1080,
   "file": "wallet/risk-1920.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -23675,7 +23681,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -23839,7 +23845,7 @@
   "width": 1680,
   "height": 945,
   "file": "wallet/risk-1680.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -23847,7 +23853,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -24011,7 +24017,7 @@
   "width": 1600,
   "height": 900,
   "file": "wallet/risk-1600.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -24019,7 +24025,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -24183,7 +24189,7 @@
   "width": 1440,
   "height": 900,
   "file": "wallet/risk-1440.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -24191,7 +24197,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -24355,7 +24361,7 @@
   "width": 1366,
   "height": 768,
   "file": "wallet/risk-1366.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -24363,7 +24369,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -24527,7 +24533,7 @@
   "width": 2560,
   "height": 1440,
   "file": "wallet/risk-2560.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -24535,7 +24541,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -24699,7 +24705,7 @@
   "width": 1093,
   "height": 614,
   "file": "wallet/risk-1093.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1694,
   "headings": [
    "风险控制",
@@ -24707,7 +24713,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -24871,7 +24877,7 @@
   "width": 390,
   "height": 844,
   "file": "wallet/risk-390.png",
-  "ms": 1103,
+  "ms": 1116,
   "chars": 1660,
   "headings": [
    "风险控制",
@@ -24879,7 +24885,7 @@
    "收益质量与交易成本",
    "预测到期与研究反馈",
    "运行监控与最近决策",
-   "当前服务性能 · 进程运行 115 秒",
+   "当前服务性能 · 进程运行 210 秒",
    "全局风险与实验账户",
    "全局风险",
    "所选实验账户",
@@ -25026,7 +25032,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/runtime-1920.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -25201,7 +25207,7 @@
   "width": 1680,
   "height": 945,
   "file": "panel/runtime-1680.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -25376,7 +25382,7 @@
   "width": 1600,
   "height": 900,
   "file": "panel/runtime-1600.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -25551,7 +25557,7 @@
   "width": 1440,
   "height": 900,
   "file": "panel/runtime-1440.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -25726,7 +25732,7 @@
   "width": 1366,
   "height": 768,
   "file": "panel/runtime-1366.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -25901,7 +25907,7 @@
   "width": 2560,
   "height": 1440,
   "file": "panel/runtime-2560.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 753,
   "headings": [
    "控制面板"
@@ -26076,7 +26082,7 @@
   "width": 1093,
   "height": 614,
   "file": "panel/runtime-1093.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 738,
   "headings": [
    "控制面板"
@@ -26251,7 +26257,7 @@
   "width": 390,
   "height": 844,
   "file": "panel/runtime-390.png",
-  "ms": 1137,
+  "ms": 1112,
   "chars": 722,
   "headings": [
    "控制面板"
@@ -26409,7 +26415,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/resources-1920.png",
-  "ms": 1118,
+  "ms": 1098,
   "chars": 7720,
   "headings": [
    "任务与资源",
@@ -26600,7 +26606,7 @@
   "width": 1680,
   "height": 945,
   "file": "panel/resources-1680.png",
-  "ms": 1118,
+  "ms": 1098,
   "chars": 7720,
   "headings": [
    "任务与资源",
@@ -26791,7 +26797,7 @@
   "width": 1600,
   "height": 900,
   "file": "panel/resources-1600.png",
-  "ms": 1118,
+  "ms": 1098,
   "chars": 7720,
   "headings": [
    "任务与资源",
@@ -26982,7 +26988,7 @@
   "width": 1440,
   "height": 900,
   "file": "panel/resources-1440.png",
-  "ms": 1118,
+  "ms": 1098,
   "chars": 7720,
   "headings": [
    "任务与资源",
@@ -27173,8 +27179,8 @@
   "width": 1366,
   "height": 768,
   "file": "panel/resources-1366.png",
-  "ms": 1118,
-  "chars": 7720,
+  "ms": 1098,
+  "chars": 7719,
   "headings": [
    "任务与资源",
    "双 Agent 自主迭代",
@@ -27364,8 +27370,8 @@
   "width": 2560,
   "height": 1440,
   "file": "panel/resources-2560.png",
-  "ms": 1118,
-  "chars": 7720,
+  "ms": 1098,
+  "chars": 7719,
   "headings": [
    "任务与资源",
    "双 Agent 自主迭代",
@@ -27555,8 +27561,8 @@
   "width": 1093,
   "height": 614,
   "file": "panel/resources-1093.png",
-  "ms": 1118,
-  "chars": 7720,
+  "ms": 1098,
+  "chars": 7719,
   "headings": [
    "任务与资源",
    "双 Agent 自主迭代",
@@ -27746,8 +27752,8 @@
   "width": 390,
   "height": 844,
   "file": "panel/resources-390.png",
-  "ms": 1118,
-  "chars": 7682,
+  "ms": 1098,
+  "chars": 7681,
   "headings": [
    "任务与资源",
    "双 Agent 自主迭代",
@@ -27920,7 +27926,7 @@
   "width": 1920,
   "height": 1080,
   "file": "panel/settings-1920.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28037,7 +28043,7 @@
   "width": 1680,
   "height": 945,
   "file": "panel/settings-1680.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28154,7 +28160,7 @@
   "width": 1600,
   "height": 900,
   "file": "panel/settings-1600.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28271,7 +28277,7 @@
   "width": 1440,
   "height": 900,
   "file": "panel/settings-1440.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28388,7 +28394,7 @@
   "width": 1366,
   "height": 768,
   "file": "panel/settings-1366.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28505,7 +28511,7 @@
   "width": 2560,
   "height": 1440,
   "file": "panel/settings-2560.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28622,7 +28628,7 @@
   "width": 1093,
   "height": 614,
   "file": "panel/settings-1093.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 584,
   "headings": [
    "系统设置与运维",
@@ -28739,7 +28745,7 @@
   "width": 390,
   "height": 844,
   "file": "panel/settings-390.png",
-  "ms": 1093,
+  "ms": 1098,
   "chars": 546,
   "headings": [
    "系统设置与运维",
@@ -28839,7 +28845,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-history-1920.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -29028,7 +29034,7 @@
   "width": 1680,
   "height": 945,
   "file": "data/prices-tab-history-1680.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -29217,7 +29223,7 @@
   "width": 1600,
   "height": 900,
   "file": "data/prices-tab-history-1600.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -29406,7 +29412,7 @@
   "width": 1440,
   "height": 900,
   "file": "data/prices-tab-history-1440.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -29595,7 +29601,7 @@
   "width": 1366,
   "height": 768,
   "file": "data/prices-tab-history-1366.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -29784,7 +29790,7 @@
   "width": 2560,
   "height": 1440,
   "file": "data/prices-tab-history-2560.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -29973,7 +29979,7 @@
   "width": 1093,
   "height": 614,
   "file": "data/prices-tab-history-1093.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6094,
   "headings": [
    "行情与事件",
@@ -30162,7 +30168,7 @@
   "width": 390,
   "height": 844,
   "file": "data/prices-tab-history-390.png",
-  "ms": 660,
+  "ms": 648,
   "chars": 6078,
   "headings": [
    "行情与事件",
@@ -30334,7 +30340,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/prices-tab-chart-1920.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -30535,7 +30541,7 @@
   "width": 1680,
   "height": 945,
   "file": "data/prices-tab-chart-1680.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -30736,7 +30742,7 @@
   "width": 1600,
   "height": 900,
   "file": "data/prices-tab-chart-1600.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -30937,7 +30943,7 @@
   "width": 1440,
   "height": 900,
   "file": "data/prices-tab-chart-1440.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -31138,7 +31144,7 @@
   "width": 1366,
   "height": 768,
   "file": "data/prices-tab-chart-1366.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -31339,7 +31345,7 @@
   "width": 2560,
   "height": 1440,
   "file": "data/prices-tab-chart-2560.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -31540,7 +31546,7 @@
   "width": 1093,
   "height": 614,
   "file": "data/prices-tab-chart-1093.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6244,
   "headings": [
    "行情与事件",
@@ -31741,7 +31747,7 @@
   "width": 390,
   "height": 844,
   "file": "data/prices-tab-chart-390.png",
-  "ms": 682,
+  "ms": 685,
   "chars": 6228,
   "headings": [
    "行情与事件",
@@ -31925,7 +31931,7 @@
   "width": 1920,
   "height": 1080,
   "file": "data/sources-tab-tasks-1920.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32066,7 +32072,7 @@
   "width": 1680,
   "height": 945,
   "file": "data/sources-tab-tasks-1680.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32207,7 +32213,7 @@
   "width": 1600,
   "height": 900,
   "file": "data/sources-tab-tasks-1600.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32348,7 +32354,7 @@
   "width": 1440,
   "height": 900,
   "file": "data/sources-tab-tasks-1440.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32489,7 +32495,7 @@
   "width": 1366,
   "height": 768,
   "file": "data/sources-tab-tasks-1366.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32630,7 +32636,7 @@
   "width": 2560,
   "height": 1440,
   "file": "data/sources-tab-tasks-2560.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32771,7 +32777,7 @@
   "width": 1093,
   "height": 614,
   "file": "data/sources-tab-tasks-1093.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2869,
   "headings": [
    "数据源与采集",
@@ -32912,7 +32918,7 @@
   "width": 390,
   "height": 844,
   "file": "data/sources-tab-tasks-390.png",
-  "ms": 762,
+  "ms": 702,
   "chars": 2853,
   "headings": [
    "数据源与采集",
@@ -33036,7 +33042,7 @@
   "width": 1920,
   "height": 1080,
   "file": "model/model-center-tab-quality-1920.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -33195,7 +33201,7 @@
   "width": 1680,
   "height": 945,
   "file": "model/model-center-tab-quality-1680.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -33354,7 +33360,7 @@
   "width": 1600,
   "height": 900,
   "file": "model/model-center-tab-quality-1600.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -33513,7 +33519,7 @@
   "width": 1440,
   "height": 900,
   "file": "model/model-center-tab-quality-1440.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -33672,7 +33678,7 @@
   "width": 1366,
   "height": 768,
   "file": "model/model-center-tab-quality-1366.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -33831,7 +33837,7 @@
   "width": 2560,
   "height": 1440,
   "file": "model/model-center-tab-quality-2560.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -33990,7 +33996,7 @@
   "width": 1093,
   "height": 614,
   "file": "model/model-center-tab-quality-1093.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 792,
   "headings": [
    "实验评估",
@@ -34149,7 +34155,7 @@
   "width": 390,
   "height": 844,
   "file": "model/model-center-tab-quality-390.png",
-  "ms": 662,
+  "ms": 693,
   "chars": 764,
   "headings": [
    "实验评估",
