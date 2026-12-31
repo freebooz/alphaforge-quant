@@ -25,6 +25,7 @@ indexes = {
     "932000": 2000,
     "000016": 50,
     "000510": 500,
+    "000688": 50,
 }
 
 
@@ -282,7 +283,21 @@ def statements():
     cn_capital.run(first=day.year - 1)
     cn_publish.batch("statements")
     cn_publish.batch("capital")
+    import cn_industry
+    cn_industry.refresh()
     cn_publish.publish_build()
+    subprocess.run(["docker","compose","exec","-T","api","python","-c","from afq.cn_snapshot import publish;publish()"],check=True)
+
+
+def research_close():
+    import cn_session
+    import cn_free_panel
+    if str(pd.Timestamp.now(tz="Asia/Shanghai").date())!=latest:
+        return
+    stocks=cn_session.listing()
+    cn_session.close(stocks)
+    cn_session.history(stocks)
+    cn_free_panel.publish()
 
 
 def run(refresh=True):
@@ -297,6 +312,7 @@ def run(refresh=True):
             events,
             fill_gaps,
             statements,
+            research_close,
         ):
             try:
                 task()

@@ -69,7 +69,9 @@ def summary():
         examples = jobs.sql(db, f"""SELECT symbol FROM {table} WHERE market=?
             ORDER BY CASE symbol WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END,
             last_day DESC,priced_days DESC,symbol LIMIT 3""", (market, *preferred[market]))
-        return dict(market=market, symbols=row["symbols"], bars=int(row["bars"]),
+        feeds = [dict(f) for f in jobs.sql(db, """SELECT symbol,checked,note
+                 FROM ws_feeds WHERE market=? AND enabled=1 ORDER BY symbol""", (market,))]
+        return dict(market=market, symbols=row["symbols"], bars=int(row["bars"]),feeds=feeds,
                     first_day=row["first_day"], last_day=row["last_day"],
                     examples=[r["symbol"] for r in examples], **formal)
 

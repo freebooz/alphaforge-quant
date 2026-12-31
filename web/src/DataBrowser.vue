@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import {useMarket} from "./marketContext"
+import {useMarket,coverageKey} from "./marketContext"
 const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
-import {computed,ref,watch,onBeforeUnmount} from 'vue'
+import {inject,computed,ref,watch,onBeforeUnmount} from 'vue'
 import type {Api,Snapshot} from './research'
 import {dataLink,library,params,saveQuery} from './dataNav'
 import BrowseGrid from './BrowseGrid.vue'
@@ -58,7 +58,13 @@ const link=(s:string)=>dataLink(props.asof?'snapshots':'browser',props.asof?'aso
 const item=(s:string)=>({label:title(s)+(at.value?' · '+at.value:''),link:link(s)})
 const tab=computed(()=>props.ingest||props.asof?'all':props.tab)
 const saved=computed(()=>tab.value==='stars'?stars.value:recent.value)
-const cat=computed<Row[]>(()=>parts.value.filter(m=>tab.value==='all'||category(m)===tab.value).map(m=>({...m,name:title(m.stream),committed:m.committed?.replace('T',' ').slice(0,19),first:m.first?.slice(0,10),last:m.last?.slice(0,10)})))
+const shared=inject(coverageKey,undefined)
+const sharedRows=computed<Row[]>(()=>{
+ const info=shared?.value
+ if(!info?.bars||info.market!==marketInfo.code||at.value||props.asof||props.ingest||!['all','quotes'].includes(tab.value))return []
+ return [{name:marketInfo.label+'共享日线',stream:'shared/'+info.market,provider:'市场共享库',rows:info.bars,first:info.first_day,last:info.last_day,shared:true}]
+})
+const cat=computed<Row[]>(()=>[...sharedRows.value,...parts.value.filter(m=>tab.value==='all'||category(m)===tab.value).map(m=>({...m,name:title(m.stream),committed:m.committed?.replace('T',' ').slice(0,19),first:m.first?.slice(0,10),last:m.last?.slice(0,10)}))])
 const filtered=computed(()=>cat.value.filter(m=>[m.name,m.stream,m.provider].join(' ').toLowerCase().includes(text.value.trim().toLowerCase())))
 const key=computed(()=>at.value?new Date(at.value).toISOString():'')
 const edited=ref(false)
@@ -124,7 +130,7 @@ onKpi(['data'],()=>{if(props.ingest&&!busy.value&&!at.value)return load()})
    <button :disabled="busy">按时点查询</button><button type="button" class="plain" @click="at='';apply()">最新</button>
    <button v-if="!edited&&(text||stream||at)" type="button" class="link" @click="star(stream?item(stream):{label:'目录 · '+(text||at),link:locationHash()})">收藏查询</button>
   </form>
-  <small>按本机时间选择可见时点，入库时间为 UTC。每个数据流展示当时可见的最新版本，来源之间可能存在重叠。</small>
+  <small>按本机时间选择可见时点，入库时间为 UTC。共享日线只展示最新数据，不参与历史时点回放。每个数据流展示当时可见的最新版本，来源之间可能存在重叠。</small>
   <div v-if="!stream&&!asof&&!ingest&&!at" class="row">
    <a v-if="['all','quotes'].includes(tab)" href="#/market" class="link">{{marketInfo.label}}证券目录 ›</a>
    <a v-if="['all','quotes'].includes(tab)" href="#/snapshots" class="link">研究快照 · {{list.length}} 份 ›</a>
@@ -162,8 +168,8 @@ onKpi(['data'],()=>{if(props.ingest&&!busy.value&&!at.value)return load()})
    <BrowseGrid :rows="result" compact :custom="scope+'.'+stream" :remote="sort" :sortable="sortable" multi @order="order"/>
   </template>
   <BrowseGrid v-else compact :rows="filtered" :fields="{name:'数据集',stream:'代码',provider:'来源',revision:'版本',rows:'记录数',first:'最早日期',last:'最新日期',committed:'入库时间 UTC',fav:'收藏'}">
-   <template #name="{row}"><a class="link db-clip" :title="row.name" :href="row.stream==='archive'?dataLink('market','us',{at}):link(row.stream)">{{row.name}}</a></template>
-   <template #fav="{row}"><button class="link" @click="star(row.stream==='archive'?{label:row.name,link:dataLink('market','us',{at})}:item(row.stream))">{{stars.some(v=>v.link===(row.stream==='archive'?dataLink('market','us',{at}):link(row.stream)))?'★ 已收藏':'☆ 收藏'}}</button></template>
+   <template #name="{row}"><a v-if="row.shared" class="link" href="#/market?tab=shared">{{row.name}}</a><a v-else class="link db-clip" :title="row.name" :href="row.stream==='archive'?dataLink('market','us',{at}):link(row.stream)">{{row.name}}</a></template>
+   <template #fav="{row}"><a v-if="row.shared" class="link" href="#/prices?tab=history&amp;snapshot=shared">查看行情</a><button v-else class="link" @click="star(row.stream==='archive'?{label:row.name,link:dataLink('market','us',{at})}:item(row.stream))">{{stars.some(v=>v.link===(row.stream==='archive'?dataLink('market','us',{at}):link(row.stream)))?'★ 已收藏':'☆ 收藏'}}</button></template>
   </BrowseGrid>
  </template>
  <small v-if="warning">{{warning}}</small>

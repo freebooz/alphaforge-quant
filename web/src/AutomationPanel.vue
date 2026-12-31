@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useMarket} from "./marketContext"
+const settlement=useMarket()
 import MarketBacklog from './MarketBacklog.vue'
 import type {Backlog} from './modelMetrics'
 
@@ -378,7 +380,7 @@ onKpi(['training', 'evolution'],()=>{if(!busy.value)return run()})
             </table>
           </div>
           <p>
-            模拟净值 {{ (account.nav_cents / 100).toFixed(2) }} 美元 · 已核验
+            模拟净值 {{ (account.nav_cents / 100).toFixed(2) }} {{settlement.currency}} · 已核验
             {{ account.matured }} 条 · 待到期 {{ account.pending }} 条 ·
             连续合格影子观察 {{ account.qualified_days }} 天
           </p>
@@ -388,8 +390,7 @@ onKpi(['training', 'evolution'],()=>{if(!busy.value)return run()})
               event.quantity
                 ? event.quantity +
                   " 股，成交价 " +
-                  ((event.price_cents || 0) / 100).toFixed(2) +
-                  " 美元"
+                  (event.price_cents == null ? "待核验" : (event.price_cents / 100).toFixed(2)+" "+settlement.currency)
                 : event.reason
             }}
           </p>

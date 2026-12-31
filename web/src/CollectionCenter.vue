@@ -104,7 +104,7 @@ onUnmounted(()=>{active=false;request?.abort();listing?.abort();inspection?.abor
  <MarketInventory v-else-if="operation==='gaps'" tab="gaps" :api="api" :editable="editable" control-panel/>
  <DataStatus v-else-if="operation==='tasks'" page="sources" tab="tasks" :api="api" :editable="editable" control-panel/>
  <template v-else-if="operation==='dataset'">
-  <form v-if="editable&&state.roots.archive" class="row" @submit.prevent="dataset"><label>研究起点 <input v-model="start" type="date" required/></label><button :disabled="busy||names().length<3">校验关注列表并生成研究快照</button><small>3 至 31 只股票，自动加入 SPY。仅历史研究，不计影子日。</small></form><p v-if="note">{{note}}</p>
+  <form v-if="editable&&state.roots.archive" class="row" @submit.prevent="dataset"><label>研究起点 <input v-model="start" type="date" required/></label><button :disabled="busy||names().length<3">校验关注列表并生成研究快照</button><small>3 至 31 只股票，基准以归档规则为准。仅历史研究，不计影子日。</small></form><p v-if="note">{{note}}</p>
   <small v-if="!state.roots.archive">等待归档版本就绪</small>
  </template>
 </template>

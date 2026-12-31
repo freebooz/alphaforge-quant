@@ -128,6 +128,8 @@ def inputs(data, plan=None):
             extra=cn_matrix.tensor(panel,plan["cn_factors"],active)
         x=np.concatenate([x,extra],axis=2)
         names=[*names,*["cn_"+n for n in plan["cn_factors"]]]
+        if plan.get("cn_bundle"):
+            names.extend("observed_cn_"+n for n in plan["cn_factors"])
     if plan["version"] == V5:
         from .model_temporal import multiscale
 

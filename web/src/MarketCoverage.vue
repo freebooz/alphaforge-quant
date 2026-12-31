@@ -1,21 +1,23 @@
 <script setup lang="ts">
-import {onMounted,onBeforeUnmount,ref} from 'vue'
+import {inject,onMounted,onBeforeUnmount,ref} from 'vue'
 import type {Api} from './research'
-import {useMarket,type Coverage} from './marketContext'
+import {useMarket,type Coverage,coverageKey} from './marketContext'
 
 const props=defineProps<{api:Api}>()
 const market=useMarket()
-const data=ref<Coverage>(),failure=ref('')
+const data=inject(coverageKey)!,failure=ref('')
 const controller=new AbortController()
 let timer:ReturnType<typeof setTimeout>
 async function refresh(){
  clearTimeout(timer)
  try{
   const next=await props.api<Coverage>('center/shared',{signal:controller.signal})
+  if(controller.signal.aborted)return
   if(next.market!==market.code)throw Error('市场数据与当前工作空间不匹配')
   data.value=next
   failure.value=''
  }catch(e){
+  if(controller.signal.aborted)return
   data.value=undefined
   failure.value=e instanceof Error?e.message:'无法读取行情'
  }finally{
@@ -23,7 +25,7 @@ async function refresh(){
  }
 }
 onMounted(refresh)
-onBeforeUnmount(()=>{controller.abort();clearTimeout(timer)})
+onBeforeUnmount(()=>{data.value=undefined;controller.abort();clearTimeout(timer)})
 </script>
 <template>
  <div class="market-coverage" aria-label="当前市场数据范围">
@@ -34,7 +36,11 @@ onBeforeUnmount(()=>{controller.abort();clearTimeout(timer)})
     <a :href="'#/prices?tab=history&snapshot=shared&symbol='+encodeURIComponent(data.examples[0])">{{data.bars.toLocaleString()}} 条</a>
     <span>{{data.first_day}} 至 {{data.last_day}}</span>
    </template>
-   <a v-else href="#/sources">尚未接入共享日线 · 查看数据源</a>
+   <template v-else>
+    <a href="#/sources">尚未接入共享日线 · 查看数据源</a>
+    <span v-if="!data.feeds.length">没有启用的共享行情订阅</span>
+    <span v-else>{{data.feeds.length}} 个订阅 · {{[...new Set(data.feeds.map(f=>f.note||'等待首次采集'))].join('、')}}</span>
+   </template>
    <span>分区登记 {{data.partitions.toLocaleString()}} 条</span>
    <span>正式归档 {{data.archives.toLocaleString()}} 版</span>
    <span v-if="data.bars&&!data.archives">共享行情可查询，研究需另行核验</span>

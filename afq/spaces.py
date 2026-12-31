@@ -335,12 +335,13 @@ def summary(market: str, symbol: str = "", uid=Actor):
     with scoped(uid, market) as (db, key, space, _):
         if not space:
             raise HTTPException(409, "请先进入市场")
+        from .shared_catalog import source
         quotes = [
             dict(r)
             for r in sql(
                 db,
-                """SELECT symbol,MAX(day) AS day,COUNT(*) AS bars
-            FROM ws_prices WHERE market=? GROUP BY symbol ORDER BY symbol""",
+                f"""SELECT symbol,last_day AS day,priced_days AS bars
+            FROM {source(db)} WHERE market=? ORDER BY symbol""",
                 (market,),
             )
         ]

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { useMarket } from "./marketContext"
+import { useMarket,coverageKey,type Coverage } from "./marketContext"
 const marketInfo=useMarket()
 import { provideNumbers, timeNo } from "./display"
-import {defineAsyncComponent,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
+import {provide,defineAsyncComponent,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
 import MarketCoverage from "./MarketCoverage.vue"
 import CenterActivity from './CenterActivity.vue'
 import {changes,useActivity} from './workspaceActivity'
@@ -106,6 +106,7 @@ const link=(id:Page)=>"#/"+id
 const runtimeBar=ref<InstanceType<typeof RuntimeControl>>()
 const trading=ref<Trading>()
 const panelSection=ref('')
+provide(coverageKey,ref<Coverage>())
 const scopedMarket=props.token.startsWith('room.')
 const pageTabs=computed(()=>{
  const tabs={...sections[page.value]}

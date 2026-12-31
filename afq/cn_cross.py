@@ -16,7 +16,7 @@ class Check(BaseModel):
     model_config = ConfigDict(extra="forbid")
     names: list[str] = Field(min_length=1, max_length=6)
     source: Literal["mit", "shared", "free"] = "mit"
-    mode: Literal["none","industry","size","both"]="none"
+    mode: Literal["none", "industry", "size", "both"] = "none"
     days: int = Field(default=20, ge=5, le=60)
 
 
@@ -56,8 +56,8 @@ def read_panel(con, root, body):
     if body.source == "shared":
         center_rights.require(["tdx_cn"], "factor", "validation")
     # Revisions are immutable. Pick precisely one release per source/day/symbol.
-    if body.source=="free":
-        files=[str(root/"research-current.parquet")]
+    if body.source == "free":
+        files = [str(root / "research-current.parquet")]
     elif body.source == "mit":
         with jobs.connect() as db:
             row = jobs.sql(
@@ -141,8 +141,13 @@ def supplement(con, root, p, names):
         | set(matrix.GROUPS["Liquidity"]) - {"amount_ma_20d"}
     ):
         frame = con.execute(
-            "SELECT * FROM read_parquet(?) WHERE date BETWEEN ? AND ?",
-            [str(root / "valuation-3a98b9915419.parquet"), c.index[0], c.index[-1]],
+            "SELECT * FROM read_parquet(?) WHERE date BETWEEN ? AND ? AND stock_code IN (SELECT unnest(?))",
+            [
+                str(root / "valuation-3a98b9915419.parquet"),
+                c.index[0],
+                c.index[-1],
+                list(c.columns),
+            ],
         ).df()
         for key in ["turn", "pe_ttm", "pb_mrq", "ps_ttm", "circ_mv"]:
             p[key] = align(frame, key)
@@ -177,6 +182,7 @@ def supplement(con, root, p, names):
             p[k] = p.get(k, c * sh).fillna(c * sh)
     if keys.intersection(accounts.ACCOUNT):
         frame = pd.read_parquet(root / "accounting-current.parquet")
+        frame = frame[frame.symbol.isin(c.columns)]
         for key in keys.intersection(accounts.ACCOUNT):
             p[key] = accounts.panel(key, frame, c, p.get("mv"))
 
@@ -194,9 +200,13 @@ def evaluate(body):
             root = jobs.data_root() / "shared" / "CN"
             p = read_panel(con, root, body)
             from . import cn_snapshot
-            revision=cn_snapshot.latest()
-            if not revision:raise ValueError("多源快照未发布")
-            sector,cap=cn_snapshot.inputs(p,body.names,cn_snapshot.Frozen(revision),body.mode)
+
+            revision = cn_snapshot.latest()
+            if not revision:
+                raise ValueError("多源快照未发布")
+            sector, cap = cn_snapshot.inputs(
+                p, body.names, cn_snapshot.Frozen(revision), body.mode
+            )
             c = p["close"]
             y = (c.shift(-1) / c - 1).iloc[-body.days - 1 : -1]
             results = []
@@ -206,12 +216,23 @@ def evaluate(body):
                     .where(c.notna())
                     .reindex(y.index)
                 )
-                raw=stats(x,y)
-                neutral=cn_snapshot.residual(x,sector.reindex_like(x) if sector is not None else None,cap.reindex_like(x) if cap is not None else None)
-                results.append(dict(name=name,raw=raw, **stats(neutral, y)))
+                raw = stats(x, y)
+                neutral = cn_snapshot.residual(
+                    x,
+                    sector.reindex_like(x) if sector is not None else None,
+                    cap.reindex_like(x) if cap is not None else None,
+                )
+                results.append(dict(name=name, raw=raw, **stats(neutral, y)))
             return dict(
-                items=results,revision=revision,mode=body.mode,
-                venues={k:int(c.iloc[-1].loc[c.columns.str.startswith(prefix)].notna().sum()) for k,prefix in [("SH","6"),("SZ",("0","3")),("BJ","920")]},
+                items=results,
+                revision=revision,
+                mode=body.mode,
+                venues={
+                    k: int(
+                        c.iloc[-1].loc[c.columns.str.startswith(prefix)].notna().sum()
+                    )
+                    for k, prefix in [("SH", "6"), ("SZ", ("0", "3")), ("BJ", "920")]
+                },
                 source=body.source,
                 universe=int(c.tail(body.days + 1).notna().any().sum()),
                 end=str(c.index[-1].date()),

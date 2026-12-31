@@ -109,3 +109,60 @@ def test_issuer_disclosure_visibility():
     assert result.iloc[0].isna().all()
     assert result.iloc[3].tolist() == [1.0, 2.0]
     assert result.iloc[4].tolist() == [3.0, 2.0]
+
+
+def test_bundle_pinning_and_room_access(tmp_path, monkeypatch):
+    from afq import jobs, cn_snapshot as s, cn_lab
+
+    monkeypatch.setattr(jobs, "ROOT", tmp_path)
+    monkeypatch.delenv("AFQ_DB_HOST", raising=False)
+    jobs.migrate()
+    s.root().mkdir(parents=True, exist_ok=True)
+    for fname in s.FILES:
+        (s.root() / fname).write_bytes(fname.encode())
+    rev = s.publish()
+    with rooms.activate(rooms.Room("owner", "CN")):
+        cn_lab.profile(cn_lab.Binding(names=sorted(cm.ALL), mode="both"))
+        plan = learning.recipe(network="gru", **s.settings())
+        assert len(plan["cn_factors"]) == 202
+        bundle = plan["cn_bundle"]
+        assert bundle == dict(workspace="room_owner_cn", mode="both", revision=rev)
+    for room in (rooms.Room("a" * 32, "CN"), rooms.Room("owner", "HK")):
+        with rooms.activate(room):
+            assert s.settings() == {}
+            with pytest.raises(ValueError):
+                s.tensor({}, [], None, bundle)
+    tmp = tmp_path / "new"
+    tmp.write_bytes(b"new")
+    tmp.replace(s.root() / s.FILES[0])
+    assert s.publish() != rev
+    old = s.Frozen(rev) / s.FILES[0]
+    assert old.read_bytes() == s.FILES[0].encode()
+    old.write_bytes(b"changed")
+    with pytest.raises(ValueError):
+        s.Frozen(rev) / s.FILES[0]
+
+
+def test_sector_visibility_and_neutrality(tmp_path):
+    from afq import cn_snapshot as s
+
+    cols = list("abcdefg")
+    pd.DataFrame(
+        dict(symbol=cols, pub=["2024-01-02"] * 7, industry=list("aaabbbc"))
+    ).to_parquet(tmp_path / "industry-current.parquet")
+    x = pd.DataFrame(
+        [[1, 6, 8, 9, 3, 2, 1]] * 3,
+        columns=cols,
+        index=pd.to_datetime(["2024-01-02", "2024-01-03", "2026-01-01"]),
+    )
+    g = s.industry(tmp_path, x)
+    assert g.notna().sum(axis=1).tolist() == [0, 7, 0]
+    cap = pd.DataFrame([np.arange(1, 8)] * 3, index=x.index, columns=x.columns)
+    y = s.residual(x, g, cap).iloc[1]
+    assert np.isnan(y.iloc[-1])
+    np.testing.assert_allclose(
+        [y.iloc[:3].sum(), y.iloc[3:6].sum(), (y * np.log(cap.iloc[1])).sum()],
+        0,
+        atol=1e-10,
+    )
+    assert y.std() > 0

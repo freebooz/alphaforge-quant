@@ -132,5 +132,18 @@ def build():
 
 def publish_build():
     build()
-    for part in ("capital", "accounting"):
+    daily = m.root / "daily.parquet"
+    meta = json.loads((m.root / "source.json").read_text())
+    if m.sha(daily) != next(
+        f["lfs"]["oid"] for f in meta["files"] if f["path"] == "base/daily.parquet"
+    ):
+        raise ValueError("daily checksum")
+    with m.duckdb.connect(config={"threads": 3}) as db:
+        db.execute(
+            "copy (select stock_code as symbol,date::date as day,round(close,2) as close,amount as turnover from read_parquet(?) where amount>0 and isfinite(amount) and close>0) to '"
+            + (m.root / "amount.parquet").as_posix()
+            + "' (format parquet,compression zstd)",
+            [str(daily)],
+        )
+    for part in ("capital", "accounting", "amount", "industry"):
         m.publish_archive(m.root / (part + ".parquet"), "current", part)

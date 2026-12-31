@@ -56,7 +56,7 @@ async function load(initial=false){
    const scope=await props.api<Coverage>('center/shared',{signal:req.signal})
    if(req.signal.aborted)return
    if(scope.market!==context.code)throw Error('当前市场已切换，请重新选择行情。')
-   if(!scope.bars)throw Error(context.label+'尚未接入共享日线。')
+   if(!scope.bars)throw Error(context.label+'尚未接入共享日线，请查看当前市场的采集状态。')
    if(initial&&!q.has('symbol'))symbol.value=scope.examples[0]
    if(isCompare&&!compare.value){
     compare.value=scope.examples.find(s=>s!==symbol.value)||''
