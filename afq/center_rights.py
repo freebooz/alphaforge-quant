@@ -23,6 +23,11 @@ USES = (
     "risk",
 )
 CAPABILITIES = {
+    "dojo_kline": ("bars", "actions"),
+    "monthly_index": ("securities",),
+    "baostock_cn": ("bars", "actions"),
+    "qlib_csi300": ("securities",),
+    "sp500_components": ("securities",),
     "hk_daily_v1": ("bars",),
     "ellendan_cn": ("bars",),
     "tdx_cn": ("bars",),
@@ -57,6 +62,26 @@ CAPABILITIES = {
 # Fixed routes with express reuse terms. This never grants rights to another vendor.
 PUBLIC = {
     # Fixed historical editions only. No authority over live subscriptions.
+    "dojo_kline": (
+        "https://huggingface.co/datasets/AlphaDojo/dojo_stock_kline/tree/7cdf5755a23c12e18919151dee7195751c86ddba",
+        ("free", "automated", "local", "retention"),
+    ),
+    "monthly_index": (
+        "https://github.com/yfiua/index-constituents/tree/7728b05d34af2e1a59b85777e284387403845dbd",
+        ("free", "automated", "local", "retention"),
+    ),
+    "baostock_cn": (
+        "https://www.baostock.com/mainContent?file=localdatafactorInfo.md",
+        ("free", "automated", "local", "retention", "factor", "training", "backtest", "validation"),
+    ),
+    "qlib_csi300": (
+        "https://huggingface.co/datasets/joshuaxql/qlib_data",
+        ("free", "automated", "local", "retention", "factor", "training", "backtest", "validation"),
+    ),
+    "sp500_components": (
+        "https://github.com/hanshof/sp500_constituents/tree/a91ef88fad5ace83bed1f3452f451247295bcd18",
+        ("free", "automated", "local", "retention"),
+    ),
     "hk_daily_v1": (
         "https://www.kaggle.com/datasets/eren2222/hongkong-daily-historical-stock-market-2000-2024/versions/1",
         ("free", "automated", "local", "retention", "factor", "training", "backtest", "validation"),
@@ -182,6 +207,8 @@ def check_manifest(meta, *purposes):
         archive(*purposes)
         known = True
     if isinstance(lineage, dict) and "center_sources" in lineage:
+        if lineage.get("historical_only") and {"paper", "risk"}.intersection(purposes):
+            raise ValueError("历史研究快照不能用于持续模拟或风控")
         require(lineage["center_sources"], *purposes)
         known = True
     if feed and "archive" not in feed:
@@ -210,6 +237,9 @@ def snapshot(meta, *purposes, root=None):
     seen = set()
     while True:
         check_manifest(meta, *purposes)
+        if "baostock_cn" in (meta.get("dataset") or {}).get("center_sources", []):
+            from .formal_cn import verify
+            verify(root, meta)
         if (
             meta.get("source", "").startswith("SP500-data")
             or "archive" in (meta.get("feed") or {})

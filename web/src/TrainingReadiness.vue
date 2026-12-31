@@ -10,7 +10,7 @@ import Grid from "./ProfitTable.vue"
 type Check={legacy_restriction?:string|null;sample?:{through:string;first_test:string;missing:number;labeled:number;positive:number|null};snapshot:string;end?:string;symbols?:number;days?:number;ready:boolean;reasons:string[]}
 type Result={backlog?:Backlog|null;input_restrictions?:Record<string,string|null>;disk_mb:number|null;gpu?:string;gpu_free_mb?:number;memory_mb?:number;budget_left:number;factors:number;version:string;as_of:string;ready:boolean;blockers:string[];snapshots:Check[];missing:boolean;next_day?:string;enabled:boolean;automatic_blockers:string[]}
 const props=defineProps<{api:Api;selected?:string;source?:'archive'|'lean';v5?:boolean}>()
-const state=ref<Result>(),error=ref(""),busy=ref(false)
+const state=ref<Result & {evidence?:string[]}>(),error=ref(""),busy=ref(false)
 const eligible=computed(()=>state.value?.snapshots.filter(s=>s.ready).length)
 const {snapshot,status}=useActivity()
 const resources=computed(()=>{
@@ -78,6 +78,7 @@ onKpi(['model_readiness'],refresh)
     <button class="link" :disabled="busy" @click="refresh">{{busy?'检查中…':'重新检查'}}</button>
    </div>
    <p v-if="state.blockers.length">阻塞原因 · {{state.blockers.join(' · ')}}</p>
+   <p v-for="line in state.evidence" :key="line">{{line}}</p>
    <p>{{state.version}} · 核对 {{state.factors}} 个因子绑定 · 剩余研究预算 {{state.budget_left}} 次 · {{resources?.gpu||'GPU 待核验'}} · 可用显存 {{resources?.vram??'—'}} MiB · 可用内存 {{resources?.memory??'—'}} MiB · 可用磁盘 {{resources?.disk??'—'}} MiB</p>
    <Grid :headers="['快照','截止日','证券数','交易日','预检','阻塞原因']" :rows="state.snapshots.map(s=>[s.snapshot,s.end??'—',s.symbols??'—',s.days??'—',s.ready?'通过':'受限',s.reasons.join('、')||'—'])"/>
    <p v-for="r in state.snapshots.filter(s=>s.sample)" :key="r.snapshot">{{r.snapshot}} · 训练前缀截至 {{r.sample?.through}} · 首折测试 {{r.sample?.first_test}} · 特征缺失 {{r.sample?.missing}} · 20 日成熟标签 {{r.sample?.labeled}} · 正收益占比 {{r.sample?.positive==null?'—':(r.sample.positive*100).toFixed(2)+'%'}}</p>

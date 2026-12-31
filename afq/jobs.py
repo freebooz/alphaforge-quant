@@ -393,7 +393,13 @@ def claim(job=None):
         audit(db, row["id"], "claim", token)
         from . import trials
 
-        params["trial"] = trials.begin(db, row["id"], token, row["params"])
+        try:
+            params["trial"] = trials.begin(db, row["id"], token, row["params"])
+        except trials.FrozenTrialMismatch as exc:
+            sql(db, """UPDATE jobs SET state='failed',owner=NULL,lease=0,note=?,updated_at=?
+                      WHERE id=? AND owner=?""", (str(exc), utc(), row["id"], token))
+            audit(db, row["id"], "registration-mismatch", str(exc))
+            return None
         return row["id"], token, params
 
 

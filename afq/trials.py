@@ -89,6 +89,10 @@ def submit(db, job_id, params):
     )
 
 
+class FrozenTrialMismatch(ValueError):
+    """An incompatible registration must not repeatedly crash the queue."""
+
+
 def begin(db, job, run, params):
     from .validation_protocol import specification
     submit(db, job, params)
@@ -96,10 +100,10 @@ def begin(db, job, run, params):
         db, "SELECT * FROM trial_registry WHERE job_id=?", (job,)
     ).fetchone()
     spec = json.loads(registered["specification"])
-    if spec.get("independent_validation") != specification() or spec["version"] != VERSION or spec["job_parameters_sha256"] != digest(
+    if spec.get("independent_validation") != specification(executing=True) or spec["version"] != VERSION or spec["job_parameters_sha256"] != digest(
         params.encode()
     ):
-        raise ValueError("试验参数与冻结登记不符")
+        raise FrozenTrialMismatch("试验参数与冻结登记不符")
     seq = jobs.sql(
         db,
         """INSERT INTO trial_counters VALUES(?,1)

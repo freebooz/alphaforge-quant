@@ -1,4 +1,12 @@
 services:
+  # CPU-side registration and verification describe the pinned training image.
+  # The worker always compares the frozen plan against its installed packages.
+  api:
+    environment:
+      AFQ_EXPECTED_WORKER_TORCH: 2.11.0+cu130
+  scheduler:
+    environment:
+      AFQ_EXPECTED_WORKER_TORCH: 2.11.0+cu130
   worker:
     build:
       context: .

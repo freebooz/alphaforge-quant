@@ -100,16 +100,24 @@ def input_restrictions():
 
 
 def inspect_training():
+    from .formal_evidence import notes
     from .model_runtime import live
     from . import learning
     state = live()
     rows = []
+    evidence = notes()
     for path in (jobs.data_root() / "snapshots").glob("*/manifest.json"):
         try:
             meta = data.load(path)
             if meta["snapshot"] != path.parent.name:
                 raise ValueError
-            rows.append(check_snapshot(jobs.data_root(), meta))
+            check = check_snapshot(jobs.data_root(), meta)
+            rows.append(check)
+            dataset=meta.get("dataset") or {}
+            if check["ready"] and dataset.get("historical_only") and room_context.get().market=="CN":
+                evidence.append(f"{meta['snapshot']} · 沪深 300 研究子集 · {meta['start']} 至 {meta['end']} · "
+                    f"{dataset['distributions']} 笔现金分配 · {dataset['changes']} 只股票发生调入或调出。"
+                    "按历史收盘时点假设回放，存在样本筛选偏差，仅限离线研究。")
         except (ValueError, AttributeError, TypeError, KeyError, OSError):
             rows.append(dict(snapshot=path.parent.name, ready=False, reasons=["快照清单无法核验"]))
     rows.sort(key=lambda r: r.get("end") or "", reverse=True)
@@ -143,7 +151,7 @@ def inspect_training():
         blockers.append(f"训练磁盘余量不足 {minimum} MiB")
     elif device.get("free_bytes") is not None and device["free_bytes"] < minimum * 1048576:
         blockers.append(f"训练进程磁盘余量不足 {minimum} MiB")
-    return dict(as_of=data.utc(), disk_mb=space, gpu=device.get("gpu_name"),
+    return dict(as_of=data.utc(), evidence=evidence, disk_mb=space, gpu=device.get("gpu_name"),
                 gpu_free_mb=device.get("gpu_free_mb"), memory_mb=device.get("memory_free_mb"),
                 budget_left=max(0, TRIAL_BUDGET-(row["attempts"] if row else 0)),
                 factors=len(plan["factors"]), version=plan["version"], ready=not blockers, blockers=blockers, snapshots=rows,

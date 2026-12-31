@@ -144,6 +144,8 @@ def start(snapshot_id, source, epochs, every, annual_cost_usd=None, network=None
     if os.getenv("AFQ_MODE", "paper") != "paper":
         raise ValueError("自动运行只支持本地模拟环境")
     bars, meta = reopen(jobs.data_root(), snapshot_id)
+    if (meta.get("dataset") or {}).get("historical_only"):
+        raise ValueError("离线研究快照不支持持续模拟")
     data = validate(bars)
     axis = symbol_axis(data.symbol.unique())
     last = str(data.date.max().date())

@@ -58,7 +58,21 @@ def environment():
     )
 
 
-def specification():
+def training_environment(*, executing=False):
+    """Pin the target worker build on CPU control services, never at execution."""
+    local = environment()
+    expected = os.getenv("AFQ_EXPECTED_WORKER_TORCH")
+    if executing or not expected:
+        return local
+    installed = local["packages"]["torch"]
+    if expected == installed:
+        return local
+    if not installed.endswith("+cpu") or expected != installed.removesuffix("+cpu") + "+cu130":
+        raise ValueError("训练镜像与登记服务的 PyTorch 版本不兼容")
+    return {**local, "packages": {**local["packages"], "torch": expected}}
+
+
+def specification(*, executing=False):
     from .profit_watch import LIMITED_WEIGHT
 
     root = Path(__file__).parent
@@ -107,7 +121,7 @@ def specification():
                 (root / (s + ".py")).read_bytes().replace(b"\r\n", b"\n") for s in files
             )
         ),
-        runtime=environment(),
+        runtime=training_environment(executing=executing),
         stages=list(STAGES),
         limited_weight=LIMITED_WEIGHT,
         benchmark="equal",

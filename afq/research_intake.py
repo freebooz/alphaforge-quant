@@ -30,6 +30,7 @@ def _fill(frame, cfg, through):
                 WHERE stream_id=? AND day BETWEEN ? AND ?""",
             (free_daily.stream(cfg), frame.date.min(), through))}
     proofs = set()
+    preview = None
 
     @lru_cache(maxsize=32)
     def verified(sha, symbol):
@@ -50,9 +51,20 @@ def _fill(frame, cfg, through):
                 raise ValueError("缓存量价与原始凭证冲突")
         else:
             path = jobs.data_root() / "market-history" / through / f"{symbol}-bars.json"
-            if not path.is_file():
-                raise ValueError(f"等待原始量价 {day} {symbol}")
-            bar = verified(data.load(path)["sha256"], symbol).get(day)
+            if path.is_file():
+                bar = verified(data.load(path)["sha256"], symbol).get(day)
+            else:
+                from . import daily_archive, rooms
+                if rooms.current.get()!=rooms.DEFAULT:
+                    raise ValueError(f"等待原始量价 {day} {symbol}")
+                if preview is None:
+                    with jobs.connect() as db:
+                        archive=daily_archive.latest(db,"US")
+                    preview=(archive or {}).get("evidence",{}).get("receipts",{})
+                receipt=preview.get(symbol)
+                if not receipt or (receipt["symbol"],receipt["source"],receipt["kind"])!=(symbol,provider,"bars") or not receipt["start"]<=day<=receipt["end"]:
+                    raise ValueError(f"等待原始量价 {day} {symbol}")
+                bar=verified(receipt["sha256"],symbol).get(day)
             if not bar:
                 raise ValueError(f"长历史缺口 {day} {symbol}")
         frame.loc[i, price] = [bar[k] for k in price]
