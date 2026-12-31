@@ -86,3 +86,21 @@ def test_register_hash_binding(tmp_path, monkeypatch):
 def test_study_rejects_empty():
     with pytest.raises(ValueError, match="真实日线"):
         daily_study.evaluate([], "US", 1)
+
+
+def test_sorted_keys_across_batches(tmp_path):
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from afq.daily_import import verify_order
+
+    path = tmp_path / "keys.parquet"
+    days = [str(n) for n in range(100000, 165536)]
+    for last in ("165536", "165535", "100000"):
+        pq.write_table(
+            pa.table({"symbol": ["AAPL"] * 65537, "day": days + [last]}), path
+        )
+        if last == "165536":
+            verify_order(path)
+        else:
+            with pytest.raises(ValueError, match="重复"):
+                verify_order(path)

@@ -11,6 +11,8 @@ from pathlib import Path
 
 import exchange_calendars as xc
 import pandas as pd
+import pyarrow.compute as pc
+import pyarrow.parquet as pq
 import requests
 
 from . import (
@@ -166,6 +168,29 @@ def american(start, end):
     return pd.DataFrame(rows)[FIELDS], dict(receipts=receipts)
 
 
+def verify_order(path):
+    """All editions are sorted at ingestion. Check boundaries without external sort."""
+    previous = None
+    for batch in pq.ParquetFile(path).iter_batches(columns=["symbol", "day"]):
+        if not batch.num_rows:
+            continue
+        symbols, days = batch.columns
+        first = (symbols[0].as_py(), days[0].as_py())
+        if previous is not None and first <= previous:
+            raise ValueError("归档批次间证券或日期重复、乱序")
+        if batch.num_rows > 1:
+            bad = pc.or_(
+                pc.less(symbols[1:], symbols[:-1]),
+                pc.and_(
+                    pc.equal(symbols[1:], symbols[:-1]),
+                    pc.less_equal(days[1:], days[:-1]),
+                ),
+            )
+            if pc.any(bad).as_py():
+                raise ValueError("归档证券或日期重复、乱序")
+        previous = (symbols[-1].as_py(), days[-1].as_py())
+
+
 def validate(path, market):
     with lake.engine() as con:
         con.read_parquet(str(path)).create_view("bars")
@@ -180,10 +205,7 @@ def validate(path, market):
         ).fetchone()
         if not row[0] or row[4] or row[3] > str(date.today()):
             raise ValueError("归档量价、日期或证券代码无效")
-        # Per-symbol uniqueness avoids a large hash table for the mainland edition.
-        if con.execute("""SELECT 1 FROM (SELECT symbol,day,lag(day) over
-            (partition by symbol order by day) prev FROM bars) WHERE prev=day LIMIT 1""").fetchone():
-            raise ValueError("归档含重复交易日")
+        verify_order(path)
         return dict(rows=row[0], symbols=row[1], first=row[2], last=row[3])
 
 
