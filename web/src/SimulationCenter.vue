@@ -83,7 +83,7 @@ async function load(id=uid.value){
    throw Error('指定模拟账户不可用，请核对账户编号或重新选择。')
   }
   selectAccount(id||'')
-  if(!id)return
+  if(!id){error.value="";return}
   const q=new URLSearchParams({kind:kind.value,order_id:oid.value})
   if(before.value)q.set("before",String(before.value))
   const item=await props.api<Data>("simulation/accounts/"+id+"?"+q)
@@ -197,7 +197,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
   <p v-if="info&&!current">{{marketInfo.label+(info.regular?'正常交易时段':'非正常交易时段')}}　{{time(info.now)}} {{marketInfo.time}}　·　{{info.coverage.enabled?'计划订阅 '+info.coverage.selected.length+' / '+info.coverage.limit:'实时行情未启用或缺少授权'}}　<a href="#/sources" class="link">数据采集</a></p>
   <p v-if="(current?.stop??info?.global_stop)?.frozen" class="alert">全局紧急停止 · {{(current?.stop??info?.global_stop)?.reason}}</p>
   <p v-if="uid&&stale" role="status" class="alert">{{channel}} · 等待最新账户快照，已有数值仅供核对。</p>
-  <p class="alert" v-if="error" role="alert">{{error}}</p><p role="status" v-if="message">{{message}}</p>
+  <p class="alert" v-if="error" role="alert">{{error}} <button v-if="!info" class="link" @click="load()">重新读取账户</button></p><p role="status" v-if="message">{{message}}</p>
   <form v-if="creating" @submit.prevent="create">
    <h3>独立实验 · 新账户初始暂停</h3>
    <div class="row">
@@ -219,7 +219,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
     <button :disabled="busy">创建并选择</button>
    </div>
   </form>
-  <p v-else-if="info&&!info.accounts.length">尚无独立账户。新建账户后可查看资金、持仓和订单。已有日线实验在下方单独核算。</p>
+  <p v-else-if="info&&!info.accounts.length&&!error" role="status">当前{{marketInfo.label}}工作区尚无独立账户。{{editable?'可通过“新建模拟账户”建立独立账本。':'请联系有权限的用户建立模拟账户。'}}共享行情不会自动生成账户、持仓或订单。</p>
   <template v-if="book&&metrics&&data">
    <div v-if="page==='risk'" class="row">
     <strong>{{book.name}}</strong><span>{{book.id}}</span>

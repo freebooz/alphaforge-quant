@@ -67,7 +67,7 @@ def is_open(at):
         return False
     if room_context.get().market=="US":
         return True
-    import exchange_calendars as xc
+    from . import cn_calendar as xc
     return xc.get_calendar(room_context.get().exchange).is_open_on_minute(pd.Timestamp(at,unit="ms",tz="UTC").floor("min"))
 
 

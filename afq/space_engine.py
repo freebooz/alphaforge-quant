@@ -16,6 +16,8 @@ def check_uses(bars, *uses):
     providers = {r["source"] for r in bars if r["source"].startswith("tencent_") or r["source"] == "tushare_cn"}
     if any(r["source"].startswith("tdx_cn@") for r in bars):
         providers.add("tdx_cn")
+    if any(r["source"].startswith("sina_cn@") for r in bars):
+        providers.add("sina_cn")
     if providers:
         center_rights.require(providers, *uses)
 

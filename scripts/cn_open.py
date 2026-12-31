@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 import duckdb
-import exchange_calendars as xc
+from cn_daily import xc
 import numpy as np
 import pandas as pd
 import requests
@@ -284,20 +284,53 @@ def statements():
     cn_publish.batch("statements")
     cn_publish.batch("capital")
     import cn_industry
+
     cn_industry.refresh()
     cn_publish.publish_build()
-    subprocess.run(["docker","compose","exec","-T","api","python","-c","from afq.cn_snapshot import publish;publish()"],check=True)
+
+
+def freeze_inputs():
+    subprocess.run(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "api",
+            "python",
+            "-c",
+            "from afq.cn_snapshot import publish;publish()",
+        ],
+        check=True,
+    )
 
 
 def research_close():
     import cn_session
     import cn_free_panel
-    if str(pd.Timestamp.now(tz="Asia/Shanghai").date())!=latest:
+
+    if str(pd.Timestamp.now(tz="Asia/Shanghai").date()) != latest:
         return
-    stocks=cn_session.listing()
+    stocks = cn_session.listing()
     cn_session.close(stocks)
-    cn_session.history(stocks)
+    import cn_valuation, cn_amount
+
+    prior = calendar().day.iloc[-2]
+    if (
+        not (cn_session.root / "bootstrap.parquet").exists()
+        or not (cn_session.root / ("close-" + prior + ".parquet")).exists()
+    ):
+        cn_session.history(stocks)
+    cn_valuation.refresh()
+    cn_amount.refresh()
     cn_free_panel.publish()
+    freeze_inputs()
+
+
+def weekly_members():
+    import cn_weekly
+
+    cn_weekly.refresh()
 
 
 def run(refresh=True):
@@ -305,20 +338,23 @@ def run(refresh=True):
     with duckdb.connect(config={"threads": 3, "memory_limit": "1700MB"}) as c:
         c.register("sessions", calendar())
         for task in (
+            research_close,
             lambda: prices(c, refresh),
             constituents,
+            weekly_members,
             lambda: references(c, refresh),
             disclosures,
             events,
             fill_gaps,
             statements,
-            research_close,
         ):
             try:
                 task()
             except Exception as exc:
                 print(type(exc).__name__, str(exc)[:250], flush=True)
-                failures.append(type(exc).__name__)
+                failures.append(task.__name__)
+    if "statements" not in failures and "research_close" not in failures:
+        freeze_inputs()
     if failures:
         raise RuntimeError(failures)
 

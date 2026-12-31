@@ -198,15 +198,21 @@ def evaluate(body):
     try:
         with context, lake.engine() as con:
             root = jobs.data_root() / "shared" / "CN"
-            p = read_panel(con, root, body)
             from . import cn_snapshot
 
             revision = cn_snapshot.latest()
             if not revision:
                 raise ValueError("多源快照未发布")
-            sector, cap = cn_snapshot.inputs(
-                p, body.names, cn_snapshot.Frozen(revision), body.mode
+            frozen = cn_snapshot.Frozen(revision)
+            p = read_panel(
+                con,
+                frozen
+                if body.source == "free"
+                and "research-current.parquet" in frozen.mapping
+                else root,
+                body,
             )
+            sector, cap = cn_snapshot.inputs(p, body.names, frozen, body.mode)
             c = p["close"]
             y = (c.shift(-1) / c - 1).iloc[-body.days - 1 : -1]
             results = []

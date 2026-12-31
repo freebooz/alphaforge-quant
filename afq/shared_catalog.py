@@ -53,7 +53,7 @@ def summary():
     if not rooms.bound.get():
         raise HTTPException(403, "请先选择交易市场")
     market = rooms.current.get().market
-    venues = ("XSHG", "XSHE") if market=="CN" else (rooms.current.get().exchange,)
+    venues = ("XSHG", "XSHE", "XBSE") if market=="CN" else (rooms.current.get().exchange,)
     filters = " OR ".join("stream_id LIKE ?" for _ in venues)
     with jobs.connect() as db:
         formal = dict(jobs.sql(db, f"""SELECT

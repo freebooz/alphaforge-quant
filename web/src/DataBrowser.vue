@@ -89,9 +89,10 @@ async function load(){
    if(cur.signal.aborted)return
    versions.value=v
   }
-  if(!lockedAt.value)lockedAt.value=key.value||new Date().toISOString()
+  if(!versions.value.length&&!rev.value)return
   const revision=rev.value||versions.value[0]?.revision
-  if(!revision)throw Error('所选时点没有可见版本，请调整查询时间。')
+  if(!revision)throw Error('无法识别数据版本，请刷新后重试。')
+  if(!lockedAt.value)lockedAt.value=key.value||new Date().toISOString()
   const body={stream:stream.value,page:page.value,size:size.value,sort:sort.value,q:query.value,at:lockedAt.value,revision:Number(revision),...(start.value?{start:start.value}:{}),...(end.value?{end:end.value}:{})}
   Object.entries(body).forEach(([k,v])=>args.set(k,String(v)))
   const s=await props.api<Row>('center/records?'+args,options)
@@ -146,6 +147,10 @@ onKpi(['data'],()=>{if(props.ingest&&!busy.value&&!at.value)return load()})
    <button type="button" class="plain" @click="query=start=end=sort='';run()">重置</button>
   </form>
   <p v-if="edited" role="status">时点已修改，点击“按时点查询”加载对应版本。</p><p v-else-if="busy" role="status">正在校验分区…</p><p v-else-if="error" role="alert" class="alert">{{error}}</p>
+  <p v-else-if="stream&&!version&&!versions.length" role="status">
+   {{at?'所选时点没有可见版本，请调整查询时间。':'当前'+marketInfo.label+'工作区尚无可用的'+title(stream)+'版本。'}}
+   <a v-if="!at" href="#/sources" class="link">查看数据源与采集</a>
+  </p>
   <template v-else-if="stream">
    <div class="row"><select aria-label="数据版本" v-model="rev" @change="page=0"><option value="">当前可见版本</option><option v-for="v in versions" :key="v.id" :value="String(v.revision)">第 {{v.revision}} 版 · {{v.committed}}</option></select>
     <small>{{version?.provider}} · 版本 {{version?.revision}} · 仅供核验</small>

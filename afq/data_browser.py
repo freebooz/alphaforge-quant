@@ -183,10 +183,10 @@ def enrich_cn_bars(root, code, items):
     """Only attach OHLCV from the exact release that supplied the stored close."""
     sources = {row["source"] for row in items}
     for source in sources:
-        match = re.fullmatch(r"(ellendan/a-share-prices|tdx_cn)@([0-9a-f]{12})", source)
+        match = re.fullmatch(r"(ellendan/a-share-prices|tdx_cn|sina_cn)@([0-9a-f]{12})", source)
         if not match:
             continue
-        path = root / "shared" / "CN" / (("tdx-" if match[1]=="tdx_cn" else "ellendan-") + match[2] + ".parquet")
+        path = root / "shared" / "CN" / ({"tdx_cn":"tdx-","sina_cn":"sina-","ellendan/a-share-prices":"ellendan-"}[match[1]] + match[2] + ".parquet")
         if not path.is_file():
             continue
         with lake.engine() as con:

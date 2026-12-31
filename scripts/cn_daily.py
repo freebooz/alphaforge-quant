@@ -11,7 +11,9 @@ import time
 from pathlib import Path
 
 import duckdb
-import exchange_calendars as xc
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from afq import cn_calendar as xc
 import pandas as pd
 import requests
 

@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { provide, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
+import { loadPage } from "./pageLoader"
+import { hasNewBuild } from "./buildVersion"
+import PageLoadState from "./PageLoadState.vue"
+import { provide, onBeforeUnmount, onMounted, ref } from "vue"
 import Icon from "./Icon.vue"
 import DubheBrand from "./DubheBrand.vue"
 import StudioCopyright from "./StudioCopyright.vue"
@@ -8,8 +11,18 @@ import { provideActivity } from "./workspaceActivity"
 import { pages, roles, type Workbench } from "./research"
 import "./portal.css"
 
-const Markets = defineAsyncComponent(() => import("./Markets.vue"))
+const Markets = loadPage(() => import("./Markets.vue"))
 const multi=ref(false), markets=ref(false)
+const updateAvailable=ref(false)
+let postponed=false
+async function checkBuild(){
+  if(document.hidden || postponed || updateAvailable.value)return
+  if(await hasNewBuild())updateAvailable.value=true
+}
+function postponeUpdate(){
+  postponed=true
+  updateAvailable.value=false
+}
 const identity=ref<Workbench["role"]>()
 const selectedMarket=ref(""), panel=ref("")
 let session=""
@@ -43,7 +56,7 @@ function workbench(code:string,ticket:string){
  role.value=identity.value
  syncRoute()
 }
-const Workspace = defineAsyncComponent(() => import("./App.vue"))
+const Workspace = loadPage(() => import("./App.vue"))
 const username = ref(""), password = ref(""), show = ref(false)
 const busy = ref(true), ready = ref(false), dev = ref(false), error = ref("")
 const localLogin = ref(false)
@@ -68,6 +81,7 @@ function syncRoute() {
 // A room ticket may expire independently. The market picker checks the
 // original session again before issuing another ticket. Never replay writes.
 function expireWorkspace(){
+ void checkBuild()
  if(multi.value&&identity.value&&credential.startsWith("room.")){
   selectMarket()
   return
@@ -186,6 +200,7 @@ onMounted(async () => {
   }
   syncRoute()
   window.addEventListener("hashchange", syncRoute)
+  document.addEventListener("visibilitychange", checkBuild)
   await configure()
   // Only the local development mode permits direct links without a token.
   if (ready.value && dev.value && destination.value) await signIn()
@@ -193,6 +208,7 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   active?.abort()
   window.removeEventListener("hashchange",syncRoute)
+  document.removeEventListener("visibilitychange",checkBuild)
   leaveRoom()
   revoke(session)
   credential = ""
@@ -237,4 +253,5 @@ onBeforeUnmount(() => {
   </main>
   <footer class="af-bottom"><StudioCopyright> 版权所有</StudioCopyright></footer>
  </div>
+ <PageLoadState v-if="updateAvailable" update @dismiss="postponeUpdate"/>
 </template>

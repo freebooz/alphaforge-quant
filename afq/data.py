@@ -73,7 +73,8 @@ def sessions(start, end):
     if room_context.get().market=="US":
         ex = _calendar(a.year // 10 * 10, b.year // 10 * 10 + 9)
     else:
-        ex=xc.get_calendar(room_context.get().exchange)
+        from .cn_calendar import get_calendar
+        ex=get_calendar(room_context.get().exchange)
     cal = ex.schedule.loc[str(a.date()) : str(b.date()), ["open", "close"]].copy()
     cal.index = pd.DatetimeIndex(cal.index).tz_localize(None)
     return cal

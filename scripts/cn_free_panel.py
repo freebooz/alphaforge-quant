@@ -50,6 +50,14 @@ def prepare():
     print("history", history.symbol.nunique(), len(history), flush=True)
     if history.symbol.nunique() < len(stocks) * 0.95:
         raise ValueError("Incomplete K-line history")
+    # Retain the bootstrap observations when the upstream rolling window moves.
+    prior = root / "bootstrap.parquet"
+    if prior.exists():
+        history = pd.concat(
+            [pd.read_parquet(prior), history], ignore_index=True
+        ).drop_duplicates(["day", "symbol"], keep="first")
+    history.to_parquet(prior.with_suffix(".tmp"), index=False)
+    prior.with_suffix(".tmp").replace(prior)
     merged = pd.concat([history, close], ignore_index=True).drop_duplicates(
         ["day", "symbol"], keep="last"
     )
@@ -57,8 +65,21 @@ def prepare():
     merged["volume"] = merged.volume / 100
     path = base.root / "research.parquet"
     with duckdb.connect(config={"threads": 3, "memory_limit": "1700MB"}) as db:
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from afq.cn_amount_match import attach_amount
+
         db.register("recent", merged)
-        db.read_parquet(str(base.root / "daily.parquet")).create_view("hf")
+        attach_amount(db, base.root)
+        daily = base.root / "daily.parquet"
+        meta = json.loads((base.root / "source.json").read_text())
+        if base.sha(daily) != next(
+            f["lfs"]["oid"] for f in meta["files"] if f["path"] == "base/daily.parquet"
+        ):
+            raise ValueError("daily checksum")
+        db.read_parquet(str(daily)).create_view("hf")
         db.execute(
             """create temp view validated as select stock_code as symbol, date::date::varchar as day,round(open,2) as open,round(high,2) as high,round(low,2) as low,round(close,2) as close,volume/100 as volume,amount/1000 as turnover from hf where date>='2019-01-01' and low>0 and volume>0 and amount>0 and least(open,close)>=low and greatest(open,close)<=high and isfinite(open+close+high+low+amount+volume)"""
         )
@@ -67,7 +88,7 @@ def prepare():
         ).fetchone()[0]
         print("conflicting closes excluded from new source", conflicts, flush=True)
         db.execute(
-            f"""copy (select * from validated union all select symbol,day,open,high,low,close,volume,turnover from recent anti join validated using (day,symbol)) to '{path.as_posix()}' (format parquet, compression zstd)"""
+            f"""copy (select * from validated union all select symbol,day,open,high,low,close,volume,turnover from matched anti join validated using (day,symbol)) to '{path.as_posix()}' (format parquet, compression zstd)"""
         )
         db.read_parquet(str(path)).create_view("output")
         print(
@@ -87,8 +108,10 @@ def prepare():
 
 
 def publish():
-    result = prepare()
-    base.publish_archive(result, "current", "research")
+    import cn_rollup
+
+    prepare()
+    cn_rollup.publish()
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 import re
-import exchange_calendars as xc
+from . import cn_calendar as xc
 import pandas as pd
 from . import jobs, partitions
 from .data import utc

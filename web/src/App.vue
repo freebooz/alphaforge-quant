@@ -1,17 +1,18 @@
 <script setup lang="ts">
+import { loadPage } from "./pageLoader"
 import { useMarket,coverageKey,type Coverage } from "./marketContext"
 const marketInfo=useMarket()
 import { provideNumbers, timeNo } from "./display"
-import {provide,defineAsyncComponent,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
+import {provide,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
 import MarketCoverage from "./MarketCoverage.vue"
 import DailyStudy from "./DailyStudy.vue"
 import CenterActivity from './CenterActivity.vue'
 import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
 import ModuleCenter from './ModuleCenter.vue'
-const DataCenterOverview=defineAsyncComponent(()=>import('./DataCenterOverview.vue'))
-const IndependentCenter=defineAsyncComponent(()=>import('./IndependentCenter.vue'))
-const ValidationDashboard=defineAsyncComponent(()=>import('./ValidationDashboard.vue'))
+const DataCenterOverview=loadPage(()=>import('./DataCenterOverview.vue'))
+const IndependentCenter=loadPage(()=>import('./IndependentCenter.vue'))
+const ValidationDashboard=loadPage(()=>import('./ValidationDashboard.vue'))
 import WorkspaceMenu from './WorkspaceMenu.vue'
 import { centerPages } from './centers'
 import StudioCopyright from './StudioCopyright.vue'
@@ -23,30 +24,30 @@ import type {Trading} from './runtime'
 import MarketOverview from './MarketOverview.vue'
 import Overview from './Overview.vue'
 import SystemOverview from './SystemOverview.vue'
-const DataWorkbench=defineAsyncComponent(()=>import('./Workbench.vue'))
+const DataWorkbench=loadPage(()=>import('./Workbench.vue'))
 import {sections,tabName,dataLink,currentQuery} from './dataNav'
 import './data-workspace.css'
 import AutomationPanel from './AutomationPanel.vue'
 import BacktestPanel from './BacktestPanel.vue'
-const HistoricalCenter=defineAsyncComponent(()=>import('./HistoricalCenter.vue'))
-const ModelPanel=defineAsyncComponent(()=>import('./ModelPanel.vue'))
-const ModelCenterV5=defineAsyncComponent(()=>import('./ModelCenterV5.vue'))
+const HistoricalCenter=loadPage(()=>import('./HistoricalCenter.vue'))
+const ModelPanel=loadPage(()=>import('./ModelPanel.vue'))
+const ModelCenterV5=loadPage(()=>import('./ModelCenterV5.vue'))
 import ModelTrainingLive from './ModelTrainingLive.vue'
 import TrainingSetup from './TrainingSetup.vue'
 import TrainingReadiness from './TrainingReadiness.vue'
 import TrainingReplay from './TrainingReplay.vue'
-const CnFactorLibrary=defineAsyncComponent(()=>import('./CnFactorLibrary.vue'))
-const FactorLab=defineAsyncComponent(()=>import('./FactorLab.vue'))
-const StrategyCenter=defineAsyncComponent(()=>import('./StrategyCenter.vue'))
-const StrategyContinuous=defineAsyncComponent(()=>import('./StrategyContinuous.vue'))
+const CnFactorLibrary=loadPage(()=>import('./CnFactorLibrary.vue'))
+const FactorLab=loadPage(()=>import('./FactorLab.vue'))
+const StrategyCenter=loadPage(()=>import('./StrategyCenter.vue'))
+const StrategyContinuous=loadPage(()=>import('./StrategyContinuous.vue'))
 import './workflow.css'
 import ValidationPanel from './ValidationPanel.vue'
-const ProfitCenter=defineAsyncComponent(()=>import('./ProfitCenter.vue'))
-const AccountPanel=defineAsyncComponent(()=>import('./AccountPanel.vue'))
-const SimulationCenter=defineAsyncComponent(()=>import('./SimulationCenter.vue'))
+const ProfitCenter=loadPage(()=>import('./ProfitCenter.vue'))
+const AccountPanel=loadPage(()=>import('./AccountPanel.vue'))
+const SimulationCenter=loadPage(()=>import('./SimulationCenter.vue'))
 import Operations from './Operations.vue'
 import JobsTable from './JobsTable.vue'
-const DecisionReview=defineAsyncComponent(()=>import('./DecisionReview.vue'))
+const DecisionReview=loadPage(()=>import('./DecisionReview.vue'))
 import {groups,pages,states,exportRun,pct,money,type Workbench,type Job,type Page,type Run,type Report,type Evidence,type Ledger,type Archive,type GlobalRisk,type Ops} from './research'
 import './theme.css'
 import './validation.css'
@@ -351,7 +352,7 @@ onBeforeUnmount(()=>{
      <p v-else>正在读取本机实验…</p>
    </section>
    <p v-if="error" class="alert" role="alert">{{error}}</p>
-   <MarketCoverage v-if="online&&scopedMarket&&!historicalView&&(group.icon==='data'||['overview','backtest','model-center','samples','jobs','factors','plan'].includes(page))" :api="api"/>
+   <MarketCoverage v-if="online&&scopedMarket&&!historicalView&&(group.icon==='data'||group.icon==='model'||['overview','backtest','validation-center','trading-center','plan'].includes(page))" :api="api"/>
    <DailyStudy v-if="online&&scopedMarket&&!historicalView&&['overview','market','prices','backtest','model-center','samples','jobs','trading-center','plan','account','data-center'].includes(page)" :key="page" :api="api" :editable="editable"/>
    <SystemOverview v-if="online&&workbench&&page==='overview'" :api="api" :environment="environment"/>
    <section v-else-if="requestedRun&&report?.run_id!==requestedRun" class="card" role="status">
@@ -432,8 +433,8 @@ onBeforeUnmount(()=>{
     <template v-else-if="centerPages.has(page)"></template>
     <template v-else-if="page==='strategy'||page==='portfolio'"></template>
     <p v-else-if="!report&&success.length" role="status">{{busy?'正在核验实验记录…':'实验读取失败，请刷新重试。'}}</p>
-    <section v-else-if="(!report||!run)" class="card">
-     <h2>暂无完成的实验</h2><p>先导入获授权的日线快照或启动训练。完成后将显示实验结果。</p>
+    <section v-else-if="(!report||!run)&&!busy&&!error" class="card">
+     <h2>暂无完成的实验</h2><p>当前{{marketInfo.label}}工作区尚无完成的训练结果。共享行情可用于查询，模型和预测需要使用获授权的快照完成训练。</p>
      <div class="row"><a class="link" href="#/sources">导入日线</a><a class="link" href="#/jobs">训练任务</a></div>
     </section>
     <template v-else-if="report&&run">

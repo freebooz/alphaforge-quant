@@ -1,8 +1,8 @@
 <script setup lang="ts">
+import { loadPage } from "./pageLoader"
 import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import Drawer from './Drawer.vue'
-import {defineAsyncComponent} from 'vue'
-const AIServiceCenter=defineAsyncComponent(()=>import('./AIServiceCenter.vue'))
+const AIServiceCenter=loadPage(()=>import('./AIServiceCenter.vue'))
 import Icon from './Icon.vue'
 import TradingControl from './TradingControl.vue'
 import {type Api,type Page,type Workbench,when} from './research'

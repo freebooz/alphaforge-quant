@@ -136,7 +136,10 @@ function refresh(){reload();readiness.value?.refresh();runtime.value?.refresh();
     <a class="link" href="#/admission">查看独立准入与回退控制</a>
   </section>
   <template v-else-if="tab==='模型对比'||tab==='前瞻核验'"></template>
-  <section v-else-if="!report?.protocol.learning?.network" class="card"><p>当前没有选中八周期实验。<a href="#/jobs" class="link">选择 V5 时序候选并提交训练</a></p></section>
+  <section v-else-if="!report?.protocol.learning?.network" class="card">
+    <p v-if="!completed.length">当前{{marketInfo.label}}工作区尚无完成的训练实验。<a href="#/samples" class="link">检查样本与标签</a> · <a href="#/jobs" class="link">查看训练任务</a></p>
+    <p v-else>当前没有选中八周期实验。<a href="#/jobs" class="link">选择 V5 时序候选并提交训练</a></p>
+  </section>
   <template v-else-if="tab==='质量核验'">
     <section class="card">
     <div class="top"><h2>封存历史回测 · 全期固定口径</h2><a class="link" href="#/forecast">逐股预测与归因</a></div>

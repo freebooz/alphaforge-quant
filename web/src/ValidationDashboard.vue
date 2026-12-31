@@ -310,6 +310,7 @@ const reviewRows=computed(()=>{
             <span v-if="selected?.sealed" class="warn">独立窗口封存中 · 仅展示进度</span>
             <span v-else-if="detail.error" class="bad">{{detail.error}}</span>
             <span v-else-if="selected">{{detail.available}} 个可用收益区间 · {{days>detail.available?'样本不足':marketInfo.currency+'计价'}}</span>
+            <span v-else-if="!data.objects.length">当前{{marketInfo.label}}工作区暂无验证对象。<a class="link" href="#/strategy">查看策略研究任务</a></span>
             <span v-else>当前环境暂无数据，可切换验证环境</span>
           </div>
     </section>

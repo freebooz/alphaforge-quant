@@ -30,6 +30,7 @@ CAPABILITIES = {
     "sp500_components": ("securities",),
     "hk_daily_v1": ("bars",),
     "ellendan_cn": ("bars",),
+    "sina_cn": ("bars",),
     "tdx_cn": ("bars",),
     "tushare_factors": ("factor",),
     "tushare_cn": ("bars",),

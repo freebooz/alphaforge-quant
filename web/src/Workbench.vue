@@ -51,7 +51,8 @@ async function load() {
   error.value = "";
   try {
     const [arr, alerts] = await Promise.all([
-      ["browser","prices","market","snapshots","sources"].includes(props.page)?props.api<Snapshot[]>("snapshots"):[],
+      ["browser","market","snapshots","sources"].includes(props.page)||props.page==="prices"&&!["live","events"].includes(props.tab)
+        ? props.api<Snapshot[]>("snapshots") : [],
       props.tab==="issues"?props.api<{ id: string; error: string }[]>("quality-issues"):[],
     ]);
     list.value = arr;
@@ -205,7 +206,7 @@ function trainable(item: Snapshot) {
     <a class="link" href="#/snapshots">可用快照</a>
     <a class="link" href="#/quality?tab=checks">登记或修订跨市场分区</a>
   </section>
-  <p v-if="error" class="alert">
+  <p v-if="error" class="alert" role="alert">
     {{ error }} <button class="plain" @click="load">重试</button>
   </p>
   <section v-if="page==='snapshots'&&tab==='list'" class="card">
@@ -285,7 +286,8 @@ function trainable(item: Snapshot) {
         </tbody>
       </table>
     </div>
-    <p v-else>尚无已发布的快照。</p>
+    <p v-else-if="!loaded" role="status">正在加载数据快照…</p>
+    <p v-else-if="!error">当前{{marketInfo.label}}工作区尚无已发布的快照。共享日线需经过授权和核验才能作为研究输入。<a class="link" href="#/sources">查看数据源与采集</a></p>
   </section>
   <section class="card" v-if="tab==='issues'">
     <div class="top">

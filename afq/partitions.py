@@ -10,6 +10,7 @@ import math
 from datetime import date
 
 import exchange_calendars as xc
+from .cn_calendar import get_calendar
 import pandas as pd
 
 from . import jobs
@@ -35,7 +36,7 @@ def normalize(market, day, raw, received):
     if market not in MARKETS or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
         raise ValueError("市场或交易日期无效")
     d = date.fromisoformat(day)
-    calendar = xc.get_calendar(MARKETS[market][0])
+    calendar = get_calendar(MARKETS[market][0])
     if not calendar.is_session(d):
         raise ValueError("非交易日或缺少该年度的日历")
     close = calendar.session_close(d)
@@ -226,7 +227,7 @@ def coverage(market, source, start, end, as_of=None):
         or cutoff > pd.Timestamp(utc())
     ):
         raise ValueError("截止时刻须带时区且不能在未来，区间最长 366 天")
-    cal = xc.get_calendar(MARKETS[market][0])
+    cal = get_calendar(MARKETS[market][0])
     expected = [
         str(s.date())
         for s in cal.sessions_in_range(a, b)

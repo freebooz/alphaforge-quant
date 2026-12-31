@@ -192,7 +192,7 @@ try {
       const rects=controls.map(c=>c.getBoundingClientRect())
       const mid=rects.map(r=>r.top+r.height/2)
       return {count:entries.length,labeled:entries.every(c=>/^[\u4e00-\u9fff]{4}$/.test(c.innerText.trim())&&c.getAttribute('aria-label')&&
-        Math.abs(parseFloat(getComputedStyle(c.querySelector('span')).fontSize)-16)<.01&&c.scrollWidth<=c.clientWidth+1&&
+        Math.abs(parseFloat(getComputedStyle(c.querySelector('span')).fontSize)-14)<.01&&c.scrollWidth<=c.clientWidth+1&&
         c.querySelector("svg").getBoundingClientRect().width===24),
         active:entries.filter(c=>c.hasAttribute("aria-current")).length,
         aligned:Math.max(...mid)-Math.min(...mid)<2,
@@ -210,6 +210,8 @@ try {
     assert.equal(await el(".af-menu [data-page]:visible").count(),count)
   }
   await size(1366,768)
+  await el('aside.dq-sidebar.dq-folded').waitFor()
+  await click("展开菜单")
   const handle=page.getByRole("separator",{name:"调整侧栏宽度"})
   const expectRail=async width=>{
     await page.waitForFunction(w=>{
@@ -217,7 +219,7 @@ try {
       return rail && rail.getBoundingClientRect().width===w &&
         [".dq-shell>header",".dq-workspace",".dq-footer"].every(s=>{
           const r=document.querySelector(s).getBoundingClientRect()
-          return r.left===(s===".dq-footer"?0:w)&&r.right===innerWidth
+          return r.left===(s===".dq-workspace"?w:0)&&r.right===innerWidth
         })
     },width)
     assert.equal(await handle.getAttribute("aria-valuenow"),String(width))
@@ -373,7 +375,7 @@ try {
   await workspace()
   expired=true
   await el('.af-menu [data-page="settings"]').click()
-  await page.getByText(/会话已失效/).waitFor()
+  await page.getByText("登录已过期或服务已更新，请重新登录并选择市场").waitFor()
   assert.equal(await el("#af-password").inputValue(),"")
   assert.equal(await page.evaluate(t=>(JSON.stringify(localStorage)+JSON.stringify(sessionStorage)+location.href).includes(t),token),false)
   local=true

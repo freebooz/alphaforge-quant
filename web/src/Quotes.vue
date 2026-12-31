@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import { loadPage } from "./pageLoader"
 import {useMarket,type Coverage} from "./marketContext"
 const context=useMarket()
-import {computed,ref,shallowRef,onBeforeUnmount,defineAsyncComponent} from 'vue'
+import {computed,ref,shallowRef,onBeforeUnmount} from 'vue'
 import {type Api,type Snapshot,type Page} from './research'
 import {dataLink,quoteLink,params,saveQuery,library,codeFor} from './dataNav'
 import BrowseGrid from './BrowseGrid.vue'
-const PriceChart=defineAsyncComponent(()=>import('./PriceChart.vue'))
+const PriceChart=loadPage(()=>import('./PriceChart.vue'))
 type Row=Record<string,any>
 const props=defineProps<{api:Api;archiveAvailable?:boolean;sid?:string;list:Snapshot[];page:Page;tab:string;scope:string}>()
 const q=params(),at=q.get('at')||''

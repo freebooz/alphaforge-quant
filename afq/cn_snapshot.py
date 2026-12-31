@@ -36,13 +36,19 @@ def publish():
     folder = source / "revisions"
     folder.mkdir(exist_ok=True)
     manifest = {}
-    for name in FILES:
+    research = "research-current.parquet"
+    for name in (*FILES, *([research] if (source / research).exists() else [])):
         path = source / name
         if (
             name == "index_daily-caa400e751f1.parquet"
             and (source / "benchmark-current.parquet").is_file()
         ):
             path = source / "benchmark-current.parquet"
+        if (
+            name == "valuation-3a98b9915419.parquet"
+            and (source / "valuation-current.parquet").is_file()
+        ):
+            path = source / "valuation-current.parquet"
         if not path.is_file():
             raise ValueError("缺少输入 " + name)
         checksum = digest(path)
@@ -79,7 +85,7 @@ class Frozen:
         if hashlib.sha256(raw).hexdigest() != revision:
             raise ValueError("快照清单摘要不匹配")
         self.mapping = json.loads(raw)
-        if set(self.mapping) != set(FILES):
+        if set(self.mapping) - {"research-current.parquet"} != set(FILES):
             raise ValueError("快照缺失文件")
         self.checked = set()
 
