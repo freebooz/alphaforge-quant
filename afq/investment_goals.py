@@ -4,9 +4,9 @@ import json
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import field_validator, BaseModel, ConfigDict, Field
 
-from . import jobs
+from . import jobs, rooms
 from .data import digest, utc
 from .jobs import sql
 
@@ -21,11 +21,19 @@ class Target(BaseModel):
     maximum_drawdown: float = Field(gt=0, lt=1)
     single_trade_risk: float = Field(gt=0, lt=1)
     observation_days: int = Field(ge=252, le=10000)
-    benchmark: Literal["SPY"]
+    benchmark: Literal["SPY", "510300", "02800"]
     fees: Literal["ledger_v4"]
     comparison: Literal["net_minus_price_return"]
     statistical_test: Literal["paired_daily_t"]
     significance: float = Field(gt=0, lt=1)
+
+
+    @field_validator("benchmark")
+    @classmethod
+    def market_benchmark(cls, value):
+        if value != rooms.current.get().benchmark:
+            raise ValueError("投资目标基准与当前市场不符")
+        return value
 
 
 class Proposal(BaseModel):

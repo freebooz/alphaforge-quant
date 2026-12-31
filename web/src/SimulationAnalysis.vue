@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {computed} from 'vue'
 import type {KPI,Period,Health} from './simulation-feed'
 import {money,decimal,pct,tone} from './research'
@@ -7,11 +9,11 @@ const props=defineProps<{live:KPI;data?:Period;health?:Health;period:string}>()
 const emit=defineEmits<{compare:[value:boolean]}>()
 const a=computed(()=>props.live.attribution)
 const comparison=computed(()=>props.data?.reference)
-const usd=(n:number)=>n==null?'—':(n<0?'−':n>0?'+':'')+'$'+money(Math.abs(n)/100)
-const stamp=(v?:string|number)=>v?new Date(v).toLocaleString('zh-CN',{timeZone:'America/New_York',hour12:false}):'—'
+const usd=(n:number)=>n==null?'—':(n<0?'−':n>0?'+':'')+marketInfo.prefix+money(Math.abs(n)/100)
+const stamp=(v?:string|number)=>v?new Date(v).toLocaleString('zh-CN',{timeZone:marketInfo.zone,hour12:false}):'—'
 const stats=[['net_return','区间收益率'],['cagr','年化收益率'],['max_drawdown','最大回撤'],['sharpe','夏普比率'],['sortino','索提诺比率'],['calmar','卡玛比率'],['excess','超额收益率'],
  ['win_rate','平仓胜率'],['payoff','平均盈亏比'],['profit_factor','盈利因子'],['trades','成交笔数'],['frequency','日均成交笔数'],
- ['turnover','区间换手率'],['holding_days','平均持仓天数'],['slip_bp','加权滑点（基点）'],['cost_usd','交易成本（美元）'],['utilization','平均风险敞口']]
+ ['turnover','区间换手率'],['holding_days','平均持仓天数'],['slip_bp','加权滑点（基点）'],['cost_usd','交易成本（'+marketInfo.currency+'）'],['utilization','平均风险敞口']]
 const show=(key:string,n?:number|null)=>['sharpe','sortino','calmar','payoff','profit_factor','frequency','holding_days','slip_bp','cost_usd','trades'].includes(key)?decimal(n,key==='trades'?0:2):pct(n)
 const state:Record<string,string>={WAITING_FOR_BUDGET:'等待预算恢复',WAITING_FOR_RESOURCE:'等待资源',WAITING_FOR_AUTH:'等待授权',COOLING_DOWN:'冷却中',RUNNING:'执行中',PENDING:'待处理',READY:'就绪',BLOCKED:'受阻',WAITING_FOR_APPROVAL:'等待审批',EVALUATING:'评估中',CANDIDATE_READY:'待验证'}
 const jobs:Record<string,string>={DEVELOP:'开发',VERIFY:'独立验证',REVIEW:'复核',EVALUATE:'评估'}
@@ -24,7 +26,7 @@ const jobs:Record<string,string>={DEVELOP:'开发',VERIFY:'独立验证',REVIEW:
    <p>模拟日结 {{comparison.start||'—'}} 至 {{comparison.end||'—'}} · {{comparison.sessions}} 个收益样本
     <span v-if="comparison.historical">　历史样本外 {{comparison.historical.start}} 至 {{comparison.historical.end}}</span></p>
    <div v-if="comparison.sessions" class="scroll"><table aria-label="绩效对照"><thead><tr>
-    <th>指标</th><th>模拟账户</th><th>同源回测</th><th>SPY（价格基准）</th><th v-for="(control,i) in comparison.shadows" :key="i">{{control.name}}</th>
+    <th>指标</th><th>模拟账户</th><th>同源回测</th><th>{{marketInfo.benchmark}}（价格基准）</th><th v-for="(control,i) in comparison.shadows" :key="i">{{control.name}}</th>
    </tr></thead><tbody><tr v-for="[key,label] in stats" :key="key"><td>{{label}}</td>
     <td>{{show(key,comparison.paper[key])}}</td><td>{{show(key,comparison.historical?.metrics[key])}}</td>
     <td>{{show(key,comparison.market[key])}}</td><td v-for="(control,i) in comparison.shadows" :key="i">{{show(key,control.metrics[key])}}</td>
@@ -53,7 +55,7 @@ const jobs:Record<string,string>={DEVELOP:'开发',VERIFY:'独立验证',REVIEW:
  </details>
  <details v-if="health" class="sim-fold">
   <summary>自主任务与系统健康　{{health.scheduler?.heartbeat?health.scheduler.paused?'调度暂停':'最近心跳 '+stamp(health.scheduler.heartbeat):'暂无调度心跳'}}　待关注 {{health.tasks.filter(t=>t.status.startsWith('WAITING')||t.status==='BLOCKED').length}} 项</summary>
-  <div class="sim-pair"><span>系统调度 · 美东</span><span>上次成功 {{stamp(health.last_success)}}</span><span>下次唤醒 {{stamp(health.scheduler?.next_wake)}}</span><span>采样 {{stamp(health.generated)}}</span></div>
+  <div class="sim-pair"><span>系统调度 · {{marketInfo.time}}</span><span>上次成功 {{stamp(health.last_success)}}</span><span>下次唤醒 {{stamp(health.scheduler?.next_wake)}}</span><span>采样 {{stamp(health.generated)}}</span></div>
   <p v-if="health.scheduler?.reason">{{health.scheduler.reason}}</p>
   <div class="scroll" v-if="health.tasks.length"><table aria-label="系统任务"><thead><tr><th>模块</th><th>任务</th><th>状态</th><th>原因</th><th>重试</th><th>更新时间</th><th>计划重试</th></tr></thead>
    <tbody><tr v-for="(v,i) in health.tasks" :key="i"><td>{{v.owner}}</td><td>{{jobs[v.kind]||v.kind}}</td><td :class="v.status==='BLOCKED'?'danger':v.status.startsWith('WAITING')?'warn':''">{{state[v.status]||v.status}}</td><td>{{v.reason==='BUDGET_EXHAUSTED'?'预算已用尽':v.reason||'—'}}</td><td>{{v.attempts}}</td><td>{{stamp(v.updated_at)}}</td><td>{{stamp(v.due*1000)}}</td></tr></tbody>

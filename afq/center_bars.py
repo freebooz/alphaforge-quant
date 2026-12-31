@@ -70,7 +70,7 @@ def bars(
     with lake.engine() as con:
         try:
             paths = [
-                str(lake.partfile(jobs.ROOT / "center", m, verify=True)) for m in valid
+                str(lake.partfile(jobs.data_root() / "center", m, verify=True)) for m in valid
             ]
         except (ValueError, OSError) as exc:
             raise HTTPException(409, "行情摘要异常") from exc

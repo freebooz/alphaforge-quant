@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { useNumber, term, decisionText } from "./display"
 const numberOf = useNumber()
 import {ref, computed} from 'vue'
@@ -69,7 +71,7 @@ function refresh(){reload();readiness.value?.refresh();runtime.value?.refresh();
       <p>近 30 日自动提交 {{state.efficiency.windows.find(w=>w.days===30)?.automatic??'—'}} 个任务 · 已验证、影子或模拟准入 {{state.efficiency.passed}} / 已登记 {{state.efficiency.registered}}</p>
       <div class="life-line">
       <button v-for="s in lifecycle" :key="s" class="link" @click="tab='版本演进';statusFilter=s">{{names[s]}} {{state.counts[s]||0}}</button>
-      <span>{{state.today}} 美东 · 全局前瞻证券 {{state.warning?'—':state.verified_symbols}}</span>
+      <span>{{state.today}} {{marketInfo.time}} · 全局前瞻证券 {{state.warning?'—':state.verified_symbols}}</span>
     </div>
       <p v-if="report" class="model-source">
       <span>历史评估 · {{names[report.gate.status]||report.gate.status}}</span>
@@ -101,7 +103,7 @@ function refresh(){reload();readiness.value?.refresh();runtime.value?.refresh();
       <p>外部增量费用 {{decimal(state.comparison.incremental_cost_usd,6)}} 美元 · 扣除调用费后的研究增量 {{pct(state.comparison.proxy_net_after_api)}} · 独立模拟成交增量 {{pct(state.comparison.incremental_return)}}。估算仅用于研究。</p>
       <template v-if="state.comparison.ledger_days">
         <p>影子账本已对账 {{state.comparison.ledger_days}} 个交易日，截止 {{state.comparison.ledger_day}}。</p>
-        <div class="scroll"><table aria-label="独立影子账本"><thead><tr><th>组别</th><th>成交</th><th>滑点及手续费 美元</th><th>最大回撤</th><th>平均敞口</th></tr></thead><tbody>
+        <div class="scroll"><table aria-label="独立影子账本"><thead><tr><th>组别</th><th>成交</th><th>滑点及手续费 {{marketInfo.currency}}</th><th>最大回撤</th><th>平均敞口</th></tr></thead><tbody>
           <tr v-for="(v,k) in state.comparison.groups" :key="k"><td>{{groups[k]}}</td><td>{{v.trades}}</td><td class="af-number">{{decimal(v.transaction_cost,2)}}</td><td class="af-number">{{pct(v.max_drawdown)}}</td><td class="af-number">{{pct(v.mean_exposure)}}</td></tr>
         </tbody></table></div>
       </template>

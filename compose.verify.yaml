@@ -2,3 +2,6 @@
 services:
   api:
     ports: !reset []
+    environment:
+      AFQ_WORKSPACES: "0"
+      AFQ_DEV_MODE: "1"

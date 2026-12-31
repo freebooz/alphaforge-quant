@@ -34,7 +34,7 @@ from .independent_ledger import verify_report
 
 
 def pin(c):
-    plan = preflight(jobs.ROOT, c)
+    plan = preflight(jobs.data_root(), c)
     plan["lookback"] = 20000 if c.window == "expanding" else int((c.train + 200) * 1.6)
     plan["strategy_version"] = rules.VERSION
     plan["factors"] = {
@@ -176,14 +176,14 @@ def claim():
 def put(obj):
     blob = gzip.compress(encode(obj).encode(), compresslevel=3, mtime=0)
     seal = digest(blob)
-    atomic(jobs.ROOT / "historical" / seal[:2] / (seal + ".gz"), blob)
+    atomic(jobs.data_root() / "historical" / seal[:2] / (seal + ".gz"), blob)
     return seal
 
 
 def get(seal):
     if len(seal) != 64 or any(k not in "0123456789abcdef" for k in seal):
         raise ValueError("无效证据编号")
-    blob = (jobs.ROOT / "historical" / seal[:2] / (seal + ".gz")).read_bytes()
+    blob = (jobs.data_root() / "historical" / seal[:2] / (seal + ".gz")).read_bytes()
     if digest(blob) != seal:
         raise ValueError("历史证据已变动")
     return json.loads(gzip.decompress(blob))
@@ -214,7 +214,7 @@ def predict_cached(t, c, a, start, stop, plan, check):
             ]
         ).encode()
     )
-    index = jobs.ROOT / "historical" / "predictions" / key
+    index = jobs.data_root() / "historical" / "predictions" / key
     if index.exists():
         seal = index.read_text()
         record = get(seal)
@@ -255,11 +255,11 @@ def compute(row, points, check):
         raise ValueError("实验指纹不一致")
     check_holdout(plan)
     check("校验历史行情及成分归档")
-    t = prepare(jobs.ROOT, plan, check)
+    t = prepare(jobs.data_root(), plan, check)
     a = universe(t, c)
     start, end = bounds(t, c, a, plan)
     dates = t.days[start:end]
-    meta = jobs.ROOT / "history" / plan["dataset"]
+    meta = jobs.data_root() / "history" / plan["dataset"]
     index_file = meta / "SPX.csv"
     manifest = json.loads((meta / "manifest.json").read_text(encoding="utf8"))
     if checksum(index_file) != manifest["checksums"]["SPX.csv"]:
@@ -427,11 +427,11 @@ def process():
         peak = max(peak, resources.resident_mb() or 0)
         if (
             peak > int(os.getenv("AFQ_MAX_MEMORY_MB", "3072"))
-            or resources.budget_free_bytes(jobs.ROOT)
+            or resources.budget_free_bytes(jobs.data_root())
             < int(os.getenv("AFQ_MIN_FREE_MB", "512")) * 1048576
         ):
             raise ValueError("回测内存或磁盘预算不足")
-        resources.worker_state(jobs.ROOT)
+        resources.worker_state(jobs.data_root())
         update("running")
 
     try:

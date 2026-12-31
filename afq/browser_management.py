@@ -1,7 +1,7 @@
 """Inventory, repair requests and version checks. Uses the existing scheduler and data grants."""
 
 from datetime import date, timedelta, datetime
-from functools import lru_cache
+from .rooms import cached as lru_cache
 import json
 import time
 import re
@@ -45,7 +45,7 @@ def storage(root, bucket):
 @router.get("/monitor")
 def monitor():
     from .resources import status
-    readings=status(jobs.ROOT)
+    readings=status(jobs.data_root())
     cache = _history.cache_info()
     return dict(
         native.read(),
@@ -60,7 +60,7 @@ def monitor():
 
 @router.get("/assets")
 def assets():
-    root = jobs.ROOT
+    root = jobs.data_root()
     sizes = storage(root, int(time.time() // 300))
     rows = []
     with jobs.connect() as db:
@@ -202,8 +202,8 @@ def changes(
     symbol: str = Query("", max_length=64),
 ):
     try:
-        left, _ = data.reopen(jobs.ROOT, before)
-        right, _ = data.reopen(jobs.ROOT, after)
+        left, _ = data.reopen(jobs.data_root(), before)
+        right, _ = data.reopen(jobs.data_root(), after)
     except (KeyError, ValueError, OSError) as exc:
         raise HTTPException(409, "快照读取失败或摘要不匹配") from exc
     with lake.engine() as con:

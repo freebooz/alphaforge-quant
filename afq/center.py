@@ -72,7 +72,7 @@ def reconcile_bls(db):
     """Reclassify legacy failures only with matching immutable denial receipts."""
     from . import center_official
     from .data import load
-    folder=jobs.ROOT/"center/receipts"
+    folder=jobs.data_root()/"center/receipts"
     for r in jobs.sql(db,"SELECT key_id FROM center_tasks WHERE provider='bls' AND state='retry' AND message='KeyError' AND owner='' AND lease=0").fetchall():
         key=r["key_id"]
         try:
@@ -137,7 +137,7 @@ def plan(db, cfg):
             )
     queue(db, "archive", "local", dict(start=first), 3, DAY)
     # Wake only a previously missing local input. Never bypass quota or a lease.
-    if (jobs.ROOT / "history/latest.json").is_file() or center_rights.archive_download():
+    if (jobs.data_root() / "history/latest.json").is_file() or center_rights.archive_download():
         jobs.sql(
             db,
             """UPDATE center_tasks SET state='queued',due=?,message=''
@@ -317,10 +317,10 @@ def expand(db, cfg, p):
             continue
         col = "ticker" if stream == "archive" else "symbol"
         path = lake.partfile(
-            jobs.ROOT / "center", m, "coverage" if stream == "archive" else "data", True
+            jobs.data_root() / "center", m, "coverage" if stream == "archive" else "data", True
         )
         if stream == "archive":
-            gaps = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, "gaps", True))
+            gaps = pd.read_parquet(lake.partfile(jobs.data_root() / "center", m, "gaps", True))
             for symbol, group in gaps.groupby("ticker"):
                 priority_gaps[symbol] = group
         if stream == "alpha/delisted":
@@ -459,7 +459,7 @@ def claim(fast=False):
             task = dict(item)
             provider = task["provider"]
             key = task["key_id"]
-            if (key == "archive" and not (jobs.ROOT / "history/latest.json").is_file()
+            if (key == "archive" and not (jobs.data_root() / "history/latest.json").is_file()
                     and not center_rights.archive_download()):
                 jobs.sql(
                     db,
@@ -503,7 +503,7 @@ def claim(fast=False):
                     )
                     continue
             if not fast and (
-                resources.budget_free_bytes(jobs.ROOT) < 1024**3
+                resources.budget_free_bytes(jobs.data_root()) < 1024**3
                 or (
                     provider in ("local", "sec")
                     and jobs.sql(
@@ -572,7 +572,7 @@ def execute(task):
     key = task["key_id"]
     p = json.loads(task["payload"])
     provider = task["provider"]
-    root = jobs.ROOT / "center"
+    root = jobs.data_root() / "center"
     m = None
     used = 0
     try:
@@ -586,12 +586,12 @@ def execute(task):
                     (json.dumps(resume), key, task["owner"]),
                 )
         if key != "universe":
-            if key == "archive" and not (jobs.ROOT / "history/latest.json").is_file():
+            if key == "archive" and not (jobs.data_root() / "history/latest.json").is_file():
                 if not center_rights.archive_download():
                     raise FileNotFoundError("缺少授权历史归档")
                 from .history import history
 
-                history(jobs.ROOT)
+                history(jobs.data_root())
             with measure_requests() as requests_seen:
                 m, used = lake.process(root, key, provider, p, prior)
         state = "ok" if task["interval_s"] else "done"

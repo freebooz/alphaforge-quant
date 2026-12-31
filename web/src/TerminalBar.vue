@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import DubheBrand from "./DubheBrand.vue"
 import Icon from "./Icon.vue"
 import AccountMenu from "./AccountMenu.vue"
 import SecuritySearch from "./SecuritySearch.vue"
@@ -38,16 +39,17 @@ function selectCenter(group:typeof centers[number]){
         aria-label="中心菜单" title="中心菜单" aria-haspopup="dialog" @click="emit('menu')">
         <Icon name="panel"/>
       </button>
+      <DubheBrand class="terminal-brand"/>
       <nav ref="navigation" class="dq-centers" aria-label="业务中心">
+        <a href="#/overview" :aria-label="overview.label" :aria-current="center===overview.icon?'page':undefined">
+          <Icon name="dashboard"/><span>{{labels.grid}}</span>
+        </a>
         <button v-for="group in centers" :key="group.icon" type="button" :data-center="group.icon"
           :aria-label="group.label" :aria-current="center===group.icon?'true':undefined"
           aria-controls="workspace-navigation" @click="selectCenter(group)">
           <Icon :name="group.icon==='panel'?'settings':group.icon"/>
           <span>{{labels[group.icon]}}</span>
         </button>
-        <a href="#/overview" :aria-label="overview.label" :aria-current="center===overview.icon?'page':undefined">
-          <Icon name="dashboard"/><span>{{labels.grid}}</span>
-        </a>
       </nav>
       <SecuritySearch :api="api" :key="page"/>
       <AccountMenu :key="page" :username="username" :role="role" :wall="wall"

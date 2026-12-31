@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import { timeNo } from "./display"
 import {ref,computed,onMounted,onBeforeUnmount} from "vue"
 import {type Api,pct,decimal,when} from "./research"
 type Item=Record<string,any>
 const props=defineProps<{api:Api,editable:boolean,controlPanel?:boolean}>()
-const tabs=["因子总览","因子管理","因子挖掘","分析验证","因子组合","自主进化"]
+import CnFactorLibrary from "./CnFactorLibrary.vue"
+const tabs=["因子总览","因子管理","因子挖掘","分析验证","因子组合","自主进化",...(marketInfo.currency==="CNY"?["A股因子库"]:[])]
 const tab=ref(props.controlPanel?2:0),lab=ref<Item>(),snapshots=ref<Item[]>([]),sid=ref(""),error=ref(""),busy=ref(false),notice=ref("")
 const report=ref<Item>(),id=ref(""),query=ref(""),category=ref(""),focus=ref(""),preview=ref<Item>(),versions=ref<Item[]>([])
 const edit=ref<Item>({name:"",category:"自定义",expr:"pct(tr,20) / std(ret,60)",enabled:true})
@@ -97,7 +100,7 @@ onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String
 <section class="card">
  <div class="top"><h2>因子研究工作台</h2><span class="flag ice">日线 · 仅研究</span></div>
  <div v-if="!controlPanel" class="row fnav"><button v-for="(title,i) in tabs" :key="title" :aria-pressed="tab===i" :class="{plain:tab!==i}" @click="tab=i">{{title}}</button></div>
- <div class="row" v-if="lab">
+ <div class="row" v-if="lab&&tab!==6">
  <label>计算输入 <select aria-label="研究快照" v-model="sid" @change="preview=undefined"><option value="" disabled>选择逐日成分快照</option><option v-for="s in snapshots" :key="s.snapshot" :value="s.snapshot" :disabled="!s.point_in_time">{{s.start}} 至 {{s.end}} · {{s.symbols.length-1}} 股 · {{timeNo(s.snapshot,s.created)}} {{s.point_in_time?"":"缺成分"}}</option></select></label>
  <label v-if="report">研究结果 <select aria-label="研究结果" :value="id" @change="(e)=>guard(()=>select((e.target as HTMLSelectElement).value))"><option v-for="s in lab.studies.filter((v:Item)=>v.state==='done')" :value="s.id" :key="s.id">{{timeNo(s.id,s.created)}}</option></select></label>
  <span v-if="active" class="flag amber">{{active.note}}</span>
@@ -109,7 +112,8 @@ onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String
  <p v-if="report&&sid!==report.meta.snapshot" class="amber">计算输入与结果快照不同。下方统计对应已完成的研究。</p>
  <p v-if="error" class="alert" role="alert">{{error}}</p><p v-else-if="notice" class="mint">{{notice}}</p>
 </section>
-<template v-if="lab">
+<CnFactorLibrary v-if="tab===6" :api="api" :editable="editable"/>
+<template v-else-if="lab">
 <section class="card" v-if="tab===0">
  <div class="facts"><span>研究目录<b>{{lab.catalog.length}}</b></span><span>本轮计算<b>{{report?.total??"—"}}</b></span><span>自动发现<b class="ice">{{report?.created_count??"—"}}</b></span><span>通过初筛<b>{{report?.passed??"—"}}</b></span><span>有效 / 正式<b>{{report?report.effective+" / "+report.formal:"—"}}</b></span><span>持续衰减<b class="amber">{{report?rows.filter(d=>d.decline).length:"—"}}</b></span></div>
  <div class="fpair">
@@ -157,7 +161,7 @@ onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String
 <template v-if="current">
 <div class="row"><strong>{{current.name}}</strong><span class="ice">{{current.expr}}</span><span class="flag amber">{{current.direction===1?"正向":"反向"}}</span><button v-if="editable&&!current.model" class="plain" @click="open(current,true)">另存为候选</button></div>
 <p v-if="current.model">训练段自编码器 · {{current.model.train_rows}} 行 · {{current.model.epochs}} 轮 · {{current.model.inputs.length}} 项输入 · {{current.model.model}}</p>
-<p v-if="current.time_series">市场环境按时间序列另行评估 · SPY 未来 {{report.horizon}} 日收益 IC {{decimal(current.time_series[report.horizon])}}</p>
+<p v-if="current.time_series">市场环境按时间序列另行评估 · {{marketInfo.benchmark}} 未来 {{report.horizon}} 日收益 IC {{decimal(current.time_series[report.horizon])}}</p>
 <p>{{current.veto.join(" · ")||"等待独立验证"}}　校正 p 值 {{decimal(current.adjusted)}} · {{current.periods}} 个不重叠样本</p>
 <template v-if="current.audit">
 <div class="facts"><span>历史留出 Rank IC<b>{{decimal(current.audit.rank)}}</b></span><span>留出校正 p 值<b>{{decimal(current.audit.adjusted)}}</b></span><span>筛选 FDR 校正<b>{{decimal(current.fdr)}}</b></span><span>最大相关度<b>{{decimal(current.dependence)}}</b></span><span>缺失 / 插补<b>{{current.missing.unavailable}} / {{current.missing.imputed}}</b></span></div>
@@ -194,7 +198,7 @@ onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String
 <template v-if="mix.results">
 <div class="facts"><span>成熟预测<b>{{mix.n}}</b></span><span>方向命中率<b>{{pct(mix.accuracy)}}</b></span><span>多数类对照<b>{{pct(mix.majority)}}</b></span><span>Brier<b>{{decimal(mix.brier)}}</b></span><span>同池等权<b>{{pct(mix.base.net_return)}}</b></span></div>
 <p v-if="mix.contribution">ROC-AUC {{decimal(mix.auc)}} · 训练期先验 Brier {{decimal(mix.baseline_brier)}} · 收益均方误差 {{decimal(mix.mse,6)}}</p>
-<div class="scroll"><table><thead><tr><th>策略</th><th>成本前收益</th><th>净收益</th><th>年化</th><th>最大回撤</th><th>夏普</th><th>换手倍数</th><th>佣金与滑点 USD</th><th>1 倍超额</th><th>2 倍超额</th><th>3 倍超额</th><th>状态</th></tr></thead>
+<div class="scroll"><table><thead><tr><th>策略</th><th>成本前收益</th><th>净收益</th><th>年化</th><th>最大回撤</th><th>夏普</th><th>换手倍数</th><th>佣金与滑点 {{marketInfo.currency}}</th><th>1 倍超额</th><th>2 倍超额</th><th>3 倍超额</th><th>状态</th></tr></thead>
 <tbody><tr v-for="(a,k) in mix.results" :key="k"><template v-if="a"><td>{{labels[k]}}</td><td class="af-number">{{pct(a.gross_return)}}</td><td class="af-number">{{pct(a.metrics.net_return)}}</td><td class="af-number">{{pct(a.metrics.annual)}}</td><td class="af-number">{{pct(a.metrics.max_drawdown)}}</td><td class="af-number">{{decimal(a.metrics.sharpe,2)}}</td><td class="af-number">{{decimal(a.metrics.turnover,2)}}</td><td class="af-number">{{decimal(a.metrics.fee_usd+a.metrics.impact_usd,2)}}</td><td v-for="i in 3" :key="i">{{pct(a.costs[i])}}</td><td>{{a.frozen?'触发冻结':'研究回放'}}</td></template><td v-else>输入缺失，停止回放</td></tr></tbody></table></div>
 <div v-if="mix.results.fixed" class="fpair">
  <div><h2>固定组合与等权 · 累计净值</h2>
@@ -234,7 +238,7 @@ onKpi(['factor'],()=>{if(!busy.value)return reload().catch(e=>error.value=String
 <td><button v-if="v.strategy==='factor'" class="plain" :disabled="busy" @click="guard(async()=>{await select(v.validation_id);tab=3})">查看验证</button><span v-else>待关联</span></td></tr></tbody></table></div>
 <h2>模拟账户反馈</h2><p>最近 100 条平仓复盘与预测到期记录。未绑定因子版本的事件仅供复核，不计入因子收益或晋级证据。</p>
 <p v-if="!lab.simulation_feedback?.length">暂无可核对的账户事件</p>
-<div v-else class="scroll limited"><table><thead><tr><th>来源</th><th>账户</th><th>事件序号</th><th>发生时间</th><th>事件</th><th>标的</th><th>已实现盈亏（美元）</th><th>订单</th></tr></thead>
+<div v-else class="scroll limited"><table><thead><tr><th>来源</th><th>账户</th><th>事件序号</th><th>发生时间</th><th>事件</th><th>标的</th><th>已实现盈亏（{{marketInfo.currency}}）</th><th>订单</th></tr></thead>
 <tbody><tr v-for="v in lab.simulation_feedback" :key="v.account+'-'+v.seq"><td>{{v.mode==='replay'?'历史回放':'模拟观察'}}</td><td :title="v.account">{{short(v.account)}}</td><td>{{v.seq}}</td><td>{{new Date(Number(v.occurred)).toLocaleString("zh-CN",{hour12:false})}}</td><td>{{v.kind==='REVIEW'?'平仓复盘':'预测到期'}}</td><td>{{v.symbol||'—'}}</td><td class="af-number">{{decimal(v.realized_usd,2)}}</td><td :title="v.order_id">{{v.order_id||'—'}}</td></tr></tbody></table></div>
 </section>
 <section class="card" v-if="!controlPanel&&(tab===2||tab===5)">

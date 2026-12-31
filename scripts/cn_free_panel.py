@@ -1,0 +1,49 @@
+"""Audit public quotes and publish a separate research-only cross-section archive."""
+import json
+import math
+from pathlib import Path
+import pandas as pd
+import duckdb
+import cn_open as base
+from cn_session import root
+
+def prepare():
+    sessions=base.calendar()
+    last=base.latest
+    allowed=set(sessions.day)
+    stocks=json.loads((root/"symbols.json").read_text())
+    close=pd.read_parquet(root/'close.parquet')
+    if set(close.day)!={last}:raise ValueError("stale close")
+    rows=[]
+    for ticker in stocks:
+        cache=root/(ticker+'.json')
+        if not cache.exists():continue
+        try:data=json.loads(cache.read_text())
+        except ValueError:continue
+        for item in data:
+            if item['day']>=last or item['day'] not in allowed:continue
+            o,h,l,c,v=[float(item[k]) for k in ['open','high','low','close','volume']]
+            if 0<l<=min(o,c)<=max(o,c)<=h and v>0 and math.isfinite(h+v):rows.append((ticker[2:],item['day'],o,h,l,c,v))
+    history=pd.DataFrame(rows,columns="symbol day open high low close volume".split()).drop_duplicates(['symbol','day'],keep=False)
+    print('history',history.symbol.nunique(),len(history),flush=True)
+    merged=pd.concat([history,close],ignore_index=True)
+    merged['turnover']=merged.turnover/1000
+    merged['volume']=merged.volume/100
+    path=base.root/'research.parquet'
+    with duckdb.connect(config={'threads':3,'memory_limit':'1700MB'}) as db:
+        db.register('recent',merged)
+        db.read_parquet(str(base.root/'daily.parquet')).create_view('hf')
+        db.execute("""create temp view validated as select stock_code as symbol, date::date::varchar as day,round(open,2) as open,round(high,2) as high,round(low,2) as low,round(close,2) as close,volume/100 as volume,amount/1000 as turnover from hf where date>='2019-01-01' and low>0 and volume>0 and amount>0 and least(open,close)>=low and greatest(open,close)<=high and isfinite(open+close+high+low+amount+volume)""")
+        conflicts=db.execute("select count(*) from recent r join validated h using (day,symbol) where abs(h.close-r.close)>.005").fetchone()[0]
+        print("conflicting closes excluded from new source",conflicts,flush=True)
+        db.execute(f"""copy (select * from validated union all select symbol,day,open,high,low,close,volume,turnover from recent anti join validated using (day,symbol)) to '{path.as_posix()}' (format parquet, compression zstd)""")
+        db.read_parquet(str(path)).create_view("output")
+        print(db.execute("select day,count(*),count(distinct symbol) from output group by day order by day desc limit 5").fetchall(),flush=True)
+        print(db.execute("select left(symbol,1),count(*) from output a join (select symbol from output where day=?) b using(symbol) where day=? group by 1",[last,sessions.day.iloc[-2]]).fetchall(),flush=True)
+    return path
+
+def publish():
+    result=prepare()
+    base.publish_archive(result,"current","research")
+
+if __name__=="__main__":publish()

@@ -32,7 +32,7 @@ def index():
         counts = jobs.sql(
             db, "SELECT state,count(*) AS n FROM historical_runs GROUP BY state"
         ).fetchall()
-    latest = jobs.ROOT / "history/latest.json"
+    latest = jobs.data_root() / "history/latest.json"
     sid = load(latest)["snapshot"] if latest.exists() else None
     version = service.code_id()
 
@@ -118,7 +118,7 @@ def review(jid: str):
         or audit.get("backtest_seal") != record["seal"]
     ):
         raise HTTPException(409, "审核引用的历史任务或证据摘要不匹配")
-    latest = jobs.ROOT / "history/latest.json"
+    latest = jobs.data_root() / "history/latest.json"
     dataset = load(latest)["snapshot"] if latest.exists() else None
     stale = (
         not dataset
@@ -166,8 +166,10 @@ def replay(
     jid: str,
     strategy: str,
     offset: int = Query(0, ge=0),
-    symbol: str = Query("SPY", pattern="^[A-Z0-9.-]{1,32}$"),
+    symbol: str | None = Query(None, pattern="^[A-Z0-9.-]{1,32}$"),
 ):
+    from . import rooms
+    symbol = symbol or rooms.current.get().benchmark
     record = report(jid)
     ledger = record["strategies"].get(strategy, {}).get("ledger")
     if not ledger or offset >= len(record["days"]):

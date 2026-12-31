@@ -9,7 +9,7 @@ can be filled, and each must have a matching archived provider response.
 import io
 import json
 import re
-from functools import lru_cache
+from .rooms import cached as lru_cache
 
 import pandas as pd
 
@@ -35,7 +35,7 @@ def _fill(frame, cfg, through):
     def verified(sha, symbol):
         if not re.fullmatch("[a-f0-9]{64}", sha):
             raise ValueError("量价凭证编号无效")
-        raw = (jobs.ROOT / "raw" / provider / sha).read_bytes()
+        raw = (jobs.data_root() / "raw" / provider / sha).read_bytes()
         if data.digest(raw) != sha:
             raise ValueError("量价凭证摘要冲突")
         proofs.add(sha)
@@ -49,7 +49,7 @@ def _fill(frame, cfg, through):
             if not bar or bar != json.loads(row["body"]):
                 raise ValueError("缓存量价与原始凭证冲突")
         else:
-            path = jobs.ROOT / "market-history" / through / f"{symbol}-bars.json"
+            path = jobs.data_root() / "market-history" / through / f"{symbol}-bars.json"
             if not path.is_file():
                 raise ValueError(f"等待原始量价 {day} {symbol}")
             bar = verified(data.load(path)["sha256"], symbol).get(day)
@@ -62,7 +62,7 @@ def _fill(frame, cfg, through):
 def freeze(cfg, through):
     if not re.fullmatch(r"\d{4}-\d\d-\d\d", through):
         raise ValueError("冻结日期无效")
-    folder = jobs.ROOT / "inbox" / "research" / through
+    folder = jobs.data_root() / "inbox" / "research" / through
     manifest = folder / "manifest.json"
     if not manifest.is_file():
         return None
@@ -80,12 +80,13 @@ def freeze(cfg, through):
     buf = (folder / "daily.csv").read_bytes()
     if spec.get("sha256") != data.digest(buf):
         raise ValueError("研究证据包摘要不符")
-    frame = pd.read_csv(io.BytesIO(buf))
+    from . import rooms
+    frame = pd.read_csv(io.BytesIO(buf), dtype={"symbol": str})
     required = {"date", "symbol", "member", "split", "dividend", "available_at", *free_daily.FIELDS}
     if not required.issubset(frame.columns) or frame.empty or frame.duplicated(["date","symbol"]).any():
         raise ValueError("研究证据包缺少字段或包含重复日线")
     if (not frame.symbol.isin(cfg["axis"]).all() or set(frame.symbol) != set(cfg["axis"])
-            or not frame.symbol.str.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}", na=False).all()
+            or not frame.symbol.str.fullmatch(rooms.current.get().pattern, na=False).all()
             or not frame.date.str.fullmatch(r"\d{4}-\d\d-\d\d", na=False).all()
             or frame.date.max() != through):
         raise ValueError("研究证券池或截止日不符")
@@ -94,15 +95,15 @@ def freeze(cfg, through):
     if bars.date.nunique() < 2100:
         raise ValueError("研究包不足 2100 个完整交易日")
     packet = data.digest(declaration)
-    root = jobs.ROOT / "research-packets" / packet
+    root = jobs.data_root() / "research-packets" / packet
     data.atomic(root / "manifest.json", declaration)
     data.atomic(root / "daily.csv", buf)
     merged = frame.to_csv(index=False, lineterminator="\n").encode()
     path = root / data.digest(merged) / "bars.csv"
     data.atomic(path, merged)
-    _, meta = data.snapshot(jobs.ROOT, path, True, dataset=dict(
+    _, meta = data.snapshot(jobs.data_root(), path, True, dataset=dict(
         center_sources=sources, packet=packet, receipts=proofs))
-    check = model_readiness.check_snapshot(jobs.ROOT, meta)
+    check = model_readiness.check_snapshot(jobs.data_root(), meta)
     if not check["ready"]:
         raise ValueError(check["reasons"][0])
     return meta

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
+import { inject as injectScope } from 'vue'
+const simulationStorageKey="simulation-account"+injectScope('storageScope',()=> '')()
 import { useNumber, timeNo } from "./display"
 const numberOf = useNumber()
 import { computed,nextTick,onMounted,onBeforeUnmount,reactive,ref,watch } from "vue"
@@ -42,8 +46,8 @@ function inspectNode(node:Item){
 const order=reactive({symbol:"",buy:true,qty:1,kind:"market",tif:"DAY",limit:0,stop:0,take:0,trail:500,slice_qty:1})
 const section=ref(props.page==="risk"?"风险与执行":props.page==="journal"?"流水":props.page==="signals"?"委托":"持仓")
 const kind=ref(""),oid=ref(""),before=ref(0)
-const usd=(n?:number)=>n==null?"—":"$"+money(n/100)
-const time=(v?:number)=>v?new Date(v).toLocaleString("zh-CN",{timeZone:"America/New_York",hour12:false}):"—"
+const usd=(n?:number)=>n==null?"—":marketInfo.prefix+money(n/100)
+const time=(v?:number)=>v?new Date(v).toLocaleString("zh-CN",{timeZone:marketInfo.zone,hour12:false}):"—"
 const chart=computed(()=>{
  const rows=data.value?.days??[]
  const low=Math.min(...rows.map(x=>x.nav)),high=Math.max(...rows.map(x=>x.nav))
@@ -72,7 +76,7 @@ async function load(id=uid.value){
   const d=await props.api<Directory>("simulation")
   if(n!==seq)return
   info.value=d
-  const prior=sessionStorage.getItem("simulation-account")
+  const prior=sessionStorage.getItem(simulationStorageKey)
   id=id||props.requestedAccount||d.accounts.find(x=>x.id===prior)?.id||d.accounts.find(x=>x.status!=="ARCHIVED")?.id||d.accounts[0]?.id
   if(id&&!d.accounts.some(x=>x.id===id)){
    selectAccount('')
@@ -85,7 +89,7 @@ async function load(id=uid.value){
   const item=await props.api<Data>("simulation/accounts/"+id+"?"+q)
   if(n!==seq)return
   if(item.book.id!==id)throw Error("账户编号与返回的账本不一致，已暂停展示。")
-  sessionStorage.setItem("simulation-account",id)
+  sessionStorage.setItem(simulationStorageKey,id)
   data.value=item;error.value=""
  }catch(e){if(n===seq){data.value=undefined;error.value=String(e)}}
 }
@@ -122,9 +126,9 @@ function act(action:string,target=""){
  return post("action",{action,target,amount:["deposit","withdraw"].includes(action)?amount.value:0})
 }
 function protect(s:string,p:Item){
- const floor=prompt("止损价（美元），只能收紧",String(p.floor/100))
+ const floor=prompt("止损价（"+marketInfo.currency+"），只能收紧",String(p.floor/100))
  if(!floor)return
- const take=prompt("止盈价（美元）",String(p.take/100))
+ const take=prompt("止盈价（"+marketInfo.currency+"）",String(p.take/100))
  if(take)post("action",{action:"protect",target:s,floor:Math.round(Number(floor)*100),take:Math.round(Number(take)*100)})
 }
 const ledger=ref<HTMLElement>()
@@ -185,12 +189,12 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
 <div class="sim" :class="{'sim-workspace':!controlPanel}">
  <section class="card sim-head">
   <div class="top"><h1 v-if="!controlPanel&&page==='trading-center'">模拟交易中心</h1><h2 v-else>{{controlPanel?'账户监控':page==='risk'?'当前模拟账户风险':'模拟交易工作台'}}</h2><div class="row">
-   <span class="flag ice">仅模拟 · USD（美元）</span>
+   <span class="flag ice">仅模拟 · {{marketInfo.currency}}</span>
    <select v-if="info?.accounts.length" aria-label="切换模拟账户" :disabled="busy" :value="uid" @change="switchAccount(($event.target as HTMLSelectElement).value)"><option v-if="!uid" disabled value="">请选择模拟账户</option><option v-for="a in info.accounts" :key="a.id" :value="a.id">{{a.name}} · {{modes[a.mode]}} · {{timeNo(a.id,a.created)}}</option></select>
    <button v-if="editable" @click="creating=!creating">{{creating?'收起':'新建模拟账户'}}</button>
   </div></div>
   <nav v-if="page==='trading-center'||page==='risk'" class="sim-nav" aria-label="模拟交易工作区"><a :href="accountLink('account')">模拟账户</a><a href="#/plan">模拟交易计划</a><a :href="accountLink('signals')">信号与委托</a><a :href="accountLink('journal')">成交与对账</a><a :href="accountLink('risk')">风险控制</a><a href="#/runtime?tab=trade">交易控制</a></nav>
-  <p v-if="info&&!current">{{info.regular?'美股正常交易时段':'美股非正常交易时段'}}　{{time(info.now)}} 美东　·　{{info.coverage.enabled?'计划订阅 '+info.coverage.selected.length+' / '+info.coverage.limit:'实时行情未启用或缺少授权'}}　<a href="#/sources" class="link">数据采集</a></p>
+  <p v-if="info&&!current">{{marketInfo.label+(info.regular?'正常交易时段':'非正常交易时段')}}　{{time(info.now)}} {{marketInfo.time}}　·　{{info.coverage.enabled?'计划订阅 '+info.coverage.selected.length+' / '+info.coverage.limit:'实时行情未启用或缺少授权'}}　<a href="#/sources" class="link">数据采集</a></p>
   <p v-if="(current?.stop??info?.global_stop)?.frozen" class="alert">全局紧急停止 · {{(current?.stop??info?.global_stop)?.reason}}</p>
   <p v-if="uid&&stale" role="status" class="alert">{{channel}} · 等待最新账户快照，已有数值仅供核对。</p>
   <p class="alert" v-if="error" role="alert">{{error}}</p><p role="status" v-if="message">{{message}}</p>
@@ -198,7 +202,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
    <h3>独立实验 · 新账户初始暂停</h3>
    <div class="row">
     <label>账户名称<input v-model="setup.name" required maxlength="60"></label>
-    <label>初始美元<input v-model.number="setup.capital" type="number" min="1000" required></label>
+    <label>初始资金（{{marketInfo.currency}}）<input v-model.number="setup.capital" type="number" min="1000" required></label>
     <label>执行模式<select v-model="setup.mode"><option v-for="v in ['manual','assisted','auto','shadow']" :key="v" :value="v">{{modes[v]}}</option></select></label>
     <label v-if="setup.mode==='manual'">监控代码<input v-model="watchlist" placeholder="用逗号分隔" required></label>
     <label v-else>模型与融合策略<select v-model="setup.model" required><option value="">选择登记版本</option><option v-for="m in info?.models" :key="m.run_id" :value="m.run_id" :disabled="m.state==='quarantined'||(setup.mode!=='shadow'&&m.state!=='paper')">{{numberOf(m.run_id)}} · v{{m.version}} · {{m.state}}</option></select></label>
@@ -220,7 +224,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
    <div v-if="page==='risk'" class="row">
     <strong>{{book.name}}</strong><span>{{book.id}}</span>
     <span>{{stale||!current?'授权待核验':permission==='PAPER_ENABLED'?'已授权模拟交易':permission==='REDUCE_ONLY'?'仅可减仓':'交易锁定'}}</span>
-    <span>上次对账 {{time(book.checked)}} 美东</span>
+    <span>上次对账 {{time(book.checked)}} {{marketInfo.time}}</span>
     <a v-if="book.mode!=='replay'&&book.status!=='ARCHIVED'" class="link" :href="'#/runtime?tab=accounts&account='+uid">前往本账户监控与处置</a>
    </div>
    <p v-if="book.mode==='replay'" class="notice">历史回放 · 只读　截至 {{book.day}}　以下数据使用虚拟时钟，未计入正式前瞻。行情页列出末次估值和最近一次调仓判断。</p>
@@ -255,7 +259,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
      <button class="plain" @click="act('stop')">停止新增</button><button class="plain" @click="act('reconcile')">核对账本</button>
      <button class="danger" @click="act('emergency')">停止本账户</button>
     </div>
-    <details><summary>资金存取与归档</summary><div class="row"><label>金额（美元）<input v-model.number="amount" type="number" min="1"></label>
+    <details><summary>资金存取与归档</summary><div class="row"><label>金额（{{marketInfo.currency}}）<input v-model.number="amount" type="number" min="1"></label>
     <button @click="act('deposit')">追加</button><button @click="act('withdraw')">提取</button><button class="plain" @click="act('archive')">归档账户</button></div></details>
    </template>
   </template>
@@ -270,7 +274,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
     <select v-model="filter" aria-label="持仓筛选"><option value="all">全部持仓</option><option value="signal">有效预测</option><option value="risk">风险关注</option><option value="positive">浮盈</option><option value="negative">浮亏</option></select>
    </div>
    <div class="scroll"><table aria-label="实时持仓"><thead><tr>
-    <th>证券</th><th>风险</th><th>持有</th><th>可卖</th><th>冻结</th><th>平均成本</th><th>最新估值</th><th>市值</th><th>仓位</th><th>浮盈亏</th><th>浮盈亏率</th><th>今日贡献</th><th>累计已实现</th><th>上涨概率</th><th>预期收益</th><th>建议</th><th>目标股数</th><th>止损</th><th>距止损</th><th>止盈</th><th>距止盈</th><th>最高</th><th>最低</th><th>建仓时间 · 美东</th><th>持仓小时</th><th>估值时间 · 美东</th><th>操作</th>
+    <th>证券</th><th>风险</th><th>持有</th><th>可卖</th><th>冻结</th><th>平均成本</th><th>最新估值</th><th>市值</th><th>仓位</th><th>浮盈亏</th><th>浮盈亏率</th><th>今日贡献</th><th>累计已实现</th><th>上涨概率</th><th>预期收益</th><th>建议</th><th>目标股数</th><th>止损</th><th>距止损</th><th>止盈</th><th>距止盈</th><th>最高</th><th>最低</th><th>建仓时间 · {{marketInfo.time}}</th><th>持仓小时</th><th>估值时间 · {{marketInfo.time}}</th><th>操作</th>
    </tr></thead><tbody><tr v-for="{s,p,signal,mv,pnl,weight,risk,distance,change,contribution} in positions" :key="s">
    <td>{{s}} {{book.quotes[s]?.name||''}}</td><td :class="risk==='正常'?'':'minus'">{{risk}}</td>
    <td>{{p.qty}}</td><td>{{p.qty-p.locked}}</td><td>{{p.locked}}</td><td class="af-number">{{usd(p.basis/p.qty)}}</td><td class="af-number">{{usd(p.mark)}}</td>
@@ -302,22 +306,22 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
    <tbody><tr v-for="o in book.orders" :key="o.id"><td>{{o.symbol}}</td><td>{{o.buy?'买入':'卖出'}}</td><td>{{kinds[o.kind]}}</td><td>{{o.tif}}</td><td>{{o.qty}}</td><td>{{o.qty-o.left}}</td><td>{{o.left}}</td><td class="af-number">{{usd(o.reserve)}}</td><td>{{o.state}}</td><td>{{time(o.submitted)}}</td><td><button class="link" @click="history(o.id)">时间线</button> <button v-if="canTrade&&!o.protective&&book.mode!=='replay'" class="link" @click="act('cancel',o.id)">撤单</button></td></tr></tbody></table></div>
    <p v-if="!Object.keys(book.orders).length">无在途委托。已完成、过期及风控拒绝的记录可在流水中查阅。</p>
    <template v-if="data.broker?.length"><h3>Alpaca Paper（模拟券商）独立成交对照 · 不合并资产</h3>
-   <div class="scroll"><table><thead><tr><th>客户端订单</th><th>外部状态</th><th>本地数量</th><th>本地均价</th><th>外部数量</th><th>外部均价（美元）</th></tr></thead>
+   <div class="scroll"><table><thead><tr><th>客户端订单</th><th>外部状态</th><th>本地数量</th><th>本地均价</th><th>外部数量</th><th>外部均价（{{marketInfo.currency}}）</th></tr></thead>
    <tbody><tr v-for="r in data.broker" :key="r.client_id"><td>{{r.client_id}}</td><td>{{r.status}}</td><td>{{r.local_qty}}</td><td class="af-number">{{usd(r.local_avg)}}</td><td>{{r.receipt.filled_qty??'—'}}</td><td>{{r.receipt.filled_avg_price??'—'}}</td></tr></tbody></table></div></template>
   </template>
   <template v-if="section==='行情与决策'">
    <p>实时推送按部分市场口径显示，延迟综合逐笔量单列。模型沿用日线推理周期。监控缺口 {{info?.coverage.uncovered.join('、')||'无'}}</p>
-   <div class="scroll"><table><thead><tr><th>代码</th><th>价格 / 中价</th><th>买价</th><th>卖价</th><th>来源</th><th>价格时间 · 美东</th><th>接收延迟</th><th>逐笔股数</th><th>延迟 SIP（综合行情）股数</th><th>SIP（综合行情）时间</th><th>上涨概率</th><th>预期收益</th><th>建议股数变化</th><th>原因</th><th>操作</th></tr></thead>
+   <div class="scroll"><table><thead><tr><th>代码</th><th>价格 / 中价</th><th>买价</th><th>卖价</th><th>来源</th><th>价格时间 · {{marketInfo.time}}</th><th>接收延迟</th><th>逐笔股数</th><th>延迟 SIP（综合行情）股数</th><th>SIP（综合行情）时间</th><th>上涨概率</th><th>预期收益</th><th>建议股数变化</th><th>原因</th><th>操作</th></tr></thead>
    <tbody><tr v-for="s in new Set([...book.watch,...Object.keys(book.quotes)])" :key="s"><td>{{s}}</td><td class="af-number">{{usd(book.quotes[s]?.price)}}</td><td class="af-number">{{usd(book.quotes[s]?.bid)}}</td><td class="af-number">{{usd(book.quotes[s]?.ask)}}</td><td>{{book.quotes[s]?.feed||'无行情'}} {{book.quotes[s]?.halted?'停牌':book.quotes[s]?.stale?'过期':''}}</td><td>{{time(book.quotes[s]?.at)}}</td><td>{{book.quotes[s]?.received?book.quotes[s].received-book.quotes[s].at+' 毫秒':'—'}}</td><td>{{book.quotes[s]?.volume||'—'}}</td><td>{{book.quotes[s]?.sip_size??'—'}}</td><td>{{time(book.quotes[s]?.sip_at)}}</td><td class="af-number">{{pct(book.signals[s]?.probability)}}</td><td class="af-number">{{pct(book.signals[s]?.expected_return)}}</td><td>{{book.signals[s]?.delta??'—'}}</td><td>{{book.signals[s]?.reason||'等待有效预测'}}</td><td><button class="link" v-if="book.signals[s]" @click="inspect(book.signals[s])">依据</button> <button v-if="canTrade&&book.mode==='assisted'&&book.signals[s]?.approved&&!book.signals[s].accepted" :disabled="busy||!book.signals[s].valid||!allowed(book.signals[s].delta>0)" @click="act('accept',s)">接受建议</button></td></tr></tbody></table></div>
   </template>
   <template v-if="section==='流水'">
    <div class="row"><select aria-label="筛选流水" v-model="kind" @change="history()"><option value="">所有事件</option><option v-for="v in ['DECISION','FILL','PARTIALLY_FILLED','CANCELLED','EXPIRED','RISK_REJECTED','WAIT','REVIEW','TRIGGER','FREEZE','RELEASE','SETTLED','DEPOSIT','WITHDRAWAL','OUTCOME']" :key="v">{{v}}</option></select><button v-if="oid||before" class="link" @click="history()">返回最新</button><span>共 {{book.seq}} 条事件 · 上次对账 {{time(book.checked)}}</span></div>
-   <div class="scroll"><table><thead><tr><th>序号</th><th>业务时间 · 美东</th><th>事件</th><th>代码</th><th>成交股数</th><th>成交价</th><th>成本</th><th>已实现盈亏</th><th>现金变动</th><th>变动后</th><th>原因</th><th>记录</th></tr></thead>
+   <div class="scroll"><table><thead><tr><th>序号</th><th>业务时间 · {{marketInfo.time}}</th><th>事件</th><th>代码</th><th>成交股数</th><th>成交价</th><th>成本</th><th>已实现盈亏</th><th>现金变动</th><th>变动后</th><th>原因</th><th>记录</th></tr></thead>
    <tbody><tr v-for="r in data.events" :key="r.seq"><td>{{r.seq}}</td><td>{{time(r.at)}}</td><td>{{r.kind}}</td><td>{{r.symbol||'—'}}</td><td>{{r.kind==='FILL'?r.quantity:'—'}}</td><td class="af-number">{{usd(r.price)}}</td><td class="af-number">{{usd(r.cost)}}</td><td class="af-number">{{usd(r.realized)}}</td><td class="af-number">{{usd(r.before!=null?r.delta:undefined)}}</td><td class="af-number">{{usd(r.after)}}</td><td>{{r.reason||'—'}}</td><td><button class="link" @click="detail=r">详情</button> <button v-if="r.order_id" class="link" @click="kind='';history(r.order_id)">时间线</button></td></tr></tbody></table></div>
    <button class="plain" v-if="data.events.length===100" @click="history(oid,data.events[99].seq)">更早记录</button>
   </template>
   <template v-if="section==='净值与复盘'">
-   <h3>日结净资产 · USD（美元）</h3>
+   <h3>日结净资产 · {{marketInfo.currency}}</h3>
    <template v-if="data.days.length>1"><svg viewBox="0 0 900 112" width="100%" role="img" aria-label="日结净资产走势"><polyline :points="chart" stroke="#239b89" fill="none" stroke-width="2.5"/></svg>
    <div class="top"><span>{{data.days[0].day}} · {{usd(data.days[0].nav)}}</span><span>{{data.days.at(-1)?.day}} · {{usd(data.days.at(-1)?.nav)}}</span></div></template>
    <p v-else>至少两个日结点后绘制净值曲线。</p>
@@ -332,7 +336,7 @@ onBeforeUnmount(()=>{seq++;inspectId++;clearTimeout(reloadTimer)})
  </section>
  <Drawer v-if="detail" title="模拟交易记录" @close="detail=undefined">
  <div v-if="detail.委托时间线" class="scroll"><table>
- <thead><tr><th>序号</th><th>美东时间</th><th>事件</th><th>证券</th><th>数量</th><th>价格</th><th>结果或原因</th><th>订单</th><th>依据</th></tr></thead>
+ <thead><tr><th>序号</th><th>{{marketInfo.time}}时间</th><th>事件</th><th>证券</th><th>数量</th><th>价格</th><th>结果或原因</th><th>订单</th><th>依据</th></tr></thead>
  <tbody><tr v-for="x in detail.委托时间线" :key="x.seq">
  <td>{{x.seq}}</td><td>{{time(x.at)}}</td><td>{{x.stage}}</td><td>{{x.symbol}}</td><td>{{x.quantity??x.order?.qty??x.signal?.delta??(x.kind==='DECISION'?x.delta:'—')}}</td><td class="af-number">{{usd(x.price??x.exit_price)}}</td><td>{{x.reason||x.signal?.reason||(x.kind==='OUTCOME'?pct(x.actual):'—')}}</td><td>{{x.order_id||'—'}}</td><td><button class="link" @click="inspectNode(x)">查看节点</button></td>
  </tr></tbody></table></div>

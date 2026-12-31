@@ -159,15 +159,25 @@ def ridge(x, y, alpha, weights):
     return np.linalg.solve(xt @ x + penalty, xt @ y)
 
 
-def logistic(x, y):
+def direction_weights(y):
+    """Mean-one inverse frequency weights from the training partition alone."""
+    up = int(np.count_nonzero(y > 0))
+    down = y.size - up
+    if not up or not down:
+        return (1.0, 1.0)
+    return (y.size / (2 * down), y.size / (2 * up))
+
+
+def logistic(x, y, *, balanced=False):
+    weight = np.take(direction_weights(y), (y > 0).astype(int)) if balanced else 1.0
     y = np.asarray(y > 0, float)
 
     def objective(w):
         z = x @ w
         reg = w.copy()
         reg[0] = 0
-        return (np.logaddexp(0, z) - y * z).mean() + 0.005 * (reg @ reg), x.T @ (
-            expit(z) - y
+        return (weight * (np.logaddexp(0, z) - y * z)).mean() + 0.005 * (reg @ reg), x.T @ (
+            weight * (expit(z) - y)
         ) / len(y) + 0.01 * reg
 
     result = minimize(objective, np.zeros(x.shape[1]), jac=True, method="L-BFGS-B")
@@ -219,6 +229,19 @@ def three_way(z, classes, weights, cx, truth):
     )
 
 
+def return_weight(blocks):
+    """Estimate the signal slope against the training mean on purged inner folds."""
+    if len(blocks) < 2:
+        return 1.0
+    slopes = []
+    for forecast, observed, prior in blocks:
+        delta = forecast - prior
+        energy = float(delta @ delta)
+        slopes.append(float(delta @ (observed - prior)) / max(energy, 1e-12))
+    # One unshrunk prior fold preserves variation with only two validation blocks.
+    return float((1.0 + np.clip(slopes, 0.0, 1.0).sum()) / (1 + len(slopes)))
+
+
 def fit_targets(x, targets, active, names, decision, *, plan=None, check=lambda: None):
     """Expanding h-specific cutoffs. Residual calibration never sees a test return."""
     cards = {}
@@ -246,6 +269,7 @@ def fit_targets(x, targets, active, names, decision, *, plan=None, check=lambda:
         penalties = plan["penalties"] if plan else [1, 100, 1000]
         histories = plan["histories"] if plan else [None]
         losses = {(length, a): [] for length in histories for a in penalties}
+        forecasts = {key: [] for key in losses}
         for k in (0.6, 0.8):
             boundary = int(train[int(len(train) * k)])
             eligible = days + h + (plan["embargo"] if plan else 5) < boundary
@@ -267,6 +291,7 @@ def fit_targets(x, targets, active, names, decision, *, plan=None, check=lambda:
                     losses[length, penalty].append(
                         float(np.mean(abs(pred - y[val, 0])))
                     )
+                    forecasts[length, penalty].append((pred, y[val, 0], y[fit, 0].mean()))
         history, alpha = min(
             losses, key=lambda key: np.mean(losses[key]) if losses[key] else np.inf
         )
@@ -277,6 +302,13 @@ def fit_targets(x, targets, active, names, decision, *, plan=None, check=lambda:
         z = design(raw, card)
         weights = np.exp2((days - train[-1]) / 756)
         beta = ridge(z, y, alpha, weights)
+        if plan:
+            weight = return_weight(forecasts[history, alpha])
+            card["return_weight"] = weight
+            for task in ("return", "net"):
+                j = TASKS.index(task)
+                beta[:, j] *= weight
+                beta[0, j] += (1 - weight) * y[:, j].mean()
         classes = labels["three"][train][active[train]].astype(int) + 1
         cx, cy, _ = rows(cal)
         if not np.isfinite(cy).all() or not np.isfinite(cx).all():

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { computed, ref } from "vue";
 type Phase = {
   annual: {
@@ -48,7 +50,7 @@ async function load(e: Event) {
     <p v-if="error" class="alert">{{ error }}</p>
     <template v-else-if="data">
       <p v-for="(r, k) in data.unavailable" :key="k" class="alert">
-        {{ k === "spy" ? "SPY" : "等权" }} 未成交 ·
+        {{ k === "spy" ? marketInfo.benchmark : "等权" }} 未成交 ·
         {{ r.join("，") }}，不参与持有收益比较。
       </p>
       <p>
@@ -65,7 +67,7 @@ async function load(e: Event) {
               <th>等权</th>
               <th>收益差</th>
               <th>成交</th>
-              <th>费用与滑点 / USD</th>
+              <th>费用与滑点 / {{marketInfo.currency}}</th>
             </tr>
           </thead>
           <tbody>

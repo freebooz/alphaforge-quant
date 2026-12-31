@@ -20,12 +20,12 @@ html,body,body * {
 }
 .dq-shell:has(.dq-centers) {--header-h:64px}
 .dq-shell>header .wrap.top .dq-centers {
-  font-size:16px;
+  font-size:14px;
   min-width:0;flex:0 1 auto;gap:clamp(2px,.4vw,8px);overflow-x:auto;
   overscroll-behavior-inline:contain;justify-content:flex-start;
 }
 .dq-shell>header .dq-centers :is(button,a) {
-  width:clamp(76px,6vw,104px);height:56px;grid-template-rows:24px 22px;row-gap:4px;font-size:16px;font-weight:600;align-content:center;
+  width:clamp(76px,6vw,104px);height:56px;grid-template-rows:24px 22px;row-gap:4px;font-size:inherit;font-weight:600;align-content:center;
   white-space:nowrap;line-height:1.2;letter-spacing:0;border-radius:7px;
 }
 .dq-shell>header .wrap.top .dq-centers .icon {width:24px;height:24px}

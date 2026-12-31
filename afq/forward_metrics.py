@@ -1,4 +1,5 @@
 """Matched close observations for a single verified automatic account."""
+from .rooms import current as room_context
 from datetime import datetime, timezone
 import json
 import math
@@ -26,7 +27,7 @@ def matched_returns(db, account, first, end, target):
         if price and price > 0 and value > 0 and math.isfinite(value) and math.isfinite(price):
             marks[day] = (value, price)
     aligned = sorted(marks)
-    result = dict(paired_closes=len(aligned), benchmark="SPY", comparison="net_minus_price_return")
+    result = dict(paired_closes=len(aligned), benchmark=room_context.get().benchmark, comparison="net_minus_price_return")
     if len(aligned) < 2:
         return result
     expected = cal.index[cal.index > cal.index[0]].strftime("%Y-%m-%d").tolist()

@@ -59,7 +59,7 @@ def check(db, b, add):
         ),
     )
     try:
-        meta = load(jobs.ROOT / "snapshots" / state["snapshot"] / "manifest.json")
+        meta = load(jobs.data_root() / "snapshots" / state["snapshot"] / "manifest.json")
         center_rights.snapshot(meta, "paper", "risk")
         add("日线行情授权", "")
     except (ValueError, KeyError, OSError):

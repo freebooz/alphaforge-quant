@@ -145,6 +145,19 @@ try {
         if ($dbRunning) {
             $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM jobs WHERE state IN ('running','queued')"
             if ($count -ne '0') { throw 'Deployment deferred while training tasks are active.' }
+            $hasRooms = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT to_regclass('public.ws_rooms') IS NOT NULL"
+            if ($hasRooms -eq 't') {
+                $ledgers = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT name FROM public.ws_rooms"
+                foreach ($ledger in $ledgers) {
+                    if ($ledger -notmatch '^room_(owner|[a-f0-9]{32})_(cn|hk|us)$') { throw 'Invalid workspace name' }
+                    $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM $ledger.jobs WHERE state IN ('running','queued')"
+                    if ($count -ne '0') { throw 'Deployment deferred while workspace training tasks are active.' }
+                    if ($env:COMPOSE_PROFILES -eq 'autonomous') {
+                        $count = Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM $ledger.automation_tasks WHERE status IN ('CLAIMED','RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY')"
+                        if ($count -ne '0') {throw 'Deployment deferred during a workspace agent handover.'}
+                    }
+                }
+            }
             if ($env:COMPOSE_PROFILES -eq 'autonomous') {
                 $count=Invoke-AfqDocker compose exec -T db psql -U afq -d afq -Atc "SELECT count(*) FROM automation_tasks WHERE status IN ('RUNNING','EVALUATING','CANDIDATE_READY','PENDING','READY')"
                 if ($count -ne '0') {throw 'Deployment deferred during an agent handover.'}

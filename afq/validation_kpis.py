@@ -2,7 +2,7 @@
 
 from collections import Counter
 from datetime import datetime, timedelta
-from functools import lru_cache
+from .rooms import cached as lru_cache
 import json
 from typing import Literal
 

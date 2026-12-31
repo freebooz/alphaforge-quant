@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import { timeNo } from "./display"
 import {computed,onBeforeUnmount,onMounted,ref} from 'vue'
@@ -114,7 +116,7 @@ onKpi(['backtest', 'profit'],refresh)
     <label>对照 <select v-model="plan.benchmark"><option v-for="k in ['equal','cash','spy']" :key="k" :value="k">{{home.names[k]}}</option></select></label>
     <label>历史区间 <select v-model="plan.period" @change="plan.start=plan.end=null"><option v-for="p of ['1m','3m','6m','1y','3y','5y','10y','15y','20y','30y','40y','50y','max','custom']" :key="p" :value="p">{{p==='custom'?'自定义':p==='max'?'全部':p}}</option></select></label>
     <template v-if="plan.period==='custom'"><label>开始 <input type="date" v-model="plan.start" required></label><label>截止 <input type="date" v-model="plan.end" required></label></template>
-    <label>资金 USD <input type="number" min="1000" max="100000000" v-model.number="plan.capital" required></label>
+    <label>资金 {{marketInfo.currency}} <input type="number" min="1000" max="100000000" v-model.number="plan.capital" required></label>
     <label>每日股票池 <select v-model.number="plan.pool"><option v-for="p in [30,100,300,0]" :key="p" :value="p">{{p||'全部'}}</option></select></label>
     <label>回撤上限 <input type="number" min=".01" :max="home.rules.max_drawdown" step=".01" v-model.number="plan.drawdown" required></label>
     <label>滚动方式 <select v-model="plan.window"><option value="fixed">固定训练</option><option value="expanding">扩展训练</option></select></label>
@@ -135,7 +137,7 @@ onKpi(['backtest', 'profit'],refresh)
     <div class="facts"><span>历史通过<b>{{results.filter(r=>r.historical_passed).length}}</b></span><span>证据不足<b>{{results.filter(r=>r.admission_status==='INSUFFICIENT_EVIDENCE').length}}</b></span><span>拒绝准入<b>{{results.filter(r=>r.admission_status==='REJECTED').length}}</b></span><span>全库正式模拟准入<b>{{home.independent?.approved??'待核验'}}</b></span><span>研究对照<b>{{results.filter(r=>r.admission_status==='RESEARCH').length}}</b></span></div>
     <p class="alert" v-if="results.some(r=>r.metrics.unresolved)">存在未结清敞口，账面收益可能高估可收回金额。请在风险与压力页核对全损情景。</p>
     <p>阶段分按已验证维度列出已得分与可得分。冻结账户的收益差仅供描述，无法证明可持续增益。</p>
-    <p v-if="report.coverage.spy_total_return!=null">同区间 SPY 含息参考累计 {{pct(report.coverage.spy_total_return)}} · 年化 {{pct(report.coverage.spy_total_cagr)}} · 最大回撤 {{pct(report.coverage.spy_total_drawdown)}}。参考序列未计执行费用，未应用账户风控。</p>
+    <p v-if="report.coverage.spy_total_return!=null">同区间 {{marketInfo.benchmark}} 含息参考累计 {{pct(report.coverage.spy_total_return)}} · 年化 {{pct(report.coverage.spy_total_cagr)}} · 最大回撤 {{pct(report.coverage.spy_total_drawdown)}}。参考序列未计执行费用，未应用账户风控。</p>
     <Grid :headers="['策略','累计净收益','收益差','最大回撤','Sharpe','有效样本','阶段分','风险','可信度','准入']" :rows="matrix"/>
    </section>
    <div class="plots"><Plot title="回撤与累计净收益（%）" kind="scatter" :axis="[]" :values="scatter"/>
@@ -148,8 +150,8 @@ onKpi(['backtest', 'profit'],refresh)
    <section class="card"><h2>连续账户 · 重叠窗口仅作描述</h2>
     <Grid :headers="['持有期','窗口数','中位数','盈利比例','最差起点','最差收益','最佳起点','最佳收益','最近']" :rows="entries(v.rolling).map(([k,x])=>[k,x.count,pct(x.median),pct(x.positive),x.worst_start,pct(x.worst),x.best_start,pct(x.best),pct(x.latest)])"/>
     <h2>不同起点重新入场</h2><Grid :headers="['区间','开始日','累计收益','年化','回撤','成交','冻结']" :rows="entries(v.horizons).map(([k,x])=>[k,x.from_day,pct(x.net_return),pct(x.cagr),pct(x.max_drawdown),x.trades,x.frozen?'是':'否'])"/>
-    <h2>市场环境 · 前一日 SPY 特征</h2><Grid :headers="['环境','天数','日均收益','条件复合收益']" :rows="entries(v.regimes).map(([k,x])=>[k,x.days,pct(x.mean),pct(x.net)])"/>
-    <h2>完整往返净盈利集中度</h2><Grid :headers="['最大单笔','前五笔','前十笔','最强股票','最强年份','移除前五笔后 USD']" :rows="[[pct(v.trade_stats.contribution?.top1),pct(v.trade_stats.contribution?.top5),pct(v.trade_stats.contribution?.top10),pct(v.trade_stats.contribution?.stock),pct(v.trade_stats.contribution?.year),cash(v.trade_stats.removed?.top5)]]"/>
+    <h2>市场环境 · 前一日 {{marketInfo.benchmark}} 特征</h2><Grid :headers="['环境','天数','日均收益','条件复合收益']" :rows="entries(v.regimes).map(([k,x])=>[k,x.days,pct(x.mean),pct(x.net)])"/>
+    <h2>完整往返净盈利集中度</h2><Grid :headers="['最大单笔','前五笔','前十笔','最强股票','最强年份','移除前五笔后 '+marketInfo.currency]" :rows="[[pct(v.trade_stats.contribution?.top1),pct(v.trade_stats.contribution?.top5),pct(v.trade_stats.contribution?.top10),pct(v.trade_stats.contribution?.stock),pct(v.trade_stats.contribution?.year),cash(v.trade_stats.removed?.top5)]]"/>
    </section>
   </template>
   <template v-if="tab===3">
@@ -157,7 +159,7 @@ onKpi(['backtest', 'profit'],refresh)
    <p>实际实验 {{report.experiments}} 次 · 多重检验预算 {{report.trial_budget}} · DSR {{decimal(v.overfitting.dsr)}} · PBO {{pct(v.overfitting.pbo)}} · 日超额校正区间 {{interval(v.statistics.excess?.adjusted,'%')}}</p>
    <p v-if="v.statistics.comparison_days!=null">与基准可比 {{v.statistics.comparison_days}} 日 · 主动策略共同未冻结 {{v.overfitting.common_sessions}} 日　{{v.overfitting.reason}}</p>
     <h2 v-if="entries(v.nearby).length">相邻持股数敏感性</h2>
-    <Grid v-if="entries(v.nearby).length" :headers="['持股数','累计净收益','最大回撤','执行费用 USD','冻结']" :rows="entries(v.nearby).map(([n,x])=>[n,pct(x.net_return),pct(x.max_drawdown),cash(x.cost_usd),x.frozen?'是':'否'])"/>
+    <Grid v-if="entries(v.nearby).length" :headers="['持股数','累计净收益','最大回撤','执行费用 '+marketInfo.currency,'冻结']" :rows="entries(v.nearby).map(([n,x])=>[n,pct(x.net_return),pct(x.max_drawdown),cash(x.cost_usd),x.frozen?'是':'否'])"/>
     <h2>逐段前推</h2>
    <Grid :headers="['训练','训练标签成熟','内部验证','验证标签成熟','测试段','持仓日','净收益','收益差']" :rows="v.folds.map((x:Row,i:number)=>[report?.folds[i]?.training.join(' 至 '),report?.folds[i]?.maturity,report?.folds[i]?.validation.join(' 至 '),report?.folds[i]?.validation_maturity,x.start+' 至 '+x.end,x.invested,pct(x.net),pct(x.excess)])"/>
    <h2>模型及因子</h2><p>{{report.models.join(' + ')||'未使用预测模型'}} · 方向准确率 {{pct(report.model.accuracy)}} · 多数类 {{pct(report.model.majority)}} · 有效预测 {{report.model.count??'—'}}</p>
@@ -172,29 +174,29 @@ onKpi(['backtest', 'profit'],refresh)
     <p :class="{alert:v.metrics.unresolved}">未结清敞口 {{cash(v.metrics.unresolved)}} · 假设全部损失后的累计收益 {{pct(v.metrics.unresolved_loss_return)}}</p>
     <template v-if="entries(v.quarantined).length">
      <h2>隔离持仓与末次估值</h2>
-     <Grid :headers="['证券','隔离日期','股数','末价 USD','账面金额 USD','隔离原因']" :rows="entries(v.quarantined).map(([k,x])=>[k,x.day,x.shares,cash(x.last_price),cash(x.value),x.reason])"/>
+     <Grid :headers="['证券','隔离日期','股数','末价 '+marketInfo.currency,'账面金额 '+marketInfo.currency,'隔离原因']" :rows="entries(v.quarantined).map(([k,x])=>[k,x.day,x.shares,cash(x.last_price),cash(x.value),x.reason])"/>
      <p>隔离证券沿用末次可核实价格。未结清金额还包括零股权益 {{cash(v.metrics.fractional)}}。</p>
     </template>
     <h2>连续账户的历史冲击</h2><Grid :headers="['历史区间','前 63 日','期间','后 63 日','持仓天数']" :rows="entries(v.crises).map(([k,x])=>[k,pct(x?.before),pct(x?.during),pct(x?.after),x?.invested])"/>
     <template v-if="entries(v.crisis_probes).length">
      <h2>危机前独立建仓</h2>
      <p>每个窗口从危机前 63 个交易日空仓启动，延续至危机后 63 日。持仓天数为危机期收盘有敞口的天数。提前冻结会缩短实际风险暴露。</p>
-     <Grid :headers="['事件','完整窗口','前 63 日','危机期间','后 63 日','持仓日 / 危机日','全窗回撤','冻结','未结清 USD']" :rows="entries(v.crisis_probes).map(([k,x])=>[k,x.start+' 至 '+x.end,pct(x.before),pct(x.during),pct(x.after),x.invested+' / '+x.sessions,pct(x.drawdown),x.frozen?'是':'否',cash(x.unresolved)])"/>
+     <Grid :headers="['事件','完整窗口','前 63 日','危机期间','后 63 日','持仓日 / 危机日','全窗回撤','冻结','未结清 '+marketInfo.currency]" :rows="entries(v.crisis_probes).map(([k,x])=>[k,x.start+' 至 '+x.end,pct(x.before),pct(x.during),pct(x.after),x.invested+' / '+x.sessions,pct(x.drawdown),x.frozen?'是':'否',cash(x.unresolved)])"/>
     </template>
     <template v-if="v.simulation"><h2>区块重采样 · {{v.simulation.paths}} 条路径</h2><p>{{v.simulation.method}} · 样本 {{v.simulation.observations??'—'}} 日</p>
-     <Grid :headers="['期末亏损','亏损超过 10%','超过 20%','超过 50%','触及回撤线','期末未恢复','中位资产 USD']" :rows="[[pct(v.simulation.loss),pct(v.simulation.loss_above['10']),pct(v.simulation.loss_above['20']),pct(v.simulation.loss_above['50']),pct(v.simulation.breach),pct(v.simulation.underwater),cash(v.simulation.terminal_usd[1])]]"/>
-     <Grid :headers="['分位数','期末资产 USD','最大回撤','最长连续亏损日','最长已完成恢复日数']" :rows="quantiles"/>
+     <Grid :headers="['期末亏损','亏损超过 10%','超过 20%','超过 50%','触及回撤线','期末未恢复','中位资产 '+marketInfo.currency]" :rows="[[pct(v.simulation.loss),pct(v.simulation.loss_above['10']),pct(v.simulation.loss_above['20']),pct(v.simulation.loss_above['50']),pct(v.simulation.breach),pct(v.simulation.underwater),cash(v.simulation.terminal_usd[1])]]"/>
+     <Grid :headers="['分位数','期末资产 '+marketInfo.currency,'最大回撤','最长连续亏损日','最长已完成恢复日数']" :rows="quantiles"/>
      <p>恢复天数只统计已回到原高点的区间。尚未恢复的路径计入期末未恢复比例。</p>
     </template>
    </section>
    <Plot v-if="v.simulation" title="模拟净值路径示例 · 每七个交易日" :axis="v.simulation.examples[0].map((_:unknown,i:number)=>String(7*(i+1)))" :values="Object.fromEntries(v.simulation.examples.map((s:number[],i:number)=>['路径 '+(i+1),s]))"/>
   </template>
-  <section v-if="tab===5" class="card"><h2>真实交易价值 · USD</h2>
+  <section v-if="tab===5" class="card"><h2>真实交易价值 · {{marketInfo.currency}}</h2>
    <Grid :headers="['毛收益','执行净收益','运营后收益','执行费用','完整往返','期望','期望 95% 区间','毛胜率','盈亏平衡胜率','模拟偏差']" :rows="[[pct(v.metrics.gross_return),pct(v.metrics.net_return),pct(v.after_operations),cash(v.metrics.cost_usd),v.trade_stats.count,cash(v.trade_stats.expectation),interval(v.trade_stats.ci),pct(v.trade_stats.gross_win),pct(v.trade_stats.break_even),pct(v.paper_difference)]]"/>
    <p>佣金 {{cash(v.costs.commission)}} · 滑点 {{cash(v.costs.slippage)}} · 价差 {{cash(v.costs.spread)}} · 冲击 {{cash(v.costs.impact)}} · {{report.opex.complete?'运营凭据齐全':'运营凭据不全，未作零费用假设'}}</p>
    <h2>资金容量重放</h2>
    <p>{{v.reverse.largest_tested?'满足执行和风险约束的最高测试档为 '+cash(v.reverse.largest_tested):'没有同时满足执行和风险约束的资金档位'}}。仅统计已测试档位，未核定实际可用容量。</p>
-   <Grid :headers="['初始资金','净利润','年化','回撤','利用率','成交率','费用','未结清 USD','冻结']" :rows="entries(v.capital).map(([k,x])=>[money(+k),cash(x.profit_usd),pct(x.cagr),pct(x.max_drawdown),pct(x.utilization),pct(x.fill_rate),cash(x.cost_usd),cash(x.unresolved),x.frozen?'是':'否'])"/>
+   <Grid :headers="['初始资金','净利润','年化','回撤','利用率','成交率','费用','未结清 '+marketInfo.currency,'冻结']" :rows="entries(v.capital).map(([k,x])=>[money(+k),cash(x.profit_usd),pct(x.cagr),pct(x.max_drawdown),pct(x.utilization),pct(x.fill_rate),cash(x.cost_usd),cash(x.unresolved),x.frozen?'是':'否'])"/>
    <h2>人工执行压力</h2><Grid :headers="['情景','累计净收益','费用','最大回撤','成交率']" :rows="entries(v.stress).map(([k,x])=>[labels[k]||k,pct(x.net_return),cash(x.cost_usd),pct(x.max_drawdown),pct(x.fill_rate)])"/>
   </section>
   <section v-if="tab===6" class="card"><h2>{{v.name}} · {{statuses[v.admission_status]}}</h2>
@@ -212,7 +214,7 @@ onKpi(['backtest', 'profit'],refresh)
    <Grid :headers="['日期','模型','状态','连续日','近 20 日','30 日','60 日','120 日','250 日','252 日']" :rows="home.watch.map(x=>[x.day,x.run_id,statuses[x.state],x.body.days,...[20,30,60,120,250,252].map(n=>pct(x.body.windows?.[n]?.net))])"/>
    <h2>同版本模拟偏差</h2>
    <p>以同一模型观察前的等长滚动窗口中位数为基准。模拟收益减去该中位数得到收益差。历史窗口相互重叠，百分位仅供描述。</p>
-   <Grid :headers="['日期','模型','交易日','模拟收益','历史中位数','收益差','历史百分位','模拟回撤','模拟费用 USD']" :rows="home.watch.flatMap(x=>entries(x.body.windows).map(([days,w])=>[x.day,x.run_id,days,pct(w.net),pct(w.comparison?.median),pct(w.comparison?.delta),pct(w.comparison?.percentile),pct(w.drawdown),cash(w.cost_usd)]))"/>
+   <Grid :headers="['日期','模型','交易日','模拟收益','历史中位数','收益差','历史百分位','模拟回撤','模拟费用 '+marketInfo.currency]" :rows="home.watch.flatMap(x=>entries(x.body.windows).map(([days,w])=>[x.day,x.run_id,days,pct(w.net),pct(w.comparison?.median),pct(w.comparison?.delta),pct(w.comparison?.percentile),pct(w.drawdown),cash(w.cost_usd)]))"/>
    <h2>反馈任务</h2><Grid :headers="['登记时间','对象','接收中心','改进任务','验证编号']" :rows="home.feedback.map(x=>[when(x.created),x.strategy,x.center,x.task,x.validation_id])"/>
   </section>
   <section class="card"><h2>上游实验复核</h2>

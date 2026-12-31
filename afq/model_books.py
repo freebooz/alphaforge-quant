@@ -1,5 +1,6 @@
 """Independent event comparison ledgers. No broker or account write access."""
 
+from .rooms import current as room_context
 from dataclasses import asdict
 import json
 from datetime import timedelta
@@ -58,7 +59,7 @@ def step(previous, panel, forecasts, day, due, stop):
             if not np.isfinite([prob, edge]).all() or not 0 <= prob <= 1:
                 raise ValueError("对照预测不完整")
     abnormal = monitor.abnormal(
-        panel, len(index) - 1, "close", [s in pool or s == "SPY" for s in axis]
+        panel, len(index) - 1, "close", [s in pool or s == room_context.get().benchmark for s in axis]
     )
     result = dict(
         day=day,
@@ -203,7 +204,7 @@ def advance(db, cfg):
         if not prior and not any(r["B"] and r["C"] for r in rows):
             continue
         sid = rows[0]["snapshot"]
-        bars, meta = data.reopen(jobs.ROOT, sid)
+        bars, meta = data.reopen(jobs.data_root(), sid)
         center_rights.snapshot(meta, "paper", "risk", "validation", "automated")
         if prior and (meta.get("feed") or {}).get("parent") != prior["snapshot"]:
             raise ValueError("对照快照与已冻结账本不匹配")

@@ -4,7 +4,7 @@ import os
 import secrets
 import re
 from fastapi import Header, HTTPException, Request
-from . import local_login
+from . import local_login, rooms
 
 TOKENS = {
     "research": "AFQ_TOKEN",
@@ -20,6 +20,15 @@ def development():
 
 
 def authenticate(request: Request, authorization: str = Header(default="")):
+    authenticate_space(request, authorization)
+    if not rooms.bound.get() and (
+        getattr(request.state, "uid", "owner") != "owner"
+        or (hasattr(request.state, "uid") and request.state.role != "research")
+    ):
+        raise HTTPException(403, "原工作台仅供原有身份访问")
+
+
+def authenticate_space(request: Request, authorization: str = Header(default="")):
     host = request.headers.get("host", "").lower()
     if development():
         origin = request.headers.get("origin")
@@ -48,7 +57,9 @@ def authenticate(request: Request, authorization: str = Header(default="")):
     if request.method != "GET":
         allowed = {"research", "dev"}
         path = request.url.path.rstrip("/")
-        if path == "/api/v1/ai/pause":
+        if re.fullmatch(r"/api/v1/spaces/(CN|HK|US)/enter", path) and hasattr(request.state, "uid"):
+            allowed.update({"viewer", "risk", "trader", "validator"})
+        elif path == "/api/v1/ai/pause":
             allowed.add("risk")
         elif path == "/api/v1/ai/review":
             allowed.add("validator")

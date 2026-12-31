@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { provideNumbers, timeNo } from "./display"
 import {defineAsyncComponent,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
+import MarketCoverage from "./MarketCoverage.vue"
 import CenterActivity from './CenterActivity.vue'
 import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
@@ -31,6 +34,7 @@ import ModelTrainingLive from './ModelTrainingLive.vue'
 import TrainingSetup from './TrainingSetup.vue'
 import TrainingReadiness from './TrainingReadiness.vue'
 import TrainingReplay from './TrainingReplay.vue'
+const CnFactorLibrary=defineAsyncComponent(()=>import('./CnFactorLibrary.vue'))
 const FactorLab=defineAsyncComponent(()=>import('./FactorLab.vue'))
 const StrategyCenter=defineAsyncComponent(()=>import('./StrategyCenter.vue'))
 const StrategyContinuous=defineAsyncComponent(()=>import('./StrategyContinuous.vue'))
@@ -52,6 +56,7 @@ import './shell.css'
 import './overview-shell.css'
 import './model-workspace.css'
 import './financial-interface.css'
+import './terminal-layout.css'
 
 const props=defineProps<{token:string; username:string; environment:string; role:Workbench["role"]}>()
 const emit=defineEmits<{logout:[];expired:[]}>()
@@ -101,14 +106,30 @@ const link=(id:Page)=>"#/"+id
 const runtimeBar=ref<InstanceType<typeof RuntimeControl>>()
 const trading=ref<Trading>()
 const panelSection=ref('')
-const dataTab=computed(()=>{const tabs=sections[page.value]||{};return Object.hasOwn(tabs,panelSection.value)?panelSection.value:page.value==='prices'?'history':Object.keys(tabs)[0]||''})
+const scopedMarket=props.token.startsWith('room.')
+const pageTabs=computed(()=>{
+ const tabs={...sections[page.value]}
+ if(page.value==='market'){
+  if(scopedMarket)tabs.shared='共享日线'
+  if(marketInfo.code==='US')delete tabs.cn
+  if(marketInfo.code!=='US'){
+   delete tabs.us
+   delete tabs.delisted
+   delete tabs.pool
+   tabs.cn=marketInfo.label+'日线分区'
+  }
+ }
+ return tabs
+})
+const dataTab=computed(()=>{const tabs=pageTabs.value;return Object.hasOwn(tabs,panelSection.value)?panelSection.value:page.value==='prices'?'history':Object.keys(tabs)[0]||''})
 const dataRoute=ref(location.hash),browseId=ref('')
+const historicalView=computed(()=>new URLSearchParams(currentQuery.value.split('?')[1]).has('at'))
 watch(currentQuery,hash=>{
  const [route,query]=hash.split('?')
  const key=route==='#/snapshots'?'sid':'snapshot'
  if(['#/prices','#/market','#/snapshots'].includes(route)){
   const id=new URLSearchParams(query).get(key)
-  if(id&&/^[a-f0-9]{20}$/.test(id))browseId.value=id
+  browseId.value=id&&/^[a-f0-9]{20}$/.test(id)?id:''
  }
 },{immediate:true})
 function tabLink(key:string){
@@ -134,7 +155,14 @@ const modelLinks=[
  ['实验评估','model-center?tab=quality'],['模型管理','models'],['预测核验','forecast']
 ]
 const modelSection=computed(()=>page.value==='model-center'&&panelSection.value==='quality'?'model-center?tab=quality':page.value)
-function route(){
+function switchView(url:string,event?:MouseEvent){
+ if(event&&(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0))return
+ event?.preventDefault()
+ if(url===location.hash)return
+ window.history.replaceState(window.history.state,'',url)
+ route('tab')
+}
+function route(source?:HashChangeEvent|'tab'){
  currentQuery.value=dataRoute.value=location.hash
  const [raw,query]=location.hash.slice(2).split('?')
  const legacy=raw==='trade-control'?'trade':raw==='schedule'?'schedule':''
@@ -156,8 +184,8 @@ function route(){
  if(legacy)window.history.replaceState(null,'','#/runtime?tab='+legacy)
  page.value=pages.find(p=>p[0]===id)?.[0]??"overview"
  requestRefresh()
- document.title=selectedPage.value[1]+" · 丰元智能量化投资研究平台"
- contentArea.value?.scrollTo(0,0)
+ document.title=selectedPage.value[1]+" · 恒丰量化"
+ if(source!=='tab')contentArea.value?.scrollTo(0,0)
 }
 let generation=0,latest=""
 function openDataEvents(signal:AbortSignal){
@@ -289,7 +317,7 @@ onBeforeUnmount(()=>{
     :class="{wall,overview:page==='overview'}">
   <CenterActivity v-if="online&&page!=='validation-center'" :read-only="page==='overview'||page==='data-center'" :key="group.icon" :icon="page==='runtime'?'grid':group.icon"/>
   <RuntimeControl v-if="online&&workbench&&['runtime','account','signals','journal'].includes(page)"
-    ref="runtimeBar" :api="api" :role="workbench.role" :page="page" :section="panelSection"
+    ref="runtimeBar" @switch-view="switchView" :api="api" :role="workbench.role" :page="page" :section="panelSection"
     @trading="trading=$event" @refresh="guard(refresh)" v-slot="{tab,offline:unavailable,runtime}">
    <AutonomousPanel v-if="tab==='agents'" :api="api" :editable="editable" :role="workbench.role"/>
    <CollectionCenter v-if="tab==='collect'" :api="api" :editable="editable" control-panel @ready="selectSnapshot"/>
@@ -321,6 +349,7 @@ onBeforeUnmount(()=>{
      <p v-else>正在读取本机实验…</p>
    </section>
    <p v-if="error" class="alert" role="alert">{{error}}</p>
+   <MarketCoverage v-if="online&&scopedMarket&&!historicalView&&(group.icon==='data'||['overview','backtest','model-center','samples','jobs','factors','plan'].includes(page))" :api="api"/>
    <SystemOverview v-if="online&&workbench&&page==='overview'" :api="api" :environment="environment"/>
    <section v-else-if="requestedRun&&report?.run_id!==requestedRun" class="card" role="status">
     <p>{{busy?'正在核验指定实验…':'指定实验不可用，已停止显示其他实验的记录。'}}</p>
@@ -328,7 +357,7 @@ onBeforeUnmount(()=>{
    </section>
    <template v-else-if="online&&workbench&&page!=='runtime'">
     <nav v-if="group.icon==='model'" class="db-tabs" aria-label="研发功能">
-     <a v-for="[label,path] in modelLinks" :key="path" :href="'#/'+path" :aria-current="modelSection===path?'page':undefined">{{label}}</a>
+     <a v-for="[label,path] in modelLinks" :key="path" @click="switchView('#/'+path,$event)" :href="'#/'+path" :aria-current="modelSection===path?'page':undefined">{{label}}</a>
     </nav>
     <div class="top title" v-if="!centerPages.has(page)">
      <div>
@@ -353,7 +382,7 @@ onBeforeUnmount(()=>{
     </div>
     <p class="alert" v-if="!standalone&&jobs[0]?.state==='failed'">最近训练任务失败 · {{jobs[0].note}}</p>
     <nav v-if="group.icon==='data'&&page!=='data-center'" class="db-tabs" :aria-label="selectedPage[1]">
-     <a v-for="(label,key) in sections[page]" :key="key" :href="tabLink(String(key))" :aria-current="key===dataTab?'page':undefined" :title="label">{{tabName(label)}}</a>
+     <a v-for="(label,key) in pageTabs" :key="key" :href="tabLink(String(key))" @click="key===dataTab?$event.preventDefault():switchView(tabLink(String(key)),$event)" :aria-current="key===dataTab?'page':undefined" :title="label">{{tabName(label)}}</a>
     </nav>
     <DataCenterOverview v-if="page==='data-center'" :api="api" :open-events="openDataEvents"/>
     <SimulationCenter v-else-if="page==='trading-center'" :key="requestedAccount" :requested-account="requestedAccount" :api="api" :page="page" :trade="trading" :editable="editable||workbench.role==='trader'" :can-trade="['trader','dev'].includes(workbench.role)" @changed="runtimeBar?.refresh()"/>
@@ -372,11 +401,12 @@ onBeforeUnmount(()=>{
      v-model:use-archive="useArchive" v-model:offline="offline" @create="guard(start)"/>
      <ModelTrainingLive :api="api" compact/>
     </template>
+    <details v-if="page==='jobs'&&marketInfo.currency==='CNY'" class="card drilldown"><summary>使用 A 股因子库训练单股模型</summary><CnFactorLibrary :api="api" :editable="editable"/></details>
     <section v-if="page==='jobs'" class="card training-form">
      <div class="top"><h2>实验队列</h2><a class="link" href="#/runtime?tab=training">控制面板 · 模型训练</a></div>
      <JobsTable :jobs="jobs" :rid="report?.run_id" :editable="editable&&!busy" @control="(id,action)=>guard(()=>trainingControl(id,action))" @open="id=>guard(()=>inspect(id))"/>
     </section>
-    <DataWorkbench v-if="group.icon==='data'&&!centerPages.has(page)" :key="dataRoute" :tab="dataTab" :browse-id="browseId" :scope="role+'.'+username" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
+    <DataWorkbench v-if="group.icon==='data'&&!centerPages.has(page)" :key="dataRoute" :tab="dataTab" :browse-id="browseId" :scope="role+'.'+username+'.'+marketInfo.code" :page="page" :api="api" :archive="history" :selected="selected" :report="report" :editable="editable" @select="selectSnapshot" @create="openTraining"/>
     <Operations v-else-if="group.icon==='panel'&&!centerPages.has(page)" :key="page" :page="page" :jobs="jobs" :api="api" :bench="workbench" :ops="liveOps" @open="id=>guard(()=>inspect(id))"/>
     <FactorLab v-else-if="page==='factors'" :api="api" :editable="editable"/>
     <ProfitCenter v-else-if="page==='profit'" :api="api" :editable="editable"/>
@@ -411,8 +441,8 @@ onBeforeUnmount(()=>{
        <summary>分段收益、策略筛选与近期实验</summary>
      <section class="card">
       <h2>已选实验的冻结策略</h2>
-      <div class="facts"><span>起始资金 · USD<b>{{money(report.protocol.capital_usd)}}</b></span><span>目标敞口<b>{{pct(report.protocol.target_exposure)}}</b></span><span>总上限<b>{{pct(report.protocol.gross_budget)}}</b></span><span>单股上限<b>{{pct(report.protocol.weight_cap)}}</b></span><span>回撤冻结线<b>{{pct(report.protocol.max_drawdown_freeze)}}</b></span></div>
-      <p>{{report.protocol.primary}} 对照 {{report.protocol.benchmark}} · 选取前 {{report.protocol.top_k}} 名 · 单笔佣金 {{report.protocol.fee_usd}} 美元 · 不利偏移 {{report.protocol.adverse_bps}} bp。月末决策，次日开盘撮合。</p>
+      <div class="facts"><span>起始资金 · {{marketInfo.currency}}<b>{{money(report.protocol.capital_usd)}}</b></span><span>目标敞口<b>{{pct(report.protocol.target_exposure)}}</b></span><span>总上限<b>{{pct(report.protocol.gross_budget)}}</b></span><span>单股上限<b>{{pct(report.protocol.weight_cap)}}</b></span><span>回撤冻结线<b>{{pct(report.protocol.max_drawdown_freeze)}}</b></span></div>
+      <p>{{report.protocol.primary}} 对照 {{report.protocol.benchmark}} · 选取前 {{report.protocol.top_k}} 名 · 单笔佣金 {{report.protocol.fee_usd}} {{marketInfo.currency}} · 不利偏移 {{report.protocol.adverse_bps}} bp。月末决策，次日开盘撮合。</p>
       <p>风险预算和准入规则不随本次训练修改。<a class="link" href="#/profit">核对成本压力及增益</a></p>
      </section>
      <MarketOverview :key="'market-'+report.run_id" :api="api" :report="report" :bench="workbench" :risk="risk"/>
@@ -425,7 +455,7 @@ onBeforeUnmount(()=>{
   </main>
   <footer class="wrap dq-footer">
     <span class="dq-feed" role="status" :class="{subscribed:online&&!error&&feedStatus==='已连接'}">{{error?'请求异常':busy?'正在更新':online?feedStatus:'正在连接'}}</span>
-    <span class="dq-clock">美股交易日 · 纽约时间</span>
+    <span class="dq-clock">{{marketInfo.label}}交易日 · {{marketInfo.time}}时间</span>
     <span class="dq-mode"><Icon name="lock"/>{{environment==='paper'?'模拟环境':'研究环境'}} · 实盘关闭</span>
     <StudioCopyright class="dq-copyright"/>
   </footer>

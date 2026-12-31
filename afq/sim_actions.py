@@ -3,6 +3,7 @@
 from fractions import Fraction
 from datetime import date
 import re
+from . import rooms
 
 from .data import digest
 from .jobs import sql
@@ -13,7 +14,7 @@ from .strategy_rules import encode
 def index(db, rows, received):
     for r in rows:
         symbol = str(r.get("symbol") or r.get("old_symbol") or "").upper()
-        if not re.fullmatch("[A-Z][A-Z0-9.-]{0,11}", symbol):
+        if not re.fullmatch(rooms.current.get().pattern, symbol):
             continue
         kind = r.get("action_type")
         day = r.get("ex_date") or r.get("effective_date") or r.get("process_date")
@@ -176,7 +177,7 @@ def apply(db, engine):
             elif kind == "cash_dividends":
                 dividend(engine, s, t.get("rate") or t["cash"], uid, t.get("pay_date"))
             elif kind == "name_changes" and re.fullmatch(
-                "[A-Z][A-Z0-9.-]{0,11}", t.get("new_symbol", "")
+                rooms.current.get().pattern, t.get("new_symbol", "")
             ):
                 new = t["new_symbol"]
                 if new in symbols or new in b.get("suspended", {}):

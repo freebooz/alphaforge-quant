@@ -100,6 +100,8 @@ def check_factors(db):
 
 
 def submit(db, plan, automatic=False, *, predecessor=None, evolution=None):
+    from .cn_snapshot import settings
+    plan=plan.model_copy(update={"cn_factors":[],"cn_bundle":None,**settings()})
     lock(db)
     check_factors(db)
     if sql(
@@ -107,7 +109,7 @@ def submit(db, plan, automatic=False, *, predecessor=None, evolution=None):
     ).fetchone():
         raise ValueError("已有未结束的策略研究")
     sid = plan.snapshot
-    meta = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+    meta = load(jobs.data_root() / "snapshots" / sid / "manifest.json")
     from . import center_rights
 
     center_rights.snapshot(meta, "factor", "training", "backtest", "validation")
@@ -321,7 +323,7 @@ def schedule(db):
     auto = sql(db, "SELECT body FROM automation WHERE id=1").fetchone()
     if auto:
         sid = json.loads(auto["body"])["snapshot"]
-        head = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+        head = load(jobs.data_root() / "snapshots" / sid / "manifest.json")
         seen = set()
         while (
             head.get("feed")
@@ -330,7 +332,7 @@ def schedule(db):
         ):
             seen.add(head["snapshot"])
             head = load(
-                jobs.ROOT / "snapshots" / head["feed"]["parent"] / "manifest.json"
+                jobs.data_root() / "snapshots" / head["feed"]["parent"] / "manifest.json"
             )
         if head["snapshot"] == cfg["snapshot"]:
             cfg["snapshot"] = sid
@@ -341,7 +343,7 @@ def schedule(db):
 
 
 def folder(jid):
-    return jobs.ROOT / "strategy-studies" / jid
+    return jobs.data_root() / "strategy-studies" / jid
 
 
 def read_report(db, jid):
@@ -397,7 +399,7 @@ def process():
                     raise TimeoutError("策略实验超时")
                 if (resources.resident_mb() or 0) > int(
                     os.getenv("AFQ_MAX_MEMORY_MB", "3072")
-                ) or resources.budget_free_bytes(jobs.ROOT) < int(
+                ) or resources.budget_free_bytes(jobs.data_root()) < int(
                     os.getenv("AFQ_MIN_FREE_MB", "512")
                 ) * 1048576:
                     raise ValueError("资源预算不足")
@@ -440,7 +442,7 @@ def process():
         if time.monotonic() < next_poll:
             return
         next_poll = time.monotonic() + 0.5
-        resources.worker_state(jobs.ROOT)
+        resources.worker_state(jobs.data_root())
         update(note)
 
     try:
@@ -448,7 +450,7 @@ def process():
         from . import center_rights
 
         center_rights.snapshot(
-            load(jobs.ROOT / "snapshots" / row["sid"] / "manifest.json"),
+            load(jobs.data_root() / "snapshots" / row["sid"] / "manifest.json"),
             "factor",
             "training",
             "backtest",

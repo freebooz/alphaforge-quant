@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {ref,onMounted} from 'vue'
 import Drawer from './Drawer.vue'
 import {type Api,type Trace,type Refusal,pct,when} from './research'
@@ -23,7 +25,7 @@ onMounted(load)
 <p>数据可见时间 {{when(trace.prediction.as_of)}}　{{trace.decision?.reason}}</p>
 <div class="facts"><span>上行概率<b>{{pct(trace.prediction.probability)}}</b></span><span>预期收益<b>{{pct(trace.prediction.expected_return,true)}}</b></span><span>实际收益<b>{{trace.prediction.observed_return==null?'待到期核验':pct(trace.prediction.observed_return,true)}}</b></span></div>
 <p v-if="trace.prediction.ready_at">标签可见时间 {{when(trace.prediction.ready_at)}}</p>
-<h3>决策日行情 · USD</h3>
+<h3>决策日行情 · {{marketInfo.currency}}</h3>
 <div class="scroll"><table><thead><tr><th>标的</th><th>开盘</th><th>最高</th><th>最低</th><th>收盘</th><th>成交量</th></tr></thead>
 <tbody><tr><td>{{trace.raw.symbol}}</td><td>{{trace.raw.open}}</td><td>{{trace.raw.high}}</td><td>{{trace.raw.low}}</td><td>{{trace.raw.close}}</td><td>{{trace.raw.volume.toLocaleString()}}</td></tr></tbody></table></div>
 <details><summary>查看决策日特征</summary>

@@ -12,7 +12,7 @@ from .stability import SPEC, METHODS
 
 
 def read():
-    folder = Path(os.getenv("AFQ_STABILITY_DIR") or jobs.ROOT / "stability")
+    folder = Path(os.getenv("AFQ_STABILITY_DIR") or jobs.data_root() / "stability")
     seal = folder.with_suffix(".verified.json")
     if not seal.exists():
         return None

@@ -32,7 +32,7 @@ NETWORKS = (
 )
 
 
-def recipe(window=60, band_bp=12, network=None):
+def recipe(window=60, band_bp=12, network=None, cn_factors=None, cn_bundle=None):
     if type(window) is not int or not 5 <= window <= 60:
         raise ValueError("因果卷积输入窗口须为 5 至 60 日")
     if type(band_bp) is not int or not 12 <= band_bp <= 500:
@@ -70,6 +70,17 @@ def recipe(window=60, band_bp=12, network=None):
             blend_days=30,
             min_regime_days=10,
         )
+    if cn_factors:
+        from .cn_matrix import PORTABLE,ALL
+        import re
+        if cn_bundle:
+            from .cn_snapshot import MODES
+            if not isinstance(cn_bundle,dict) or set(cn_bundle)!={"revision","mode","workspace"} or cn_bundle["mode"] not in MODES or not re.fullmatch(r"[0-9a-f]{64}",cn_bundle["revision"]):
+                raise ValueError("无效多源快照")
+        if not isinstance(cn_factors,list) or len(cn_factors)>202 or len(set(cn_factors))!=len(cn_factors) or set(cn_factors)-set(ALL if cn_bundle else PORTABLE):
+            raise ValueError("无效的 A 股因子组合")
+        plan.update(cn_factors=list(cn_factors),cn_engine="cn-panel-v1")
+        if cn_bundle:plan.update(cn_engine="cn-panel-v2",cn_bundle=dict(cn_bundle))
     return plan
 
 
@@ -93,7 +104,7 @@ def inputs(data, plan=None):
     panel, names, x, y = features(data)
     if plan is None:
         return panel, names, x, y
-    if plan != recipe(plan["window"], plan["band_bp"], plan.get("network")):
+    if plan != recipe(plan["window"], plan["band_bp"], plan.get("network"),plan.get("cn_factors"),plan.get("cn_bundle")):
         raise ValueError("因子版本、时序窗口或标签协议与训练时不一致")
     from .validation import eligibility
 
@@ -107,6 +118,16 @@ def inputs(data, plan=None):
     added = np.stack(values, axis=-1).astype("float32")
     names = [*names, *EXPRESSIONS]
     x = np.concatenate([x, added], axis=2)
+    if plan.get("cn_factors"):
+        from . import rooms,cn_matrix
+        if rooms.current.get().market!="CN":raise ValueError("因子市场不匹配")
+        if plan.get("cn_bundle"):
+            from .cn_snapshot import tensor
+            extra=tensor(panel,plan["cn_factors"],active,plan["cn_bundle"])
+        else:
+            extra=cn_matrix.tensor(panel,plan["cn_factors"],active)
+        x=np.concatenate([x,extra],axis=2)
+        names=[*names,*["cn_"+n for n in plan["cn_factors"]]]
     if plan["version"] == V5:
         from .model_temporal import multiscale
 

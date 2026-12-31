@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {computed,ref,watch} from "vue"
 import {type Api,money,pct,tone} from "./research"
 import HistoricalPlot from "./HistoricalPlot.vue"
@@ -19,13 +21,13 @@ const curves=computed(()=>{
  const d=props.data.days
  const series:Record<string,number[]>={}
  if(d.length&&d[0].net_return>-1)series["账户 %"]=d.map(v=>100*((1+v.net_return)/(1+d[0].net_return)-1))
- if(d.length&&d.every(v=>v.benchmark>0))series["SPY %"]=d.map(v=>100*(v.benchmark/d[0].benchmark-1))
+ if(d.length&&d.every(v=>v.benchmark>0))series[marketInfo.benchmark+' %']=d.map(v=>100*(v.benchmark/d[0].benchmark-1))
  series["回撤 %"]=d.map(v=>-100*v.current_dd)
  return series
 })
-const time=(n:number)=>new Date(n).toLocaleString("zh-CN",{timeZone:"America/New_York",hour12:false})
-const intraday=computed(()=>stats.value.intraday.filter((v:Item)=>new Date(v.at).toLocaleDateString("sv-SE",{timeZone:"America/New_York"})===book.value.day))
-const usd=(n?:number)=>n==null?"—":(n<0?"−":"")+"$"+money(Math.abs(n/100))
+const time=(n:number)=>new Date(n).toLocaleString("zh-CN",{timeZone:marketInfo.zone,hour12:false})
+const intraday=computed(()=>stats.value.intraday.filter((v:Item)=>new Date(v.at).toLocaleDateString("sv-SE",{timeZone:marketInfo.zone})===book.value.day))
+const usd=(n?:number)=>n==null?"—":(n<0?"−":"")+marketInfo.prefix+money(Math.abs(n/100))
 const decimal=(n?:number,places=2)=>n==null?"—":n.toFixed(places)
 const symbols=computed<string[]>(()=>[...new Set<string>([...book.value.watch,...Object.keys(book.value.quotes),...props.data.days.flatMap(d=>Object.keys(d.candles||{}))])].sort())
 const selected=ref(""),page=ref<Trace>(),error=ref(""),loading=ref(false)
@@ -111,9 +113,9 @@ function selectFill(day:string){
   <div class="plots">
    <div v-if="days.length>1"><h3>首个日结点以来的收益与回撤</h3>
     <HistoricalPlot :days="days" :series="curves" label="账户与同期市场收益百分比"/>
-    <p v-if="!curves['SPY %']">缺少完整同期基准，已留空。</p>
+    <p v-if="!curves[marketInfo.benchmark+' %']">缺少完整同期基准，已留空。</p>
    </div>
-   <div v-if="intraday.length"><h3>盘中盈亏 · 美元</h3>
+   <div v-if="intraday.length"><h3>盘中盈亏 · {{marketInfo.currency}}</h3>
     <HistoricalPlot :days="intraday.map((v:Item)=>time(v.at))" :series="{'当日盈亏':intraday.map((v:Item)=>v.today/100)}" label="盘中盈亏"/>
    </div>
   </div>
@@ -143,7 +145,7 @@ function selectFill(day:string){
   </details>
   <p>已处理行情 {{stats.processed}} 条　接收延迟 P50 / P95 / P99（毫秒） {{stats.latencies.join(' / ')||'—'}}　决策耗时（微秒） {{stats.decision_us.join(' / ')||'—'}}</p>
   <p>全局行情待处理 {{stats.queues.incoming}} 批　累计隔离 {{stats.queues.invalid}} 批　账户待恢复 {{stats.queues.recovery}} 批　待投递研究反馈 {{stats.queues.outbox}} 条</p>
-  <div class="scroll"><table><thead><tr><th>美东时间</th><th>代码</th><th>目标股数</th><th>净变动</th><th>判断依据</th><th>复核</th></tr></thead>
+  <div class="scroll"><table><thead><tr><th>{{marketInfo.time}}时间</th><th>代码</th><th>目标股数</th><th>净变动</th><th>判断依据</th><th>复核</th></tr></thead>
    <tbody><tr v-for="v in stats.recent_decisions" :key="v.seq"><td>{{time(v.at)}}</td><td>{{v.symbol}}</td><td>{{v.signal?.context?.position?.target_qty??v.target}}</td><td>{{v.signal?.delta??v.delta}}</td><td>{{v.signal?.reason||v.reason||'—'}}</td><td><button class="link" @click="emit('detail',v)">决策快照</button></td></tr></tbody></table></div>
  </div>
  <div class="insights" v-else>
@@ -163,21 +165,21 @@ function selectFill(day:string){
    <p v-else>暂无该代码的完整 K 线，不从零散报价补画。</p>
    <details v-if="holding.length"><summary>{{symbol}} 持仓成本与保护水平</summary>
     <HistoricalPlot :days="holding.map(d=>d.day)" :series="prices" label="持仓日均价、止损、止盈与收盘价"/>
-    <HistoricalPlot :days="holding.map(d=>d.day)" :series="{'浮动盈亏 USD':holding.map(d=>(d.positions[symbol].mark*d.positions[symbol].qty-d.positions[symbol].basis)/100)}" label="持仓日浮动盈亏"/>
+    <HistoricalPlot :days="holding.map(d=>d.day)" :series="{['浮动盈亏 '+marketInfo.currency]:holding.map(d=>(d.positions[symbol].mark*d.positions[symbol].qty-d.positions[symbol].basis)/100)}" label="持仓日浮动盈亏"/>
    </details>
    <h3>成交与原始决策</h3>
-   <div class="scroll"><table><thead><tr><th>序号</th><th>成交时间 · 美东</th><th>代码</th><th>精度</th><th>成交股数</th><th>参考价</th><th>成交价</th><th>成本</th><th>成交后持股</th><th>已实现盈亏</th><th>关联记录</th></tr></thead>
+   <div class="scroll"><table><thead><tr><th>序号</th><th>成交时间 · {{marketInfo.time}}</th><th>代码</th><th>精度</th><th>成交股数</th><th>参考价</th><th>成交价</th><th>成本</th><th>成交后持股</th><th>已实现盈亏</th><th>关联记录</th></tr></thead>
     <tbody><tr v-for="v in page.fills" :key="v.seq"><td>{{v.seq}}</td><td>{{time(v.market_at)}}</td><td>{{v.symbol}}</td><td>{{v.precision||'—'}} {{v.estimated?'估算':v.feed}}</td><td>{{v.quantity}}</td><td class="af-number">{{usd(v.reference)}}</td><td class="af-number">{{usd(v.price)}}</td><td class="af-number">{{usd(v.cost)}}</td><td>{{v.held}}</td><td :class="tone(v.realized)">{{usd(v.realized)}}</td><td><button class="link" @click="emit('detail',lineage(v))">追溯成交</button></td></tr></tbody></table></div>
    <p v-if="!page.fills.length">当前事件页没有成交。</p>
    <details v-if="signals.length"><summary>{{symbol}} 预测、因子与实际结果</summary>
-    <div class="scroll"><table><thead><tr><th>美东时间</th><th>阶段</th><th>预测日期</th><th>上涨概率</th><th>预期收益</th><th>收盘价对应的预测区间</th><th>到期收益</th><th>原始输入</th></tr></thead>
+    <div class="scroll"><table><thead><tr><th>{{marketInfo.time}}时间</th><th>阶段</th><th>预测日期</th><th>上涨概率</th><th>预期收益</th><th>收盘价对应的预测区间</th><th>到期收益</th><th>原始输入</th></tr></thead>
      <tbody><tr v-for="v in signals" :key="v.seq"><td>{{time(v.at)}}</td><td>{{events[v.kind]}}</td><td>{{v.decision||v.context?.decision||v.signal?.decision||'—'}}</td><td class="af-number">{{pct(v.probability??v.context?.probability??v.signal?.probability??v.factors?.prob)}}</td><td class="af-number">{{pct(v.expected??v.prediction??v.context?.expected??v.signal?.expected_return??v.factors?.mu)}}</td><td>{{interval(v)}}</td><td class="af-number">{{pct(v.actual)}}</td><td><button class="link" @click="emit('detail',v)">展开快照</button></td></tr></tbody></table></div>
    </details>
-   <h3>借贷分录 · 美元</h3>
+   <h3>借贷分录 · {{marketInfo.currency}}</h3>
    <div class="scroll"><table><thead><tr><th>序号</th><th>代码</th><th>事件</th><th>科目</th><th>借方</th><th>贷方</th><th>委托编号</th><th>原始记录</th></tr></thead>
     <tbody><tr v-for="v in entries" :key="v.event.seq+v.ledger_account"><td>{{v.event.seq}}</td><td>{{v.event.symbol||'—'}}</td><td>{{v.event.kind}}</td><td>{{ledger[v.ledger_account]||v.ledger_account}}</td><td class="af-number">{{usd(v.debit)}}</td><td class="af-number">{{usd(v.credit)}}</td><td>{{v.event.order_id||'—'}}</td><td><button class="link" @click="emit('detail',v.event)">分录明细</button></td></tr></tbody></table></div>
    <h3>执行过程 · 按实际发生顺序倒排</h3>
-   <div class="scroll"><table><thead><tr><th>序号</th><th>业务时间 · 美东</th><th>代码</th><th>节点</th><th>耗时 μs</th><th>原因</th><th>数据与版本</th></tr></thead>
+   <div class="scroll"><table><thead><tr><th>序号</th><th>业务时间 · {{marketInfo.time}}</th><th>代码</th><th>节点</th><th>耗时 μs</th><th>原因</th><th>数据与版本</th></tr></thead>
     <tbody><tr v-for="v in steps" :key="v.seq"><td>{{v.seq}}</td><td>{{time(v.at)}}</td><td>{{v.symbol||'—'}}</td><td>{{events[v.kind]}}</td><td>{{v.duration_us??'—'}}</td><td>{{v.reason||v.signal?.reason||'—'}}</td><td><button class="link" @click="emit('detail',v)">节点详情</button></td></tr></tbody></table></div>
   </template>
  </div>

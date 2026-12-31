@@ -188,7 +188,7 @@ def initialize(run, report):
         pending=None,
         ledger=Ledger(CAPITAL, len(axis)).dump(),
     )
-    out = jobs.ROOT / "runs" / run
+    out = jobs.data_root() / "runs" / run
     pred = pd.read_parquet(out / "predictions.parquet")
     labels = pd.read_parquet(out / "outcomes.parquet", columns=["id"])
     waiting = pred.loc[~pred.id.isin(labels.id)]
@@ -308,10 +308,10 @@ def update_book(book, panel, i, day, pending, axis, *, prior_nav=None):
 def predict(run, report, axis, x, names, day, sid, stamp):
     from .models import Forecast
 
-    model = Forecast.reload(jobs.ROOT / "runs" / run / "models" / "fold-4", names, axis)
+    model = Forecast.reload(jobs.data_root() / "runs" / run / "models" / "fold-4", names, axis)
     active = None
     if report["protocol"]["version"] == VERSION:
-        raw, _ = reopen(jobs.ROOT, sid)
+        raw, _ = reopen(jobs.data_root(), sid)
         if "member" in raw:
             active = raw.pivot(index="date", columns="symbol", values="member")[
                 axis[:-1]
@@ -435,7 +435,7 @@ def advance(run, sid, *, owner=None):
         if sid != state["snapshot"]:
             process(run, sid, report, version, state, entry, owner)
         else:
-            reopen(jobs.ROOT, sid)
+            reopen(jobs.data_root(), sid)
         if entry["state"] == "shadow":
             from .supervision import finalize
 
@@ -459,8 +459,8 @@ def advance(run, sid, *, owner=None):
 
 
 def process(run, sid, report, version, state, entry, owner):
-    old, _ = reopen(jobs.ROOT, state["snapshot"])
-    new, meta = reopen(jobs.ROOT, sid)
+    old, _ = reopen(jobs.data_root(), state["snapshot"])
+    new, meta = reopen(jobs.data_root(), sid)
     axis = state["axis"]
     if axis != symbol_axis(new.symbol.unique()) or meta["end"] <= state["day"]:
         raise ValueError("请使用同一证券轴的后续快照")
@@ -749,7 +749,7 @@ def control(run, version, action, reason, actor):
             if profit_watch.current(db,run) in profit_watch.BLOCK:
                 raise ValueError("盈利监测限制仍有效，须复核新版本")
         reconcile(run, state, jobs.sealed_report(run))
-        data, _ = reopen(jobs.ROOT, state["snapshot"])
+        data, _ = reopen(jobs.data_root(), state["snapshot"])
         last = data[data.date == data.date.max()].set_index("symbol").loc[state["axis"]]
         if (
             book.nav(np.rint(last.close * 100)) != state["nav"]

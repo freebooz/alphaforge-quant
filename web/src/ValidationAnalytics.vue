@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {computed} from 'vue'
 import {decimal, pct, money} from './research'
 import {labels, progress, short, status, usd, points, type Observation, type Snapshot} from './validationKpi'
@@ -43,7 +45,7 @@ const sensitivity=computed(()=>d.value.sensitivity?.map(v=>[v.name,pct(v.net,tru
       </details>
     </section>
     <section class="card">
-      <div class="top"><h2>盈利与成本归因 · USD</h2><button class="plain" @click="$emit('open','net')">费用明细</button></div>
+      <div class="top"><h2>盈利与成本归因 · {{marketInfo.currency}}</h2><button class="plain" @click="$emit('open','net')">费用明细</button></div>
       <Chart v-if="m.gross!=null" :detail="d" kind="cost" title="交易及运营成本瀑布图"/>
       <div v-else class="chart-empty">{{empty}} · 暂无完整成本明细</div>
       <small>交易成本 {{usd(m.cost)}}　侵蚀率 {{pct(m.erosion)}}　{{m.operating==null?'运营费待核验':'运营费 '+money(m.operating)}}</small>

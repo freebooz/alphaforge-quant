@@ -22,7 +22,7 @@ def independent_status():
 @router.get("")
 def dashboard():
     from .validation_center import overview
-    latest = jobs.ROOT / "history/latest.json"
+    latest = jobs.data_root() / "history/latest.json"
     dataset = load(latest)["snapshot"] if latest.exists() else None
     revision = queue.version()
     historical_code = queue.history.code_id()

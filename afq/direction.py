@@ -106,7 +106,7 @@ def neutral(x, y, active, groups, minimum=5):
 
 
 def source(spec):
-    root = jobs.ROOT
+    root = jobs.data_root()
     meta = load(root / "history" / spec["archive"] / "manifest.json")
     p = dynamic_data.archive(root, meta)
     last = p.dates.get_loc(spec["dates"][-1]) + 1

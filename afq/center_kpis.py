@@ -11,6 +11,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import StreamingResponse
+from . import rooms
 
 from . import center, center_dashboard as dashboard, jobs, runtime_control
 from . import center_monitor as monitor
@@ -37,11 +38,11 @@ def cached(name, seconds, compute, version=None):
         value = cache.get(name)
         if (
             not value
-            or value[0] != jobs.ROOT
+            or value[0] != jobs.data_root()
             or now - value[1] >= seconds
             or value[3] != version
         ):
-            value = (jobs.ROOT, now, compute(), version)
+            value = (jobs.data_root(), now, compute(), version)
             cache[name] = value
         return value[2]
 
@@ -184,8 +185,8 @@ def cached_summary():
     with summary_lock:
         now = time.monotonic()
         value = cache.get("summary")
-        if not value or value[0] != jobs.ROOT or now - value[1] >= 2:
-            value = (jobs.ROOT, now, projection())
+        if not value or value[0] != jobs.data_root() or now - value[1] >= 2:
+            value = (jobs.data_root(), now, projection())
             cache["summary"] = value
         return value[2]
 
@@ -290,6 +291,7 @@ async def serve(stop):
     while not stop.is_set():
         try:
             await asyncio.to_thread(sample)
+            await asyncio.to_thread(rooms.each, sample)
         except Exception:
             logging.getLogger(__name__).exception("数据中心指标采样失败")
         try:
@@ -333,7 +335,7 @@ async def events(request: Request):
     async def generate():
         last = None
         for i in range(120):
-            if await request.is_disconnected():
+            if not rooms.stream_valid(request) or await request.is_disconnected():
                 break
             state = await asyncio.to_thread(alert_state)
             if last != state:

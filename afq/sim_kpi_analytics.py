@@ -1,14 +1,16 @@
 """Return windows and account attribution from committed, cash-flow-adjusted values."""
 
+from .rooms import current as room_context
 from collections import Counter
 from datetime import datetime
-from functools import lru_cache
+from .rooms import cached as lru_cache
 
 import numpy as np
 
 from .backtest_analysis import period_metrics
 from .data import sessions
-from .sim_engine import NY, date_at, calendar
+from zoneinfo import ZoneInfo
+from .sim_engine import date_at, calendar
 from .sim_kpi_events import ratio
 from .strategy_data import COHORT
 
@@ -49,7 +51,7 @@ def choose(b, h, window, start, end):
         if prev and calendar(prev["day"])[1][0] != b["day"]:
             prev = None
         rows = [
-            dict(x, day=datetime.fromtimestamp(x["at"] / 1000, NY).strftime("%H:%M"))
+            dict(x, day=datetime.fromtimestamp(x["at"] / 1000, ZoneInfo(room_context.get().zone)).strftime("%H:%M"))
             for x in h.marks.values()
             if date_at(x["at"]) == b["day"]
         ]

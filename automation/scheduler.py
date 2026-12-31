@@ -153,6 +153,15 @@ def tick():
     ):
         raise ValueError("UNSAFE_MODE")
     now = time.time()
+    from afq import rooms
+    if rooms.current.get()!=rooms.DEFAULT:
+        with jobs.connect() as db:
+            lock(db)
+            handle_controls(db)
+            if lock(db)["paused"]:
+                recover(db,now)
+                sql(db,"UPDATE automation_state SET heartbeat=? WHERE id=1",(utc(),))
+                return
     version = gate.version()
     policy = policy_hash()
     with jobs.connect() as db:
@@ -314,3 +323,5 @@ if __name__ == "__main__":
     if "--health" in sys.argv:
         sys.exit(0 if is_healthy() else 1)
     tick()
+    from afq import rooms
+    rooms.each(tick)

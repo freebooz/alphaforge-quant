@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import Drawer from './Drawer.vue'
@@ -296,7 +298,7 @@ onKpi(['evolution'],()=>{if(!busy.value&&!loading.value)return refresh()})
           <Grid :headers="['自然日','交易日','人工干预','重复订单','账务错误']"
             :rows="[[ops.calendar_days,ops.trading_days,ops.manual_interventions,ops.duplicate_orders,ops.accounting_errors]]"/>
           <template v-if="observations?.accounts?.length">
-            <h3>账户独立复算 · USD</h3>
+            <h3>账户独立复算 · {{marketInfo.currency}}</h3>
             <Grid :headers="['账户','模式','状态','现金','账面盈亏','成交','关联预测成交','拒绝委托','模型','版本','策略']"
               :rows="observations.accounts.map(a=>[a.account,label(a.mode),label(a.status),cents(a.cash_cents),cents(a.pnl_cents),a.fills,a.linked_fills,a.rejected,a.model,a.version,a.strategy])"/>
           </template>

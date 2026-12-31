@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 680">
+  <defs>
+    <linearGradient id="aqua" x1="0" y1="0" x2="1" y2="1">
+      <stop stop-color="#00ffec"/>
+      <stop offset="1" stop-color="#00e6d8"/>
+    </linearGradient>
+  </defs>
+  <g fill="url(#aqua)">
+    <path d="M31 116 222 5V292L31 434Z M460 109 650 5V158L460 264Z"/>
+    <path d="M31 434 307 268 416 329 650 158V289L421 438 296 378 31 542Z"/>
+    <path d="M31 542 222 441V567L31 676Z M460 442 650 289V564L460 675Z"/>
+  </g>
+</svg>

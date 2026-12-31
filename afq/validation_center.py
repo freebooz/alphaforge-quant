@@ -260,15 +260,15 @@ def overview(db):
         counts[r["topic"]] = counts.get(r["topic"], 0) + (data.get("count") or 0)
     registry = candidates(db)
     archive = None
-    latest = jobs.ROOT / "history" / "latest.json"
+    latest = jobs.data_root() / "history" / "latest.json"
     if latest.exists():
         from .center_rights import archive as check_rights
         from .backtest_data import catalog
 
         try:
             from .center_governance import windows
-            meta, daily, today, last = catalog(jobs.ROOT)
-            window = windows(jobs.ROOT, meta["snapshot"], str(today))[-1]
+            meta, daily, today, last = catalog(jobs.data_root())
+            window = windows(jobs.data_root(), meta["snapshot"], str(today))[-1]
             member = meta["members"]
             expected = int(daily.expected.sum())
             archive = dict(

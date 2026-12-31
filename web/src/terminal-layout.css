@@ -1,0 +1,42 @@
+.terminal-brand{display:none}
+@media(min-width:901px){
+ .dq-shell:has(.dq-centers){--header-h:54px;--footer-h:38px;grid-template-areas:"head head" "rail body" "foot foot";--dq-sidebar-collapsed-width:70px}
+ .dq-shell>aside .dq-rail-brand{display:none}
+ .dq-shell>aside.dq-sidebar{grid-template-rows:minmax(0,1fr)}
+ .dq-shell .terminal-brand{display:flex;gap:10px;border-right:1px solid var(--dq-border-card);padding-right:20px}
+ .terminal-brand img{width:32px;height:32px}
+ .terminal-brand div span{display:none}
+ .dq-shell>header .wrap.top .dq-centers{flex:1;gap:clamp(4px,1.1vw,24px)}
+ .dq-shell>header .wrap.top .dq-centers :is(button,a){display:flex;justify-content:center;align-items:center;gap:8px;width:auto;height:48px;padding:0 clamp(6px,.8vw,18px);border-radius:0}
+ .dq-shell>header .wrap.top .dq-centers [aria-current]{box-shadow:inset 0 -3px var(--dq-primary);background:var(--dq-primary-subtle)}
+ .dq-shell>header .wrap.top .af-search{max-width:400px;flex:0 1 24vw}
+ .dq-shell .dq-folded .dq-subpages{gap:6px}
+}
+.dq-shell .dq-workspace:has(.dc)>.center-activity:has(.ca-state.warn){background:var(--dq-bg-warning);border-color:var(--dq-warning)}
+.dq-workspace .db-view .scroll .af-number .db-clip{max-width:none!important;overflow:visible}
+.dq-shell .dq-workspace .db-view .scroll :is(td,th) button{min-height:26px;padding-block:2px}
+.dq-shell .dq-workspace .db-view .scroll th{position:sticky;top:0}
+.dq-shell .dq-workspace .db-view .scroll td:first-child{max-width:none}
+.dq-shell .dq-workspace .db-view .scroll .af-number{white-space:nowrap;text-align:right}
+.dq-shell .wrap.dq-footer{font-size:14px}
+@media(min-width:1440px){.dq-shell .terminal-brand{font-size:24px}}
+.dq-shell .dq-workspace.terminal .wrap .dc h1{font-size:clamp(26px,2vw,30px)}
+
+/* Shared workspace tabs, including links with deep-link targets. */
+.dq-shell .dq-workspace.terminal :is(.db-tabs,.rc-tabs,.model-tabs,.fnav,nav.ai-row,.collection-actions,.segment,.tabs:not([aria-label="曲线区间"])){
+ display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;
+ gap:4px 10px;padding:0;max-width:100%;min-width:0;background:transparent;
+ border:0;border-bottom:1px solid var(--dq-border-card);border-radius:0;
+}
+.dq-shell .dq-workspace.terminal :is(.db-tabs,.rc-tabs,.model-tabs,.fnav,nav.ai-row,.collection-actions,.segment,.tabs:not([aria-label="曲线区间"])) > :is(button,a){
+ display:inline-flex;align-items:center;justify-content:center;flex:none;
+ padding:6px 20px;min-height:34px;width:auto;height:auto;margin:0;
+ font-size:16px;line-height:1.4;font-weight:400;white-space:nowrap;
+ color:var(--sub);background:transparent;border:0;border-radius:5px 5px 0 0;box-shadow:none;
+}
+.dq-shell .dq-workspace.terminal :is(.db-tabs,.rc-tabs,.model-tabs,.fnav,nav.ai-row,.collection-actions,.segment,.tabs:not([aria-label="曲线区间"])) > :is(button,a):hover{background:var(--dq-bg-card);color:white}
+.dq-shell .dq-workspace.terminal :is(.db-tabs,.rc-tabs,.model-tabs,.fnav,nav.ai-row,.collection-actions,.segment,.tabs:not([aria-label="曲线区间"])) > :is(button,a):is([aria-selected=true],[aria-current=page],[aria-pressed=true],.chosen){
+ color:white;font-weight:600;background:var(--dq-bg-input);box-shadow:inset 0 -3px var(--dq-primary);
+}
+.dq-shell .dq-workspace.terminal :is(.db-tabs,.rc-tabs,.model-tabs,.fnav,nav.ai-row,.collection-actions,.segment,.tabs:not([aria-label="曲线区间"])) > :is(button,a):focus-visible{outline:2px solid var(--dq-primary);outline-offset:-2px}
+@media(max-width:680px){.dq-shell .dq-workspace.terminal :is(.db-tabs,.rc-tabs,.model-tabs,.fnav,nav.ai-row,.collection-actions,.segment,.tabs:not([aria-label="曲线区间"])) > :is(button,a){padding-inline:10px}}

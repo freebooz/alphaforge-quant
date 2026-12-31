@@ -1,4 +1,5 @@
 """Read-only training checks. No downloads, job creation or authorization writes."""
+from .rooms import current as room_context
 import os
 from datetime import datetime, timezone
 
@@ -23,8 +24,8 @@ def check_snapshot(root, meta, v5=True):
             center_rights.snapshot(meta, "backtest", root=root)
         except ValueError as exc:
             reasons.append(str(exc))
-    if not 4 <= len(symbols) <= 32 or "SPY" not in symbols:
-        reasons.append("需要 3 至 31 只股票及 SPY 基准")
+    if not 4 <= len(symbols) <= 32 or room_context.get().benchmark not in symbols:
+        reasons.append("需要 3 至 31 只股票及当前市场基准")
     minimum = 2100 if v5 else 1437
     if days < minimum:
         reasons.append(f"样本不足 {minimum} 个交易日")
@@ -96,12 +97,12 @@ def inspect_training():
     from . import learning
     state = live()
     rows = []
-    for path in (jobs.ROOT / "snapshots").glob("*/manifest.json"):
+    for path in (jobs.data_root() / "snapshots").glob("*/manifest.json"):
         try:
             meta = data.load(path)
             if meta["snapshot"] != path.parent.name:
                 raise ValueError
-            rows.append(check_snapshot(jobs.ROOT, meta))
+            rows.append(check_snapshot(jobs.data_root(), meta))
         except (ValueError, AttributeError, TypeError, KeyError, OSError):
             rows.append(dict(snapshot=path.parent.name, ready=False, reasons=["快照清单无法核验"]))
     rows.sort(key=lambda r: r.get("end") or "", reverse=True)
@@ -124,7 +125,7 @@ def inspect_training():
     device = state["device"]
     if device.get("train_device") == "cuda" and not device.get("gpu_available"):
         blockers.append("CUDA 未就绪")
-    available = native_resources.free_bytes(jobs.ROOT)
+    available = native_resources.free_bytes(jobs.data_root())
     space = None if available is None else available // 1048576
     minimum = device.get("min_free_mb")
     if minimum is None:

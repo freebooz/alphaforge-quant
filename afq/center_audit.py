@@ -84,4 +84,4 @@ def export(root: Path):
 
 
 if __name__ == "__main__":
-    print(export(jobs.ROOT))
+    print(export(jobs.data_root()))

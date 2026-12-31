@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { useNumber } from "./display"
 const numberOf = useNumber()
 import { ref, watch, computed } from "vue";
@@ -67,8 +69,8 @@ watch(
       const [a, s, q] = await Promise.all([
         id ? props.api<Account>("paper/" + id + "/forward") : undefined,
         id ? props.api<Signal>("paper/" + id + "/signals") : undefined,
-        sid && props.report?.snapshot.symbols.includes("SPY")
-          ? props.api<Quote[]>("snapshots/" + sid + "/bars?symbol=SPY&limit=1")
+        sid && props.report?.snapshot.symbols.includes(marketInfo.benchmark)
+          ? props.api<Quote[]>("snapshots/" + sid + "/bars?symbol=" + marketInfo.benchmark + "&limit=1")
           : undefined,
       ]);
       if (seq !== generation) return;
@@ -93,7 +95,7 @@ watch(
 <template>
   <section class="card live-summary">
     <div class="top">
-      <h2>自动计划账户 · USD</h2>
+      <h2>自动计划账户 · {{marketInfo.currency}}</h2>
       <a class="link" href="#/resources">双 Agent 自主迭代</a>
       <a href="#/plan" class="link"
         >{{ numberOf(plan?.run) }}　{{
@@ -151,7 +153,7 @@ watch(
     <p v-else-if="plan">尚无自动计划账户日结，历史回测与持续模拟分开记录。</p>
     <div class="facts">
       <a href="#/prices"
-        >实验快照行情<b>{{ quote ? "SPY　" + money(quote.close) : "—" }}</b
+        >实验快照行情<b>{{ quote ? marketInfo.benchmark+"　" + money(quote.close) : "—" }}</b
         ><small>{{ quote?.date.slice(0, 10) }}</small></a
       >
       <a href="#/quality"

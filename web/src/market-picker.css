@@ -1,0 +1,66 @@
+.picker {background:#00132d; font-size:15px}
+.picker header {padding:9px 24px;gap:16px;border-color:#356593}
+.picker .dq-brand {font-size:20px;gap:10px}
+.picker .dq-brand :deep(span) {font-size:12px;letter-spacing:2px;color:#87deff}
+.picker header button,.picker .enter {margin:0;font:600 15px/1.4 "Microsoft YaHei",sans-serif;align-items:center;padding:6px 14px;border-color:#4278aa;flex-wrap:nowrap}
+.picker .icon {width:19px;height:19px;flex:none}
+.picker .account,.picker .account span {display:flex;align-items:center;gap:16px;color:#eff6ff}
+.picker .account span {border-inline:1px solid #5483ac;padding:0 16px;gap:8px;line-height:18px}
+.picker .account span::before,.session::before {content:"";width:9px;height:9px;border-radius:50%;background:#05e9cd}
+.picker main {width:min(1336px,94%);margin:0 auto;position:relative;padding-top:24px;isolation:isolate}
+.atlas {position:absolute;right:0;top:10px;width:29%;max-height:142px;opacity:.75;z-index:-1}
+.picker h1 {font-size:30px;line-height:1.4;margin:0 0 5px;font-weight:700}
+.picker p {color:#d6e6f9;margin:0}
+.picker h2 {font-weight:700;font-size:22px;line-height:1.4;margin:0}
+.picker .category {padding-left:16px;border-left:5px solid #129aff;margin:28px 0 20px;line-height:26px}
+.picker .cards {grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.picker section {margin:0;background:#041d3b;border:1px solid #4679a9;border-radius:8px;padding:16px 20px 20px}
+.picker .cards section {position:relative;isolation:isolate;background:linear-gradient(125deg,#052142,#031935)}
+.picker section.recent {border-color:#33caff;box-shadow:inset 0 0 0 1px #33caff}
+.city {position:absolute;right:1%;top:35px;width:54%;height:100px;z-index:-1;opacity:.84;mask-image:linear-gradient(90deg,transparent,#000 42%)}
+.picker .line strong {font-size:17px;color:#31caff}
+.picker .session {display:flex;align-items:center;gap:6px;padding:0 10px;border:1px solid #435772;background:#203651;border-radius:14px;color:white;font-size:13px}
+.session::before {background:#bdcee4;width:7px;height:7px}
+.session.live::before {background:#05e9cd}
+.picker .cards h2 {margin:9px 0 7px;text-shadow:0 1px 5px #00132d}
+.picker .cards p {padding-bottom:23px;border-bottom:1px solid #41648a;margin-bottom:5px;text-shadow:0 1px 4px #00132d}
+.fact {display:flex;align-items:center;gap:12px;min-height:34px}
+.fact time {margin-left:auto;font-variant-numeric:tabular-nums;font-size:16px}
+.picker .enter {position:relative;width:100%;min-height:44px;margin-top:20px;background:#12345a;border-color:#68aada;font-size:17px}
+.picker .recent .enter {background:linear-gradient(#008aff,#0065e4);border-color:#41ccff}
+.enter small {position:absolute;right:10px;font-size:13px;background:#005ac7;padding:3px 8px;border-radius:6px}
+.enter small::before {content:"";position:absolute;left:-10px;top:3px;height:18px;border-left:1px solid #97d1ff}
+.picker .future {margin-top:24px;padding:16px 22px 10px}
+.future h2 {margin-bottom:10px}
+.future-scroll {overflow-x:auto}
+.future-row {display:flex;align-items:center;gap:26px;white-space:nowrap;width:max-content;min-width:100%;min-height:45px}
+.future-row+.future-row {border-top:1px solid #41648a}
+.future-row b {display:flex;align-items:center;gap:18px;width:185px;border-right:1px solid #a2bfdf;font-size:16px;line-height:20px}
+.future-row span {color:#eff6ff}
+@media(max-width:1160px){
+ .picker .cards section {padding-inline:14px}
+ .picker .recent .enter {padding-right:88px}
+ .city {width:46%;top:43px}
+}
+@media(max-width:1010px){
+ .picker .cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .atlas {opacity:.28}
+}
+@media(max-width:780px){
+ .picker header {gap:10px;padding:10px 3%}
+ .picker .account {margin-left:auto;max-width:100%;flex-wrap:wrap;gap:8px;overflow-wrap:anywhere}
+ .picker .account span {padding:0 8px}
+ .picker .cards {grid-template-columns:1fr}
+ .picker .future {padding-inline:14px}
+ .future-row b {width:148px;gap:10px}
+ .future-row {gap:16px}
+ .atlas {display:none}
+ .picker header button {padding:6px 10px;min-height:44px}
+}
+.picker .cards section:not(.recent):hover {border-color:#80b8e5}
+.picker .enter:hover {filter:brightness(1.2)}
+@media(max-width:680px){
+ .picker header {display:grid;grid-template-columns:1fr 1fr}
+ .picker header .dq-brand,.picker header .account {grid-column:1/-1;margin:0}
+ .picker .account span {border-right:0}
+}

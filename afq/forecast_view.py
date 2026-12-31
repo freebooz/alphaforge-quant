@@ -13,7 +13,7 @@ from .trials import protected
 
 def view(report, horizon, day, variant):
     run = report["run_id"]
-    out = jobs.ROOT / "runs" / run
+    out = jobs.data_root() / "runs" / run
     plan = report["protocol"].get("learning")
     if not plan or horizon not in plan["periods"]:
         raise ValueError("该实验没有对应的三分类预测，请选用新版训练记录")
@@ -67,7 +67,7 @@ def view(report, horizon, day, variant):
     sid = frame.snapshot.iloc[0]
     model = load(out / "models" / tag / "model.json")
     card = model["horizons"][str(horizon)]
-    bars, meta = reopen(jobs.ROOT, sid)
+    bars, meta = reopen(jobs.data_root(), sid)
     if plan.get("network"):
         from .center_rights import snapshot
 

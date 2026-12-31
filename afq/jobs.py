@@ -12,6 +12,7 @@ import threading
 import time
 import traceback
 from uuid import uuid4
+from . import rooms
 from .data import utc, snapshot, digest, load
 from .resources import budget_free_bytes, resident_mb, worker_state
 
@@ -22,6 +23,13 @@ MAX_AUTOMATIC_ATTEMPTS = 3
 
 class DatabaseUnavailable(RuntimeError):
     """A new PostgreSQL connection could not be opened. No statement was sent."""
+
+
+def data_root():
+    room=rooms.current.get()
+    if room==rooms.DEFAULT:
+        return ROOT
+    return ROOT/"users"/room.uid/room.market
 
 
 def check_mode():
@@ -44,12 +52,13 @@ def connect():
                 password=os.environ["POSTGRES_PASSWORD"],
                 row_factory=dict_row,
                 connect_timeout=5,
+                options="-c search_path="+rooms.current.get().schema,
             )
         except psycopg.OperationalError as exc:
             raise DatabaseUnavailable("数据库暂不可用，请稍后重试") from exc
     else:
-        ROOT.mkdir(parents=True, exist_ok=True)
-        db = sqlite3.connect(ROOT / "jobs.db", timeout=20)
+        data_root().mkdir(parents=True, exist_ok=True)
+        db = sqlite3.connect(data_root() / "jobs.db", timeout=20)
         db.row_factory = sqlite3.Row
     try:
         from .sim_bus import transaction
@@ -72,6 +81,8 @@ def migrate():
             # DDL must commit as one unit. A crash must not expose half a queue schema.
             db.execute("BEGIN IMMEDIATE")
         for path in sorted((BASE / "migrations").glob("*.sql")):
+            if rooms.current.get()!=rooms.DEFAULT and int(path.name[:3])>=64:
+                continue
             for stmt in path.read_text(encoding="utf8").split(";"):
                 if stmt.strip():
                     sql(db, stmt)
@@ -125,7 +136,7 @@ def sealed_report(run, root=None, *, readonly=False):
     if readonly and not os.getenv("AFQ_DB_HOST"):
         from contextlib import closing
 
-        uri = ((root or ROOT) / "jobs.db").resolve().as_uri() + "?mode=ro"
+        uri = ((root or data_root()) / "jobs.db").resolve().as_uri() + "?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as db:
             db.row_factory = sqlite3.Row
             exists = db.execute(
@@ -143,7 +154,7 @@ def sealed_report(run, root=None, *, readonly=False):
             seal = sql(
                 db, "SELECT sha256 FROM run_seals WHERE run_id=?", (run,)
             ).fetchone()
-    report = verify(root or ROOT, run, seal["sha256"] if seal else None)
+    report = verify(root or data_root(), run, seal["sha256"] if seal else None)
     if not seal and report["protocol"]["version"] != LEGACY:
         raise ValueError("新版本缺少独立复核签章")
     return report
@@ -176,15 +187,24 @@ def submit(
             from .center_rights import require
             require(("lean",),"training","validation","factor","backtest")
     if local is not None:
-        _, meta = snapshot(ROOT, local, True)
+        _, meta = snapshot(data_root(), local, True)
         from . import center_rights
         center_rights.snapshot(meta,"training","validation","factor")
         if network is not None:
             center_rights.snapshot(meta,"backtest")
             if meta["rows"]//len(meta["symbols"]) < 2100:
                 raise ValueError("V5 长周期训练至少需要 2100 个交易日")
-        local = str(ROOT / "snapshots" / meta["snapshot"] / "bars.parquet")
+        local = str(data_root() / "snapshots" / meta["snapshot"] / "bars.parquet")
     arguments = dict(epochs=epochs, offline=offline, local=local)
+    if rooms.current.get().market=="CN":
+        from .cn_snapshot import settings
+        selected=settings()
+        if selected:
+            if not local or meta.get("calendar") not in ("XSHG","XSHE","XBSE"):
+                raise ValueError("已选择 A 股因子，请使用中国市场快照")
+            arguments.update(selected)
+            if key.startswith("auto-gpu-v5-"):
+                key+="-"+digest(json.dumps(selected).encode())[:10]
     if network is not None:
         arguments["network"]=network
     if window!=60 or band_bp!=12:
@@ -362,7 +382,7 @@ class Budget:
         if not force and now < self.next_poll:
             return
         self.next_poll = now + 1
-        if budget_free_bytes(ROOT) < self.minimum:
+        if budget_free_bytes(data_root()) < self.minimum:
             raise RuntimeError("磁盘余量不足，停止训练")
         if (resident_mb() or 0) > self.max_memory:
             raise RuntimeError("工作进程内存超出预算，停止训练")
@@ -402,7 +422,7 @@ def run_one(jid=None):
                 sql(db, "INSERT INTO model_training_epochs VALUES(?,?,?,?,?)",
                     (job, owner, step, stamp, json.dumps(dict(epoch, memory_mb=resident_mb()), allow_nan=False)))
             if state == "done":
-                out = ROOT / "runs" / run
+                out = data_root() / "runs" / run
                 if not seal or digest((out / "checksums.json").read_bytes()) != seal:
                     raise ValueError("独立复核期间证据发生变化")
                 report = load(out / "report.json")
@@ -423,7 +443,7 @@ def run_one(jid=None):
     def heartbeat():
         last_lease = time.monotonic()
         while not stop.wait(5):
-            worker_state(ROOT)
+            worker_state(data_root())
             if time.monotonic() - last_lease < 30:
                 continue
             last_lease = time.monotonic()
@@ -439,7 +459,8 @@ def run_one(jid=None):
             except DatabaseUnavailable:
                 continue
 
-    thread = threading.Thread(target=heartbeat, daemon=True)
+    from contextvars import copy_context
+    thread = threading.Thread(target=copy_context().run, args=(heartbeat,), daemon=True)
     thread.start()
     try:
         budget.check()
@@ -449,11 +470,11 @@ def run_one(jid=None):
             key = sql(db, "SELECT job_key FROM jobs WHERE id=?", (job,)).fetchone()["job_key"]
         if key.startswith("auto-gpu-v5-"):
             from .center_rights import snapshot as check_source
-            _, meta = snapshot(ROOT, params["local"], True)
+            _, meta = snapshot(data_root(), params["local"], True)
             check_source(meta, "automated")
 
         research(
-            ROOT,
+            data_root(),
             owner,
             progress=lambda msg: update("running", msg),
             on_epoch=lambda msg, row: update("running", msg, epoch=row),
@@ -462,11 +483,11 @@ def run_one(jid=None):
         )
         update("running", "在独立进程核验模型与快照")
         budget.check(force=True)
-        seal = digest((ROOT / "runs" / owner / "checksums.json").read_bytes())
+        seal = digest((data_root() / "runs" / owner / "checksums.json").read_bytes())
         subprocess.run(
             [sys.executable, "-m", "afq.recheck", owner],
             check=True,
-            env=dict(os.environ, AFQ_DATA_DIR=str(ROOT)),
+            env=dict(os.environ, AFQ_DATA_DIR=str(data_root()), AFQ_RECHECK_MARKET=rooms.current.get().market),
             timeout=240,
         )
         budget.check(force=True)
@@ -496,8 +517,11 @@ def event_worker():
     while True:
         try:
             from .runtime_control import active
-            if active("training"):
-                tick()
+            def process_events():
+                if active("training"):
+                    tick()
+            process_events()
+            rooms.each(process_events)
         except Exception as exc:
             # Do not log payloads, API exceptions or credentials.
             logging.warning("外部事件分析暂停，本地模型继续运行 %s", type(exc).__name__)
@@ -512,18 +536,27 @@ def worker():
     threading.Thread(target=event_worker, name="model-events", daemon=True).start()
     order = list(handlers)
     delay = 2
+    cursor = 0
     while True:
         try:
-            worker_state(ROOT)
-            with connect() as db:
-                config = runtime_control.read(db)
-            for key in sorted(order, key=lambda k: config["settings"][k]["priority"]):
-                if runtime_control.permits(config, key) and handlers[key]():
-                    # Rotate peers without weakening the operator's priority tiers.
-                    order.remove(key)
-                    order.append(key)
+            batch = [rooms.DEFAULT, *rooms.active()]
+            processed = False
+            for offset in range(len(batch)):
+                idx = (cursor+offset)%len(batch)
+                with rooms.activate(batch[idx]):
+                    worker_state(data_root())
+                    with connect() as db:
+                        config = runtime_control.read(db)
+                    for key in sorted(order, key=lambda k: config["settings"][k]["priority"]):
+                        if runtime_control.permits(config, key) and handlers[key]():
+                            order.remove(key)
+                            order.append(key)
+                            processed = True
+                            cursor = (idx+1)%len(batch)
+                            break
+                if processed:
                     break
-            else:
+            if not processed:
                 time.sleep(2)
             delay = 2
         except DatabaseUnavailable:

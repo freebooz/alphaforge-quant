@@ -39,6 +39,11 @@ SPEC = dict(
 )
 
 
+def specification():
+    from . import rooms
+    return dict(SPEC, benchmark=rooms.current.get().benchmark)
+
+
 def predict(x, absolute, excess, active, ids):
     """Fit on spaced, mature decisions. Do not count overlapping labels as new dates."""
     from .models import split
@@ -137,7 +142,7 @@ def experiment(panel, x, y, names, active, check=lambda: None):
         state="rejected" if failures else "research",
         auto_promoted=False,
         prediction_sha256=digest(output[first:].tobytes()),
-        spec=SPEC,
+        spec=specification(),
     )
     return results, output[first:], ledgers
 
@@ -145,7 +150,7 @@ def experiment(panel, x, y, names, active, check=lambda: None):
 def registered(protocol, gate):
     trial = protocol.get("trial") or {}
     variant = trial.get("spec", {}).get("followup")
-    if variant is not None and variant != SPEC:
+    if variant is not None and variant != specification():
         raise ValueError("受控研究假设未按预登记冻结")
     return bool(
         variant and gate["status"] == "rejected" and not trial.get("exploratory")
@@ -186,7 +191,7 @@ def followup(run, verify=False):
     meta = parent["snapshot"]
     if trials.protected(meta["start"], meta["end"]):
         raise ValueError("研究输入与未封存影子窗口重叠")
-    root = jobs.ROOT / "challengers" / run / SPEC["version"]
+    root = jobs.data_root() / "challengers" / run / SPEC["version"]
     if not verify:
         root.mkdir(parents=True, exist_ok=False)
         save(
@@ -196,17 +201,17 @@ def followup(run, verify=False):
                 created=utc(),
                 snapshot=meta["snapshot"],
                 source=digest(Path(__file__).read_bytes()),
-                spec=SPEC,
+                spec=specification(),
             ),
         )
     protocol = load(root / "protocol.json")
     if (
-        protocol["spec"] != SPEC
+        protocol["spec"] != specification()
         or protocol["parent"] != run
         or protocol["snapshot"] != meta["snapshot"]
     ):
         raise ValueError("挑战者协议变更")
-    raw, _ = reopen(jobs.ROOT, meta["snapshot"])
+    raw, _ = reopen(jobs.data_root(), meta["snapshot"])
     panel, names, x, y = features(raw)
     active = eligibility(panel)
     report, pred, books = experiment(panel, x, y, names, active)

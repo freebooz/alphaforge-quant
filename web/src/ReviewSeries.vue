@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useMarket} from "./marketContext"
+const market=useMarket()
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from "vue"
 import type { Api } from "./research"
 import Grid from "./ProfitTable.vue"
@@ -11,7 +13,8 @@ type Result = { series:Series[]; items:[string,number,number,number,number,numbe
 const props = defineProps<{ api:Api }>()
 const page = ref(0), selected = ref(0), reload = ref(0)
 const groups = shallowRef<Series[]>([]), rows = shallowRef<Result["items"]>([])
-const current = computed(() => groups.value[selected.value])
+const visible=computed(()=>groups.value.map((g,i)=>({...g,i})).filter(g=>g.market===market.code))
+const current = computed(() => visible.value.find(g=>g.i===selected.value))
 const busy = ref(false), failed = ref(false)
 const frequency:Record<string,string> = { "1d":"日线","1m":"1 分钟","5m":"5 分钟" }
 const source:Record<string,string> = { trial:"公开试用", sina:"新浪", bao:"BaoStock" }
@@ -31,7 +34,8 @@ watch([selected,page,reload], async () => {
     const result = await props.api<Result>("center/review-series?series="+selected.value+"&page="+page.value,{signal:req.signal})
     if (!req.signal.aborted) {
       groups.value = result.series
-      rows.value = result.items
+      if(!current.value&&visible.value.length)selected.value=visible.value[0].i
+      else rows.value = result.items
     }
   } catch {
     if (!req.signal.aborted) failed.value = true
@@ -45,11 +49,11 @@ onBeforeUnmount(() => request?.abort())
 <template>
   <section v-if="current || failed" class="card">
     <details>
-      <summary>历史样本 · A 股日线与分钟线、美股试用分钟线（{{ groups.length }} 组）</summary>
+      <summary>历史样本 · {{market.label}}（{{ visible.length }} 组）</summary>
       <p>仅供核对历史记录。不同周期与复权口径分开列示，缺少的时段保持空缺。</p>
       <div class="row" v-if="current">
         <select :value="selected" @change="select" aria-label="历史样本序列">
-          <option v-for="(g,i) in groups" :key="i" :value="i">{{ g.symbol }} · {{ frequency[g.freq] || g.freq }} · {{ adjustment[g.basis] || g.basis }}</option>
+          <option v-for="g in visible" :key="g.i" :value="g.i">{{ g.symbol }} · {{ frequency[g.freq] || g.freq }} · {{ adjustment[g.basis] || g.basis }}</option>
         </select>
         <span>{{ source[current.feed] || current.feed }} · {{ current.market === 'CN' ? '人民币 · 北京时间' : '美元 · 纽约时间' }}</span>
         <button class="plain" :disabled="busy || !page" @click="page--">上一页</button>

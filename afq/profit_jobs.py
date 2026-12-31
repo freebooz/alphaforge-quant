@@ -323,11 +323,11 @@ def process():
         peak = max(peak, resources.resident_mb() or 0)
         if (
             peak > int(os.getenv("AFQ_MAX_MEMORY_MB", "3072"))
-            or resources.budget_free_bytes(jobs.ROOT)
+            or resources.budget_free_bytes(jobs.data_root())
             < int(os.getenv("AFQ_MIN_FREE_MB", "512")) * 1048576
         ):
             raise ValueError("验证资源预算不足")
-        resources.worker_state(jobs.ROOT)
+        resources.worker_state(jobs.data_root())
         update("running", note)
 
     def checkpoint(key, fn):
@@ -464,7 +464,7 @@ def schedule():
             return
         prior = json.loads(r["plan"])
         changed = (
-            load(jobs.ROOT / "history/latest.json")["snapshot"] != prior["dataset"]
+            load(jobs.data_root() / "history/latest.json")["snapshot"] != prior["dataset"]
             or prior.get("code") != history.code_id()
             or json.loads(r["config"]).get("code") != version()
         )

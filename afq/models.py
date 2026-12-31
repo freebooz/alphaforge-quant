@@ -15,7 +15,7 @@ from scipy.stats import rankdata
 
 from .data import HORIZON, WINDOW, save, load, digest
 from . import resources
-from .outcomes import design, logistic, ridge, scaler, predict_targets
+from .outcomes import design, logistic, ridge, scaler, predict_targets, direction_weights
 
 EARLY_STOP_PATIENCE = 5
 
@@ -41,13 +41,15 @@ class Tiny(nn.Module):
         return self.head(self.body(x.transpose(1, 2))[:, :, -1])
 
 
-def losses(pred, y, active=None):
+def losses(pred, y, active=None, class_weights=None):
     keep = torch.ones_like(y, dtype=torch.bool) if active is None else active.bool()
     if not keep.any():
         raise ValueError("无有效的训练样本")
     target = y / 0.10
+    label = (y[keep] > 0).float()
     direction = F.binary_cross_entropy_with_logits(
-        pred[..., 0][keep], (y[keep] > 0).float()
+        pred[..., 0][keep], label,
+        weight=None if class_weights is None else class_weights[label.long()],
     )
     returns = F.huber_loss(pred[..., 1][keep], target[keep])
     gap = pred[:, :, 2].unsqueeze(2) - pred[:, :, 2].unsqueeze(1)
@@ -159,7 +161,8 @@ class Forecast:
         card = scaler(xt)
         z = design(xt, card)
         card.update(
-            logistic=logistic(z, yt),
+            logistic=logistic(z, yt, balanced=True),
+            direction_weights=list(direction_weights(yt)),
             ridge=ridge(z, yt, 100.0, np.ones(len(z))).tolist(),
             up_share=float((yt > 0).mean()),
             count=int(len(yt)),
@@ -181,9 +184,11 @@ class Forecast:
         self.controls = {}
         for name, objective in (("probability", "binary"), ("return", "regression")):
 
-            def samples(a, b):
+            def samples(a, b, *, training=False):
                 return lgb.Dataset(
                     a,
+                    weight=(np.take(card["direction_weights"], (b > 0).astype(int))
+                            if training and objective == "binary" else None),
                     label=(b > 0).astype(float) if objective == "binary" else b,
                     feature_name=self.names,
                 )
@@ -200,7 +205,7 @@ class Forecast:
                     num_threads=2,
                     verbosity=-1,
                 ),
-                samples(xt, yt),
+                samples(xt, yt, training=True),
                 num_boost_round=60,
                 valid_sets=[samples(xv, yv)],
                 callbacks=[lgb.early_stopping(8, verbose=False), lambda _: check()],
@@ -316,6 +321,8 @@ class Forecast:
             self.resumed_epochs = len(self.history)
             best, wait, state = saved["best"], saved["wait"], saved["state"]
         train_samples, validation_samples = int(active[train].sum()), int(active[val].sum())
+        balance = torch.tensor(direction_weights(y[train][active[train]]),
+                               device=device, dtype=torch.float32)
         for epoch in range(len(self.history), epochs):
             if wait >= EARLY_STOP_PATIENCE:
                 break
@@ -335,7 +342,7 @@ class Forecast:
                 with torch.autocast(device_type=device.type, enabled=amp):
                     pred = self.net(xb).reshape(*yb.shape, 4)
                 terms = losses(
-                    pred.float(), yb, torch.tensor(active[ids], device=device)
+                    pred.float(), yb, torch.tensor(active[ids], device=device), balance
                 )
                 if not torch.isfinite(terms).all():
                     raise ValueError("多任务损失非有限")

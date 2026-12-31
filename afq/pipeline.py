@@ -304,6 +304,8 @@ def research(
     progress=print,
     check=lambda: None,
     on_epoch=None,
+    cn_factors=None,
+    cn_bundle=None,
 ):
     if os.environ.get("AFQ_MODE", "paper") not in ("research", "paper"):
         raise ValueError("仅允许研究和本地模拟")
@@ -331,7 +333,7 @@ def research(
             or trial["spec"].get("rules") != competition.RULES
         ):
             raise ValueError("模型竞赛未按研究协议登记")
-    plan = learning.recipe(window, band_bp,network)
+    plan = learning.recipe(window, band_bp,network,cn_factors,cn_bundle)
     if network is not None:
         center_rights.snapshot(meta,"backtest",root=root)
         if len(raw)//len(meta["symbols"])<2100:

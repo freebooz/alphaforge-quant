@@ -100,7 +100,7 @@ def evaluate(report, scope, window, regime):
     ):
         raise ValueError("验证范围、决策日窗口或市场状态无效")
     center_rights.snapshot(report["snapshot"], "validation", "factor")
-    key = (jobs.ROOT, report["run_id"], report["finished"], scope, window, regime)
+    key = (jobs.data_root(), report["run_id"], report["finished"], scope, window, regime)
     if scope in STATIC:
         with _lock:
             if key in _cache:

@@ -310,7 +310,7 @@ def study(p, m, size, folder):
 def run(output: Path):
     start = time.perf_counter()
     jobs.check_mode()
-    meta = load(jobs.ROOT / "history" / "latest.json")
+    meta = load(jobs.data_root() / "history" / "latest.json")
     if trials.protected(meta["requested_start"], meta["requested_end"]):
         raise ValueError("保护中的独立影子日期不可用于训练")
     output.mkdir(parents=True, exist_ok=False)
@@ -366,8 +366,8 @@ def run(output: Path):
     )
     save(output / "protocol.json", spec)
     try:
-        p = archive(jobs.ROOT, meta)
-        long_audit = audit_archive(jobs.ROOT, meta)
+        p = archive(jobs.data_root(), meta)
+        long_audit = audit_archive(jobs.data_root(), meta)
         save(output / "archive-audit.json", long_audit)
         m = samples(p)
         write_masks(output / "masks.parquet", p, m)

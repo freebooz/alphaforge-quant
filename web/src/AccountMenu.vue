@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { inject, type Ref } from "vue"
+const selectedMarket=inject<Ref<string>>("selectedMarket")
+const manageMarket=inject<()=>void>("manageMarket")
+const marketNames:Record<string,string>={CN:"A股",US:"美股",HK:"港股"}
+const returnMarkets=inject<()=>void>("returnMarkets")
 import { nextTick, ref, useId, watch } from "vue"
 import { roles, type Workbench } from "./research"
 import Icon from "./Icon.vue"
@@ -45,7 +50,7 @@ async function move(step:number) {
     <button ref="trigger" type="button" class="dq-user" aria-label="登录用户"
       :aria-controls="id" :aria-expanded="open" :title="username" @click="open=!open">
       <span class="dq-avatar" aria-hidden="true">{{username.slice(0,1).toUpperCase()}}</span>
-      <strong class="af-identity">{{username}}</strong>
+      <strong class="af-identity">{{selectedMarket?marketNames[selectedMarket]+' · ':''}}{{username}}</strong>
       <Icon name="down"/>
     </button>
     <div v-show="open" :id="id" ref="panel" class="dq-account-panel" role="group" aria-label="用户菜单">
@@ -57,6 +62,8 @@ async function move(step:number) {
       <button type="button" @click="dismiss(); $emit('fullscreen')">
         <Icon name="display"/>{{wall?'退出全屏':'全屏展示'}}
       </button>
+      <button v-if="selectedMarket && role==='research' && manageMarket" type="button" @click="manageMarket()"><Icon name="data"/>市场数据与账户管理</button>
+      <button v-if="selectedMarket && returnMarkets" type="button" @click="returnMarkets()">选择交易市场</button>
       <button type="button" class="dq-signout" @click="open=false; $emit('logout')"><Icon name="logout"/>退出登录</button>
     </div>
   </div>

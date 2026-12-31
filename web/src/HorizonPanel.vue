@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { term, factorName, timeNo } from "./display"
 import { computed, ref, watch } from "vue";
 import { type Api, type Report, pct, decimal, when } from "./research";
@@ -74,7 +76,7 @@ watch([horizon,day,variant],load,{immediate:true});
     <p>从下一交易日开盘计算 {{batch.horizon}} 日收益，预计 {{batch.target_day}} 到期。{{v5?'可用预测优先，按风险调整后的机会分排序。':'按预测分位排序。'}}区间使用校准集绝对残差的 {{pct(batch.coverage)}} 分位数。点击代码查看收益贡献。</p>
     <div class="scroll" v-if="rows?.length">
       <table aria-label="多周期股票预测">
-        <thead><tr><th>排名</th><th>代码</th><th>收盘价（美元）</th><th>上涨</th><th>震荡</th><th>下跌</th>
+        <thead><tr><th>排名</th><th>代码</th><th>收盘价（{{marketInfo.currency}}）</th><th>上涨</th><th>震荡</th><th>下跌</th>
           <template v-if="v5"><th>状态</th><th>机会分</th><th>阈值 ±</th><th>尾部损失概率</th><th>先触止损</th><th>流动性收缩</th><th>收益中位数</th></template>
           <th>预期收益</th><th>超额</th><th>波动</th><th>最大回撤</th><th>区间下界</th><th>区间上界</th>
           <th>真实收益</th><th>实际减预测</th><th>行情截止</th><th>信号到期</th></tr></thead>
@@ -102,7 +104,7 @@ watch([horizon,day,variant],load,{immediate:true});
         <p v-if="detail.projection">{{detail.projection.prediction_status}} · 风险 {{detail.projection.risk_level}} · 不确定性半宽 {{pct(detail.projection.uncertainty)}} · 到期 {{when(detail.projection.target_time)}} · {{detail.projection.outcome_status==='MATURED'?'已核验':'待核验'}}</p>
         <p>{{detail.status}} · 校准前上涨 {{pct(detail.raw_up)}} · 校准后 {{pct(detail.up)}} · 预期扣费收益 {{pct(detail.net)}} · 特征最大标准差倍数 {{decimal(detail.deviation,2)}}</p>
         <p>收益分位 5% / 50% / 95%　{{pct(detail.q05)}} / {{pct(detail.q50)}} / {{pct(detail.q95)}}</p>
-        <p v-if="detail.q05!=null && detail.q95!=null">以决策日收盘价换算的参考区间 {{decimal(Math.max(0,detail.price*(1+detail.q05)),2)}} 至 {{decimal(Math.max(0,detail.price*(1+detail.q95)),2)}} 美元。实际入场价及未来公司行动尚未知。</p>
+        <p v-if="detail.q05!=null && detail.q95!=null">以决策日收盘价换算的参考区间 {{decimal(Math.max(0,detail.price*(1+detail.q05)),2)}} 至 {{decimal(Math.max(0,detail.price*(1+detail.q95)),2)}} {{marketInfo.currency}}。实际入场价及未来公司行动尚未知。</p>
         <h3>{{detail.blend_horizon}} 日交易模型 · 独立于当前周期三分类</h3>
         <p>正收益概率 {{pct(detail.probability)}} · 融合收益 {{pct(detail.blended,true)}} · 模型分歧 {{pct(detail.disagreement)}}</p>
         <div class="scroll"><table aria-label="主周期融合贡献"><thead><tr><th>模型</th><th>实际权重</th><th>预期收益</th><th>加权贡献</th></tr></thead>

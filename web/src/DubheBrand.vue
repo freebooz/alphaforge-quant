@@ -1,7 +1,7 @@
 <template>
   <div class="dq-brand">
-    <img src="./brand/dubhe-star.png" width="48" height="48" alt="" />
-    <div>丰元量化<span>FengYuan Quant</span></div>
+    <img src="./brand/hengfeng.svg" width="48" height="48" alt="" />
+    <div>恒丰量化<span>HENGFENG QUANT</span></div>
   </div>
 </template>
 

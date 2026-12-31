@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { timeNo } from "./display"
 import { computed, ref, onMounted, onBeforeUnmount, watch } from "vue";
 import { type Api, money, pct, when } from "./research";
@@ -134,7 +136,7 @@ const report = ref<Report>(),
   playing = ref(false),
   speed = ref(1);
 const frame = ref<Frame>(),
-  symbol = ref("SPY"),
+  symbol = ref(marketInfo.benchmark),
   detail = ref<Event>(),
   filter = ref(""),
   metric = ref("nav");
@@ -308,7 +310,7 @@ onBeforeUnmount(() => {
       {{ report.actual.join(" — ") }}　合资格股票 {{ report.stocks }} 只　{{
         report.days.length
       }}
-      个交易日　本金 {{ money(report.config.capital) }} 美元　回撤冻结线 {{ pct(report.config.drawdown) }}
+      个交易日　本金 {{ money(report.config.capital) }} {{marketInfo.currency}}　回撤冻结线 {{ pct(report.config.drawdown) }}
     </p>
     <small>{{ report.plan.precision }}。{{ report.plan.bias }}</small>
     <p class="alert" v-if="invalid" role="alert">{{ names[focus] }} · 执行证据无效 · {{ invalid }}</p>
@@ -326,8 +328,8 @@ onBeforeUnmount(() => {
             <th>成交</th>
             <th>往返</th>
             <th>胜率</th>
-            <th>成本 / USD</th>
-            <th>不确定资产 / USD</th>
+            <th>成本 / {{marketInfo.currency}}</th>
+            <th>不确定资产 / {{marketInfo.currency}}</th>
             <th>风险提示</th>
           </tr>
         </thead>
@@ -377,7 +379,7 @@ onBeforeUnmount(() => {
     </div>
     <p class="minus" v-if="row.metrics.unresolved">
       末价隔离持仓和待结算零碎股共
-      {{ money(row.metrics.unresolved) }} 美元。若这部分最终无回收，期末收益为
+      {{ money(row.metrics.unresolved) }} {{marketInfo.currency}}。若这部分最终无回收，期末收益为
       {{ pct(row.metrics.unresolved_loss_return) }}。
     </p>
     <template v-if="tab === 'review'">
@@ -412,7 +414,7 @@ onBeforeUnmount(() => {
       <div class="row">
         <label
           >指标<select v-model="metric">
-            <option value="nav">净值 / USD</option>
+            <option value="nav">净值 / {{marketInfo.currency}}</option>
             <option value="drawdown">回撤 / %</option>
             <option value="exposure">仓位 / %</option>
           </select></label
@@ -438,8 +440,8 @@ onBeforeUnmount(() => {
               <th>净收益</th>
               <th>最大回撤</th>
               <th>成交率</th>
-              <th>成本 / USD</th>
-              <th>期末 / USD</th>
+              <th>成本 / {{marketInfo.currency}}</th>
+              <th>期末 / {{marketInfo.currency}}</th>
             </tr>
           </thead>
           <tbody>
@@ -515,7 +517,7 @@ onBeforeUnmount(() => {
         <span
           >同成交量成本前收益<b>{{ pct(row.metrics.gross_return) }}</b></span
         ><span v-for="(v, k) in row.costs"
-          >{{ labels[k] }} / USD<b>{{ money(v) }}</b></span
+          >{{ labels[k] }} / {{marketInfo.currency}}<b>{{ money(v) }}</b></span
         >
       </div>
       <p v-for="(v, k) in row.reasons">{{ k }}　{{ v }} 次</p>
@@ -590,12 +592,12 @@ onBeforeUnmount(() => {
           style="width: 100%"
         />
         <template v-if="frame">
-          <small>{{ frame.as_of }} · 日终持仓及账户快照 · USD</small>
+          <small>{{ frame.as_of }} · 日终持仓及账户快照 · {{marketInfo.currency}}</small>
           <label
             >回放证券<select v-model="symbol" @change="pause">
               <option
                 v-for="s in new Set([
-                  'SPY',
+                  marketInfo.benchmark,
                   symbol,
                   ...Object.keys(frame.bars),
                 ])"

@@ -316,7 +316,7 @@ if __name__ == "__main__":
     cli.add_argument("--verify", action="store_true")
     args = cli.parse_args()
     jobs.check_mode()
-    report = reconcile(jobs.ROOT)
+    report = reconcile(jobs.data_root())
     if args.verify:
         if report != load(args.output):
             raise ValueError("补充账本复核不符")

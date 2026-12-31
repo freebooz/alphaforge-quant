@@ -1,7 +1,7 @@
 """Account-local, read-only projection of the persisted simulation journal."""
 
 from collections import Counter, deque
-from functools import lru_cache
+from .rooms import cached as lru_cache
 import json
 from threading import RLock
 

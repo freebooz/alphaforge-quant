@@ -42,12 +42,12 @@ def bind(db, cfg):
     if prior.get("snapshot") == sid:
         return
     report = jobs.sealed_report(run, readonly=True)
-    meta = data.load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+    meta = data.load(jobs.data_root() / "snapshots" / sid / "manifest.json")
     if (report["snapshot"] != meta or meta["end"] != state.get("through")
             or sorted(meta["symbols"]) != sorted(cfg["axis"]) or not meta.get("point_in_time")):
         raise ValueError("研究移交的快照与模型不一致")
     if prior:
-        old = data.load(jobs.ROOT / "snapshots" / prior["snapshot"] / "manifest.json")
+        old = data.load(jobs.data_root() / "snapshots" / prior["snapshot"] / "manifest.json")
         if old["symbols"] != meta["symbols"] or old["end"] >= meta["end"]:
             return
     center_rights.snapshot(meta, "training", "factor", "backtest", "validation", "automated")

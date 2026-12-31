@@ -309,12 +309,12 @@ def proof(meta, state, stamp):
 
 def load_day(m, state, report, sid):
     online = m["mode"] == "observe"
-    meta = data.load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+    meta = data.load(jobs.data_root() / "snapshots" / sid / "manifest.json")
     rights(meta, m["mode"])
     if online:
         proof(meta, state, data.utc())
-        past, _ = data.reopen(jobs.ROOT, state["snapshot"])
-        raw, _ = data.reopen(jobs.ROOT, sid)
+        past, _ = data.reopen(jobs.data_root(), state["snapshot"])
+        raw, _ = data.reopen(jobs.data_root(), sid)
         feed = meta["feed"]
         with jobs.connect() as db:
             row = sql(
@@ -342,7 +342,7 @@ def load_day(m, state, report, sid):
         if time.monotonic() > deadline:
             raise TimeoutError("组合时点训练超时")
 
-    d = strategy_data.prepare(jobs.ROOT, Plan(**cfg), check, latest=online)
+    d = strategy_data.prepare(jobs.data_root(), Plan(**cfg), check, latest=online)
     if d.symbols != report["meta"]["axis"][:-1] or d.factors != report["factors"]:
         raise ValueError("股票池或因子版本已变化")
     if not online and (

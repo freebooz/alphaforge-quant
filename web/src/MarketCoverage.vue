@@ -1,0 +1,51 @@
+<script setup lang="ts">
+import {onMounted,onBeforeUnmount,ref} from 'vue'
+import type {Api} from './research'
+import {useMarket,type Coverage} from './marketContext'
+
+const props=defineProps<{api:Api}>()
+const market=useMarket()
+const data=ref<Coverage>(),failure=ref('')
+const controller=new AbortController()
+let timer:ReturnType<typeof setTimeout>
+async function refresh(){
+ clearTimeout(timer)
+ try{
+  const next=await props.api<Coverage>('center/shared',{signal:controller.signal})
+  if(next.market!==market.code)throw Error('市场数据与当前工作空间不匹配')
+  data.value=next
+  failure.value=''
+ }catch(e){
+  data.value=undefined
+  failure.value=e instanceof Error?e.message:'无法读取行情'
+ }finally{
+  if(!controller.signal.aborted)timer=setTimeout(refresh,60000)
+ }
+}
+onMounted(refresh)
+onBeforeUnmount(()=>{controller.abort();clearTimeout(timer)})
+</script>
+<template>
+ <div class="market-coverage" aria-label="当前市场数据范围">
+  <strong>{{market.label}}共享日线</strong>
+  <template v-if="data">
+   <template v-if="data.bars">
+    <a href="#/market?tab=shared">{{data.symbols.toLocaleString()}} 个代码</a>
+    <a :href="'#/prices?tab=history&snapshot=shared&symbol='+encodeURIComponent(data.examples[0])">{{data.bars.toLocaleString()}} 条</a>
+    <span>{{data.first_day}} 至 {{data.last_day}}</span>
+   </template>
+   <a v-else href="#/sources">尚未接入共享日线 · 查看数据源</a>
+   <span>分区登记 {{data.partitions.toLocaleString()}} 条</span>
+   <span>正式归档 {{data.archives.toLocaleString()}} 版</span>
+   <span v-if="data.bars&&!data.archives">共享行情可查询，研究需另行核验</span>
+  </template>
+  <template v-else-if="failure"><span role="alert">{{failure}}</span><button class="link" @click="refresh">重试</button></template>
+  <span v-else>正在核对数据范围…</span>
+ </div>
+</template>
+<style scoped>
+.market-coverage{display:flex;align-items:center;gap:6px 18px;flex-wrap:wrap;font-size:14px;line-height:22px;color:#bed4ec;background:#041d40;border:1px solid #245184;padding:8px 14px;border-radius:6px;font-variant-numeric:tabular-nums}
+.market-coverage strong{color:#f5f9ff}
+.market-coverage a{color:#65beff;text-decoration:underline;text-underline-offset:3px}
+.market-coverage [role=alert]{color:#ffbc99}
+</style>

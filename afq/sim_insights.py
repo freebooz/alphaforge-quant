@@ -178,7 +178,7 @@ def summary(db, b, t, days):
     monitor = b.get("monitor", {})
     return dict(
         counts=counts,
-        process=sim_monitor.snapshot(jobs.ROOT),
+        process=sim_monitor.snapshot(jobs.data_root()),
         requests=order_count,
         rates=rates,
         samples=len(closed),

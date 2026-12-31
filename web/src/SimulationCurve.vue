@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { computed,ref } from 'vue'
 import { decimal,pct } from './research'
 import type { Period } from './simulation-feed'
@@ -13,13 +15,13 @@ const series=computed(()=>{
  const currency=key==='nav'||key==='profit'||key==='cost'
  const lines:Record<string,number[]>={}
  if((key!=='excess'||props.data.benchmark)&&props.data.curve.every(v=>v[key]!=null))
-  lines[tabs[key]+(currency?'（美元）':'（%）')]=props.data.curve.map(v=>currency?v[key]!/100:v[key]!*100)
+  lines[tabs[key]+(currency?'（'+marketInfo.currency+'）':'（%）')]=props.data.curve.map(v=>currency?v[key]!/100:v[key]!*100)
  if(key==='gain'&&props.data.benchmark)
-  lines['SPY（标普500基金）']=props.data.curve.map(v=>v.benchmark!*100)
+  lines[marketInfo.benchmark]=props.data.curve.map(v=>v.benchmark!*100)
  return lines
 })
 const eventTypes:Record<string,string>={CONTROL:'控制',DEPOSIT:'入金',WITHDRAWAL:'出金',ROTATION:'切换',DIVIDEND_RECEIVABLE:'分红',SPLIT:'拆股',RENAME:'更名',HALT:'停牌',RISK:'风险',RISK_REJECTED:'风控拒单',FILL:'成交',TRIGGER:'触发',RESTRICT:'限制',DECISION:'决策'}
-const clock=(at:number)=>new Date(at).toLocaleTimeString('zh-CN',{timeZone:'America/New_York',hour12:false})
+const clock=(at:number)=>new Date(at).toLocaleTimeString('zh-CN',{timeZone:marketInfo.zone,hour12:false})
 const groups=computed(()=>{
  const map=new Map<string,Period['events']>()
  for(const e of props.data.events){
@@ -43,7 +45,7 @@ function inspect(day:string){
  <div class="sim-empty" v-if="!data.curve.length">{{intraday?'暂无当日估值记录':'所选区间暂无日结记录'}}</div>
  <div class="sim-empty" v-else-if="!Object.keys(series).length">{{metric==='excess'?'缺少同期基准，无法计算超额收益。':'所选区间缺少完整估值字段。'}}</div>
  <HistoricalPlot v-else :days="data.curve.map(v=>v.day)" :series="series" :bars="metric==='profit'&&!intraday" :markers="markers" @inspect="inspect" :label="'模拟账户'+tabs[metric]"/>
- <small v-if="data.curve.length">{{intraday?'按美东分钟取最后估值':'按账务日收盘统计'}} · 基准 {{data.baseline}} {{data.prior?'（前置净值）':'（首个有效点）'}}{{!data.continuous?' · 日结不连续':''}}{{data.benchmark?'':' · 同期基准不完整'}}</small>
+ <small v-if="data.curve.length">{{intraday?'按'+marketInfo.time+'分钟取最后估值':'按账务日收盘统计'}} · 基准 {{data.baseline}} {{data.prior?'（前置净值）':'（首个有效点）'}}{{!data.continuous?' · 日结不连续':''}}{{data.benchmark?'':' · 同期基准不完整'}}</small>
  <details v-if="data.events.length" class="sim-events">
   <summary>{{intraday?'分时事件':'区间事件'}} · 最近 {{data.events.length}} 条</summary>
   <div class="sim-line">

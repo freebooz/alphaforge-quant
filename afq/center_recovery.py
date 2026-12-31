@@ -42,14 +42,14 @@ def bad_action(r):
 def inspect(db, m, prior):
     if m["stream"] == "directory" and m.get("changes"):
         changes = pd.read_parquet(
-            lake.partfile(jobs.ROOT / "center", m, "changes", True)
+            lake.partfile(jobs.data_root() / "center", m, "changes", True)
         )
         changed = changes.loc[changes.change == "changed", "symbol"].tolist()
         if changed:
             m.update(identity_conflict=True, changed_symbols=changed[:50])
     if m.get("op") not in ("assets", "actions", "bars") or not m["rows"]:
         return
-    root = jobs.ROOT / "center"
+    root = jobs.data_root() / "center"
     if m.get("op") == "bars":
         if (
             prior
@@ -188,7 +188,7 @@ def observe(db, m, verified, recheck=False):
     # Second pass uses committed files, not the writer's in-memory frame.
     comparisons = []
     if m.get("frame") == "1Day" and m.get("symbol") and m["rows"]:
-        data = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, verify=True))
+        data = pd.read_parquet(lake.partfile(jobs.data_root() / "center", m, verify=True))
         try:
             comparisons = center_quality.price_checks(db, stream, data, m)
         except (ValueError, OSError, KeyError):

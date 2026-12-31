@@ -2,6 +2,7 @@
 No experimental score can enter the registry or paper ledger.
 """
 
+from .rooms import current as room_context
 import random
 import re
 import time
@@ -355,8 +356,8 @@ def evaluate(d, raw, labels, active, panel, split, stop, h, trials_count, base):
     s = decay[str(h)]
     r = rank_ic(x[valid], y[valid])
     coverage = float(np.isfinite(x[valid]).sum() / max(1, active[valid].sum()))
-    spy = panel["close"].SPY
-    returns = (spy + panel["dividend"].SPY) * panel["split"].SPY / spy.shift()
+    spy = panel["close"][room_context.get().benchmark]
+    returns = (spy + panel["dividend"][room_context.get().benchmark]) * panel["split"][room_context.get().benchmark] / spy.shift()
     trend = returns.cumprod().pct_change(60, fill_method=None).iloc[valid]
     vol = returns.rolling(20).std()
     threshold = vol.shift().rolling(120).median().iloc[valid]
@@ -723,9 +724,9 @@ def mixture(items, read, active, y, panel, start, h, cfg, path, check):
 def open_panel(sid, purposes=("factor",)):
     if not re.fullmatch("[0-9a-f]{20}", sid):
         raise ValueError("无效快照编号")
-    meta = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+    meta = load(jobs.data_root() / "snapshots" / sid / "manifest.json")
     center_rights.snapshot(meta, *purposes)
-    raw, stored = reopen(jobs.ROOT, sid)
+    raw, stored = reopen(jobs.data_root(), sid)
     if stored != meta:
         raise ValueError("数据来源已变化")
     if (
@@ -820,7 +821,7 @@ def run(cfg, path, check):
     h = cfg["horizon"]
     if min(n - end, end - split) <= h + 20 or split - h - 5 - START < 80:
         raise ValueError("INSUFFICIENT_HISTORY · 所选预测周期缺少成熟验证或留出窗口")
-    store = Store(jobs.ROOT, panel, active, meta)
+    store = Store(jobs.data_root(), panel, active, meta)
     targets = outcomes.horizon_targets(panel, active, HORIZONS)
     labels = {k: np.where(active, v["return"], np.nan) for k, v in targets.items()}
     definitions = cfg["definitions"].copy()
@@ -896,8 +897,8 @@ def run(cfg, path, check):
                 imputed=0,
             )
             if d["category"] == "市场环境":
-                spy = panel["close"].SPY
-                gross = (spy + panel["dividend"].SPY) * panel["split"].SPY / spy.shift()
+                spy = panel["close"][room_context.get().benchmark]
+                gross = (spy + panel["dividend"][room_context.get().benchmark]) * panel["split"][room_context.get().benchmark] / spy.shift()
                 index = gross.cumprod()
                 proxy = pd.DataFrame(read(d), index=spy.index).mean(axis=1)
                 row["time_series"] = {}
@@ -906,7 +907,7 @@ def run(cfg, path, check):
                         index.shift(-k)
                         / index.shift(-1)
                         * spy.shift(-1)
-                        / panel["open"].SPY.shift(-1)
+                        / panel["open"][room_context.get().benchmark].shift(-1)
                         - 1
                     )
                     sample = slice(split, end - k)
@@ -949,7 +950,7 @@ def run(cfg, path, check):
     for row in rows:
         if row["id"] in prospective.get("scores", {}):
             row["lifecycle"] = "OBSERVING"
-    history = market_history(jobs.ROOT, meta["end"])
+    history = market_history(jobs.data_root(), meta["end"])
     check("保存研究证据")
     return dict(
         protocol=PROTOCOL,

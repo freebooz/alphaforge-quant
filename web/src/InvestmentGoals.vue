@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {computed, ref} from 'vue'
 import {type Api, when} from './research'
 import Grid from './ProfitTable.vue'
@@ -27,7 +29,7 @@ async function submit(approved?:boolean){
  const revision=row?.revision??0
  const target=Object.fromEntries(fields.map(([key],i)=>[key,form.value[key]/(i>=3?100:1)]))
  const body=review?{revision,digest:row?.digest,approved,reason:reason.value.trim()}:
-  {revision,target:{...target,fees:'ledger_v4',benchmark:'SPY',comparison:'net_minus_price_return',statistical_test:'paired_daily_t'}}
+  {revision,target:{...target,fees:'ledger_v4',benchmark:marketInfo.benchmark,comparison:'net_minus_price_return',statistical_test:'paired_daily_t'}}
  busy.value=true
  message.value=error.value=''
  try{
@@ -41,7 +43,7 @@ async function submit(approved?:boolean){
 <template>
  <details class="goals" @toggle="($event.target as HTMLDetailsElement).open&&refresh()">
   <summary>投资验收目标 · {{data?(data.active?'生效版本 '+data.active.revision:'尚未批准'):'查看与登记'}}{{latest?.approved===null?' · 待审核':''}}</summary>
-  <p>按第四版模拟账本扣费，与 SPY 价格收益对比。采用单侧配对日收益 t 检验，至少观察 252 个交易日。审核后冻结，仅适用于之后首次预测的版本，不开启交易。</p>
+  <p>按第四版模拟账本扣费，与 {{marketInfo.benchmark}} 价格收益对比。采用单侧配对日收益 t 检验，至少观察 252 个交易日。审核后冻结，仅适用于之后首次预测的版本，不开启交易。</p>
   <p v-if="error" role="alert" class="alert">{{error}}</p><p v-else-if="message" role="status">{{message}}</p>
   <template v-if="data">
    <Grid v-if="data.history.length" :headers="['版本','状态',...fields.map(f=>f[1]),'审核时间','意见','摘要']"

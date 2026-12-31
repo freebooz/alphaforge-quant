@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter, defaultdict
-from functools import lru_cache
+from .rooms import cached as lru_cache
 
 import pandas as pd
 
@@ -82,7 +82,7 @@ def realtime(db, cfg, now):
     try:
         directory = lake.latest(db, "directory")
         if directory:
-            names = _symbol_names(jobs.ROOT, directory["id"], directory["files"]["data"])
+            names = _symbol_names(jobs.data_root(), directory["id"], directory["files"]["data"])
     except (KeyError, TypeError, ValueError, OSError):
         pass
     rows = []
@@ -197,7 +197,7 @@ def history(archive):
     if not archive or not archive.get("archive"):
         return []
     try:
-        return gov.windows(jobs.ROOT, archive["archive"], str(center.dates()[1]), extended=True)
+        return gov.windows(jobs.data_root(), archive["archive"], str(center.dates()[1]), extended=True)
     except (OSError, ValueError, KeyError, TypeError):
         return []
 
@@ -226,7 +226,7 @@ def inventory(db, archive, directory, cfg, feed):
     if archive.get("zero") is not None and result["target"]:
         result["covered"] = result["target"] - archive["zero"]
     try:
-        stats = _inventory(jobs.ROOT, archive["id"], archive["files"]["coverage"])
+        stats = _inventory(jobs.data_root(), archive["id"], archive["files"]["coverage"])
     except (OSError, KeyError, ValueError, AttributeError):
         return result
     pools = {"归档代码": set(stats), "自选证券": set(cfg["watch"])}
@@ -240,7 +240,7 @@ def inventory(db, archive, directory, cfg, feed):
         if not m or "data" not in m.get("files", {}):
             continue
         try:
-            listed, etfs = _listing(jobs.ROOT, m["id"], m["files"]["data"])
+            listed, etfs = _listing(jobs.data_root(), m["id"], m["files"]["data"])
         except (KeyError, OSError, ValueError):
             continue
         pools[name] = listed
@@ -437,7 +437,7 @@ def quality(db, feed, cfg):
     stock = inventory(db, a, directory, cfg, feed)
     # The legacy browser overlaps the archive. Never inflate counts or readiness.
     try:
-        browse = equity_archive.inventory(jobs.ROOT)
+        browse = equity_archive.inventory(jobs.data_root())
         stock["browse"] = browse["summary"] if browse else None
     except (OSError, KeyError, ValueError, TypeError):
         stock["browse"] = {"error": "历史浏览目录校验失败"}

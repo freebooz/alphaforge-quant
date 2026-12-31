@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {computed,onMounted,onBeforeUnmount,ref,watch} from 'vue'
 import {type Api,pct,decimal,when,money} from './research'
 import Grid from './ProfitTable.vue'
@@ -96,7 +98,7 @@ onBeforeUnmount(()=>lifetime.abort())
   </template>
  </section>
  <Drawer v-if="open&&audit" title="逐账户复算明细" @close="open=false">
-  <p>任务 {{audit.backtest_id}} · {{when(audit.created)}} · USD</p>
+  <p>任务 {{audit.backtest_id}} · {{when(audit.created)}} · {{marketInfo.currency}}</p>
   <p>各策略独立计算。超限展示首次发生的日期、证券和数量。账务一致不能证明成交可实现或长期盈利。</p>
   <p>零回收情景从期末权益中扣除全部未结清敞口，再与初始本金比较。这是压力假设，实际回收金额未知。</p>
   <Grid :headers="['策略','成交笔数','佣金','价差及冲击等','期末权益','未结清敞口','零回收情景收益','最大回撤','超限次数','首次超限','证券','成交股数','上限股数','检查结果']" :rows="rows"/>

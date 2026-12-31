@@ -149,9 +149,9 @@ def probe(report, attempts, capitals, step_check, checkpoint):
     historical(plan,c)
     if history.code_id() != plan["code"]:
         raise ValueError("回测代码版本变化，保留旧批次并重新提交")
-    meta = load(jobs.ROOT / "history" / plan["dataset"] / "manifest.json")
-    coverage = dynamic_data.audit_archive(jobs.ROOT, meta)
-    t = history.prepare(jobs.ROOT, plan, step_check)
+    meta = load(jobs.data_root() / "history" / plan["dataset"] / "manifest.json")
+    coverage = dynamic_data.audit_archive(jobs.data_root(), meta)
+    t = history.prepare(jobs.data_root(), plan, step_check)
     active = history.universe(t, c)
     start, end = analysis.bounds(t, c, active, plan)
     if (

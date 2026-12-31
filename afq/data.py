@@ -1,7 +1,8 @@
 """Immutable daily snapshots and causally constructed features."""
 
+from .rooms import current as room_context
 import hashlib
-from functools import lru_cache
+from .rooms import cached as lru_cache
 import io
 import json
 import os
@@ -69,7 +70,10 @@ def sessions(start, end):
     a, b = pd.Timestamp(start), pd.Timestamp(end)
     # Share an XNYS calendar across overlapping rolling windows. Slice to the
     # exact requested dates below, including early closes and ad hoc holidays.
-    ex = _calendar(a.year // 10 * 10, b.year // 10 * 10 + 9)
+    if room_context.get().market=="US":
+        ex = _calendar(a.year // 10 * 10, b.year // 10 * 10 + 9)
+    else:
+        ex=xc.get_calendar(room_context.get().exchange)
     cal = ex.schedule.loc[str(a.date()) : str(b.date()), ["open", "close"]].copy()
     cal.index = pd.DatetimeIndex(cal.index).tz_localize(None)
     return cal
@@ -172,10 +176,10 @@ TIME_FIELDS = ("event_at", "published_at", "available_at", "ingested_at", "recei
 
 
 def symbol_axis(symbols):
-    names = sorted(set(symbols) - {"SPY"})
-    if len(names) < 3 or "SPY" not in symbols:
-        raise ValueError("需要三只以上股票与 SPY 基准")
-    return names + ["SPY"]
+    names = sorted(set(symbols) - {room_context.get().benchmark})
+    if len(names) < 3 or room_context.get().benchmark not in symbols:
+        raise ValueError(f"需要三只以上股票与 {room_context.get().benchmark} 基准")
+    return names + [room_context.get().benchmark]
 
 
 def visible_rows(data, cal):
@@ -221,7 +225,7 @@ def validate(raw):
     if data.empty or data.date.isna().any() or data.date.dt.tz is not None:
         raise ValueError("空批次或交易日期无效")
     data["symbol"] = data.symbol.astype("string")
-    if not data.symbol.str.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}", na=False).all():
+    if not data.symbol.str.fullmatch(room_context.get().pattern, na=False).all():
         raise ValueError("标的代码无效")
     cal = sessions(data.date.min(), data.date.max())
     data = visible_rows(data, cal)
@@ -272,7 +276,7 @@ def snapshot(root, local=None, offline=False, *, feed=None, dataset=None):
         raw = (
             pd.read_parquet(io.BytesIO(buf))
             if local.suffix.lower() == ".parquet"
-            else pd.read_csv(io.BytesIO(buf))
+            else pd.read_csv(io.BytesIO(buf),dtype={"symbol":str})
         )
         files = {local.name: dict(sha256=digest(buf), bytes=len(buf))}
         source = "本地导入 · 自备未复权日线及除权除息记录"
@@ -288,6 +292,8 @@ def snapshot(root, local=None, offline=False, *, feed=None, dataset=None):
             files[local.name]["archive"] = archive
         atomic(root / "raw" / "local" / digest(buf) / local.name, buf)
     else:
+        if room_context.get().market!="US":
+            raise ValueError("当前市场请先导入对应市场的日线快照")
         rels = [
             p
             for s in SYMBOLS
@@ -351,7 +357,7 @@ def snapshot(root, local=None, offline=False, *, feed=None, dataset=None):
                 files=files,
                 content=sig,
                 sha256=digest(body),
-                calendar="XNYS",
+                calendar=room_context.get().exchange,
                 availability="逐日冻结于收盘后 5 分钟，优先使用已提供的可见时点",
                 time_fields=[f for f in TIME_FIELDS if f in raw],
                 axis=symbol_axis(data.symbol.unique()),
@@ -422,14 +428,14 @@ def features(data):
     floor, cap = tr.rolling(20).min(), tr.rolling(20).max()
     result["channel"] = ratio(tr - floor, cap - floor)
     result["drawdown"] = tr / tr.rolling(60).max() - 1
-    universe = [s for s in c.columns if s != "SPY"]
+    universe = [s for s in c.columns if s != room_context.get().benchmark]
     positive = tr[universe] > tr[universe].rolling(50).mean()
     if "member" in panel:
         positive = positive.where(panel["member"][universe])
     breadth = positive.mean(axis=1)
     for k, series in [
-        ("market_return", result["return_20"]["SPY"]),
-        ("market_vol", result["vol_20"]["SPY"]),
+        ("market_return", result["return_20"][room_context.get().benchmark]),
+        ("market_vol", result["vol_20"][room_context.get().benchmark]),
         ("breadth", breadth),
     ]:
         result[k] = pd.DataFrame({s: series for s in universe})

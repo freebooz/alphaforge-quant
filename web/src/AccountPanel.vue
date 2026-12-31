@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { computed, ref, watch } from "vue";
 import ForwardPanel from "./ForwardPanel.vue";
 import TradeTrace from "./TradeTrace.vue";
@@ -185,7 +187,7 @@ async function preview() {
     <template v-if="account?.initialized">
       <section class="card">
         <div class="top">
-          <h2>持仓与余额 · USD</h2>
+          <h2>持仓与余额 · {{marketInfo.currency}}</h2>
           <span
             >{{ account.last_day }} ·
             {{ state ? stages[state.state] : "只读" }} · 版本
@@ -316,7 +318,7 @@ async function preview() {
               <th>允许模拟</th>
               <th>目标权重</th>
               <th>委托股数</th>
-              <th>估计成本 / USD</th>
+              <th>估计成本 / {{marketInfo.currency}}</th>
               <th>上涨概率</th>
               <th>预期收益</th>
               <th>预期超额</th>
@@ -386,7 +388,7 @@ async function preview() {
             <tr>
               <th>交易日</th>
               <th>环境</th>
-              <th>净值 / USD</th>
+              <th>净值 / {{marketInfo.currency}}</th>
               <th>现金</th>
               <th>应收</th>
               <th>事件数</th>
@@ -417,7 +419,7 @@ async function preview() {
               <th>代码</th>
               <th>状态</th>
               <th>股数</th>
-              <th>成交价 / USD</th>
+              <th>成交价 / {{marketInfo.currency}}</th>
               <th>说明</th>
             </tr>
           </thead>
@@ -441,7 +443,7 @@ async function preview() {
     <section class="card">
       <h2>历史模拟成交与资金</h2>
       <p>
-        期末现金 {{ money(run.evidence.cash) }} USD ·
+        期末现金 {{ money(run.evidence.cash) }} {{marketInfo.currency}} ·
         {{ run.evidence.ledger_ok ? "账本对平" : "账本异常" }} ·
         独立回放，不计入前瞻。
       </p>
@@ -453,7 +455,7 @@ async function preview() {
               <th>决策日</th>
               <th>股票</th>
               <th>成交数量</th>
-              <th>成交价 / USD</th>
+              <th>成交价 / {{marketInfo.currency}}</th>
               <th>佣金</th>
               <th>价格偏移成本</th>
               <th>剩余现金</th>

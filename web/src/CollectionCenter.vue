@@ -109,7 +109,7 @@ onUnmounted(()=>{active=false;request?.abort();listing?.abort();inspection?.abor
  </template>
 </template>
 <template v-if="!controlPanel">
-<div class="row"><button v-for="t in tabs" :key="t" type="button" :aria-pressed="tab===t" @click="tab=t">{{t}}</button></div>
+<div class="row tabs"><button v-for="t in tabs" :key="t" type="button" :aria-pressed="tab===t" @click="tab=t">{{t}}</button></div>
 <CenterGovernance v-if="tab===tabs[4]" :api="api" :editable="editable"/>
 <template v-if="tab===tabs[0]">
 <form class="row" @submit.prevent="search()"><input type="search" v-model="q" aria-label="检索证券" placeholder="证券代码或名称"/><button>检索</button><small>{{fmt(result.total)}} 条来源记录</small>

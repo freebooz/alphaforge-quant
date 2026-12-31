@@ -67,7 +67,7 @@ def network_pace(epochs):
 def live():
     now = time.time()
     cutoff = datetime.fromtimestamp(now - 86400, timezone.utc).isoformat()
-    device = resources.status(jobs.ROOT)
+    device = resources.status(jobs.data_root())
     age = max(0, round(now - device["time"])) if device.get("time") else None
     with jobs.connect() as db:
         # State changes reset updated_at, including a paused job being requeued.

@@ -1,5 +1,6 @@
 """Paper-only command surface. Market data, admission and clocks are never client inputs."""
 
+from .rooms import current as room_context
 from datetime import date
 import json
 import sqlite3
@@ -75,7 +76,7 @@ class Action(Strict):
 
 
 class Order(Strict):
-    symbol: str = Field(pattern=r"^[A-Z][A-Z0-9.-]{0,11}$")
+    symbol: str = Field(pattern=r"^([A-Z][A-Z0-9.-]{0,11}|[0-9]{5,6})$")
     buy: bool
     qty: int = Field(ge=1, le=100000000)
     kind: Literal[
@@ -96,9 +97,9 @@ def create(body: Setup, key: str = KEY):
         import re
 
         if not body.name.strip() or any(
-            not re.fullmatch(r"[A-Z][A-Z0-9.-]{0,11}", s) for s in body.watch
+            not re.fullmatch(room_context.get().pattern, s) for s in body.watch
         ):
-            raise ValueError("请填写名称与有效的美股代码")
+            raise ValueError("请填写名称与当前市场的证券代码")
         if (body.mode == "manual") != (not body.model):
             raise ValueError("自动、辅助及影子账户须绑定模型，手动账户不绑定模型")
         version = 0
@@ -209,6 +210,9 @@ def command(uid: str, body: Action, key: str = KEY):
 @router.post("/accounts/{uid}/orders")
 def order(uid: str, body: Order, key: str = KEY):
     def apply(db, e, stop, now):
+        import re
+        if not re.fullmatch(room_context.get().pattern,body.symbol):
+            raise ValueError("证券与当前市场不匹配")
         if e.b["mode"] != "manual":
             raise ValueError("仅手动模拟账户允许人工委托")
         if not e.permitted(body.buy):
@@ -326,7 +330,7 @@ def kpi_health(uid: str):
 
 
 async def kpi_events(uid, request, initial):
-    from . import sim_bus, local_login
+    from . import sim_bus, local_login, rooms
     from fastapi import HTTPException
 
     auth = getattr(request, "headers", {}).get("authorization", "")
@@ -335,7 +339,7 @@ async def kpi_events(uid, request, initial):
     with sim_bus.Receiver(uid) as inbox:
         for frame in range(300):
             topics = await inbox.next() if frame else {"snapshot"}
-            if frame and await request.is_disconnected():
+            if not rooms.stream_valid(request) or (frame and await request.is_disconnected()):
                 return
             try:
                 if auth.startswith(local_login.PREFIX):
@@ -400,6 +404,9 @@ def detail(
     with jobs.connect() as db:
         snapshot_read(db)
         row = sql(db, "SELECT * FROM sim_accounts WHERE id=?", (uid,)).fetchone()
+        if row is None:
+            from fastapi import HTTPException
+            raise HTTPException(404, "模拟账户不存在")
         b = invoke(read, row)
         if sql(db, "SELECT 1 FROM sim_faults WHERE account=?", (uid,)).fetchone():
             b.update(status="RECONCILING", reason="账务或市场事件异常，等待核对")

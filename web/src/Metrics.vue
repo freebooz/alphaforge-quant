@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {computed} from 'vue'
 import Icon from './Icon.vue'
 import {type Report,money,pct,pp,excess,drawdowns,limit,dollars,costs} from './research'
@@ -16,7 +18,7 @@ const cards=computed(()=>{
   const r=props.report,p=r.backtest,{ensemble:a,equal:b}=p.strategies,m=a.metrics,diff=excess(p)
   const charges=[m,r.stress["2"],r.stress["3"]].map(costs)
   return [
-    {name:'回测净盈亏 · USD',value:dollars(m.final_usd-a.nav[0]),detail:'净收益 '+pct(m.net_return,true),line:line(a.nav),color:m.net_return<0?'coral':'ice'},
+    {name:'回测净盈亏 · '+marketInfo.currency,value:dollars(m.final_usd-a.nav[0]),detail:'净收益 '+pct(m.net_return,true),line:line(a.nav),color:m.net_return<0?'coral':'ice'},
     {name:'超额收益',value:pp(diff),unit:diff==null?'':'个百分点',detail:diff==null?'冻结或无成交，不可比':'等权 '+pct(b.metrics.net_return,true),
       line:diff==null?'':line(a.nav.map((v,i)=>v/a.nav[0]-b.nav[i]/b.nav[0])), color:diff!=null&&diff<0?'coral':'aqua'},
     {name:'最大回撤',value:pct(m.max_drawdown),detail:'冻结线 '+pct(limit(r)).replace('.00%','%'),line:line(drawdowns(a.nav).map(x=>-x)),color:'coral'},

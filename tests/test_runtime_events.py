@@ -72,7 +72,7 @@ def test_stream_shared_and_revoked(monkeypatch):
             and json.loads(frame.split("data: ")[1])["state"] == "RUNNING"
         )
         await response.body_iterator.aclose()
-        shared = request.app.state.workspace_feed
+        shared = request.app.state.room_feeds[feed.rooms.current.get()]
         await asyncio.gather(shared.read(), shared.read())
         assert len(calls) == 1
         request.headers["authorization"] = "Bearer local.revoked"

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import {computed, onBeforeUnmount, onMounted, ref, watch} from 'vue'
 import {money, pct, pp, when, type Api} from './research'
@@ -200,7 +202,7 @@ onKpi(['strategy', 'profit'],()=>work(()=>refresh(true),true))
    <p>决策版本 {{short(book.version)}} · {{day.device.toUpperCase()}} · {{day.regime.join(' / ')}} · {{day.due?'下个执行日 '+day.due:'演练结束'}} · {{day.reason}}</p>
    <div class="facts"><span>净资产<b>{{cash(book.nav)}}</b></span><span>累计收益<b>{{pct(book.nav/info.initial-1,true)}}</b></span><span>可用现金<b>{{cash(book.available)}}</b></span><span>待结算<b>{{cash(book.unsettled)}}</b></span><span>应收股息<b>{{cash(book.receivable)}}</b></span><span>仓位<b>{{pct(book.exposure)}}</b></span><span>回撤<b>{{pct(book.drawdown)}}</b></span><span>当日交易成本<b>{{cash(book.fees)}}</b></span></div>
    <figure v-if="chart" style="margin:0">
-    <figcaption class="wf-tools"><b>净资产走势 · USD</b><span class="wf-muted">区间 {{cash(chart.low)}} 至 {{cash(chart.high)}} · 虚线为期初 {{cash(info.initial)}}</span></figcaption>
+    <figcaption class="wf-tools"><b>净资产走势 · {{marketInfo.currency}}</b><span class="wf-muted">区间 {{cash(chart.low)}} 至 {{cash(chart.high)}} · 虚线为期初 {{cash(info.initial)}}</span></figcaption>
     <svg class="wf-chart" viewBox="0 0 1000 144" role="img" :aria-label="'截至 '+chart.last+' 净资产 '+cash(book.nav)" preserveAspectRatio="none">
      <line x1="0" x2="1000" :y1="chart.base" :y2="chart.base" stroke="#9ab6d2" stroke-dasharray="6 5"/>
      <circle v-if="chart.single" cx="5" :cy="chart.firstY" r="5" fill="#6ee0d2"/>

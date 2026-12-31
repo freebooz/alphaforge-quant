@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { computed, ref } from "vue";
 import TradeTrace from "./TradeTrace.vue";
 import EquityChart from "./EquityChart.vue";
@@ -66,7 +68,7 @@ const trace = ref<Fill>();
       <small>最大回撤</small><b>{{ pct(target.max_drawdown) }}</b>
     </div>
     <div class="card">
-      <small>期末净值 · USD</small><b>{{ money(target.final_usd) }}</b>
+      <small>期末净值 · {{marketInfo.currency}}</small><b>{{ money(target.final_usd) }}</b>
     </div>
   </div>
   <div class="grid">
@@ -104,7 +106,7 @@ const trace = ref<Fill>();
             <th>最大回撤</th>
             <th>夏普比率</th>
             <th>成交笔数</th>
-            <th>佣金及滑点 / USD</th>
+            <th>佣金及滑点 / {{marketInfo.currency}}</th>
             <th>风险状态</th>
           </tr>
         </thead>

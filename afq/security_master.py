@@ -1,6 +1,6 @@
 """Curated search hints. They must never join listings or establish historical identity."""
 
-from functools import lru_cache
+from .rooms import cached as lru_cache
 
 # A mnemonic is not a vendor ID. One ticker can have several names or namespaces.
 NAMES = {

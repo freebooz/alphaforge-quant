@@ -140,6 +140,8 @@ def preset(name):
 
 
 class Plan(Strict):
+    cn_factors: list[str] = Field(default_factory=list,max_length=202)
+    cn_bundle: dict | None = None
     snapshot: str = Field(pattern=r"^[a-f0-9]{20}$")
     device: Literal["auto", "cuda"] = "auto"
     method: Literal["evolution", "random", "grid", "bayesian"] = "evolution"

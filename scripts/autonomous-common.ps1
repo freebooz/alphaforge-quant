@@ -17,7 +17,12 @@ function Invoke-AfqCompose {
 }
 function Invoke-AfqOperation([string]$Action) {
     $headers = @{}
-    if ($env:AFQ_TOKEN) { $headers.Authorization = 'Bearer ' + $env:AFQ_TOKEN }
+    $token = $env:AFQ_TOKEN
+    if (!$token -and (Test-Path -LiteralPath "$AfqRoot\.env")) {
+        $entry = [IO.File]::ReadAllLines("$AfqRoot\.env") | Where-Object { $_ -cmatch '^AFQ_TOKEN=' } | Select-Object -First 1
+        if ($entry) { $token = ($entry -split '=',2)[1].Trim().Trim('"').Trim("'") }
+    }
+    if ($token) { $headers.Authorization = 'Bearer ' + $token }
     if ($Action) {
         return Invoke-RestMethod -Uri "$AfqEndpoint/control" -Method Post -Headers $headers -ContentType 'application/json' -Body (@{action=$Action} | ConvertTo-Json) -TimeoutSec 20
     }

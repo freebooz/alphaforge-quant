@@ -6,7 +6,7 @@ from fastapi import APIRouter, Request, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from . import automation, feeds, signals, market
+from . import rooms, automation, feeds, signals, market
 from .paper_api import invoke
 
 router = APIRouter()
@@ -39,7 +39,7 @@ class DayBatch(BaseModel):
 
 @router.get("/data/coverage/{market}")
 def market_coverage(
-    market: Literal["XSHE", "XSHG", "XNYS"],
+    market: Literal["XSHE", "XSHG", "XNYS","XHKG"],
     source: str,
     start: str,
     end: str,
@@ -47,25 +47,40 @@ def market_coverage(
 ):
     from .partitions import coverage
 
+    check_market(market)
     return invoke(coverage, market, source, start, end, as_of)
+
+
+def check_market(market):
+    room = rooms.current.get()
+    if rooms.bound.get() and market != room.exchange and not (room.market == "CN" and market == "XSHE"):
+        raise HTTPException(403, "不能跨市场访问分区")
 
 
 @router.get("/data/partitions")
 def partitions():
     from .partitions import catalog
 
-    return catalog()
+    data = catalog()
+    if rooms.bound.get():
+        venues = ["XSHG", "XSHE"] if rooms.current.get().market == "CN" else [rooms.current.get().exchange]
+        data["markets"] = venues
+        data["partitions"] = [p for p in data["partitions"] if p["market"] in venues]
+    return data
 
 
 @router.get("/data/partitions/{sid}")
 def partition(sid: str):
     from .partitions import inspect
 
-    return invoke(inspect, sid)
+    result = invoke(inspect, sid)
+    check_market(result["manifest"]["market"])
+    return result
 
 
 @router.post("/data/partitions/{market}/{day}", status_code=201)
-def publish(market: Literal["XSHG", "XSHE", "XNYS"], day: str, body: DayBatch):
+def publish(market: Literal["XSHG", "XSHE", "XNYS","XHKG"], day: str, body: DayBatch):
+    check_market(market)
     from .partitions import publish as register
 
     return invoke(

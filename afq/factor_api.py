@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from . import factor_jobs as queue
-from . import jobs
+from . import jobs, cn_lab, cn_cross, cn_matrix
 from .data import utc
 from .factor_engine import (
     ENGINE,
@@ -274,3 +274,26 @@ def result(jid: str):
             ),
         )
     return data
+
+
+@router.get("/cn/local")
+def cn_local():
+    result=cn_lab.history()
+    from .cn_snapshot import latest
+    config=cn_lab.profile(details=True)
+    result.update(selected=config["names"],mode=config["mode"],revision=latest(),portable=sorted(cn_matrix.ALL),cross=sorted(cn_matrix.ALL))
+    return result
+
+@router.post("/cn/cross")
+def cn_cross_section(body:cn_cross.Check):
+    return cn_cross.evaluate(body)
+
+@router.post("/cn/local")
+def cn_compute(body:cn_lab.Selection):
+    return cn_lab.run(body)
+
+@router.post("/cn/selection")
+def cn_select(body:cn_lab.Binding):
+    from . import rooms
+    if not rooms.bound.get():raise HTTPException(403,"请进入中国市场")
+    return dict(selected=cn_lab.profile(body))

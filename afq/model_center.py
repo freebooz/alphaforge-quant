@@ -138,7 +138,7 @@ def roc(scores, truth):
 
 def _samples(report, h, scope, *, batch=None):
     run = report["run_id"]
-    out = jobs.ROOT / "runs" / run
+    out = jobs.data_root() / "runs" / run
     if scope in ("forward", "shadow"):
         from .autonomous_evaluation import _forecast_evidence, _receipts
         from .trials import protected

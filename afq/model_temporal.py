@@ -8,6 +8,7 @@ from torch import nn
 from scipy.special import expit
 from scipy.stats import rankdata
 from .outcomes import ROUND_TRIP
+from .data import HORIZON
 
 
 def multiscale(panel, names, x, active):
@@ -155,10 +156,24 @@ def regime(x, names):
     )
 
 
-def train_mix(model, x, y, cal, active, plan):
-    """Score frozen experts on one block, purge the label overlap, calibrate on another."""
+def calibrate_mix(p, truth, days):
+    """Overlapping forward labels on one short tape cannot identify a new base rate."""
     from .models import guarded_calibration
 
+    fitted, audit = guarded_calibration(np.log(p / (1 - p)), truth)
+    audit["distinct_sessions"] = int(days)
+    proposed = expit(fitted[0] * np.log(p / (1 - p)) + fitted[1])
+    if days < 2 * HORIZON or (
+        np.any(p > 0.5) and np.any(p <= 0.5)
+        and (np.all(proposed > 0.5) or np.all(proposed <= 0.5))
+    ):
+        audit.update(rejected=True, reason="short_window" if days < 2 * HORIZON else "collapsed")
+        return [1.0, 0.0, False], audit
+    return fitted, audit
+
+
+def train_mix(model, x, y, cal, active, plan):
+    """Score frozen experts on one block, purge the label overlap, calibrate on another."""
     n = plan["blend_days"]
     if len(cal) < n + 10:
         raise ValueError("组合时间隔离区间不足")
@@ -212,10 +227,11 @@ def train_mix(model, x, y, cal, active, plan):
     )
     mask = use & (cal[:, None] >= tail[0])
     p = np.sum(probs * w, axis=-1)[mask].clip(1e-7, 1 - 1e-7)
-    model.blend, audit = guarded_calibration(np.log(p / (1 - p)), truth[mask])
+    model.blend, audit = calibrate_mix(p, truth[mask], mask.any(axis=1).sum())
     model.calibration_audit["blend"] = audit
     model.mixture = dict(
         experts=plan["experts"],
+        ranking="net_return_rank_v1",
         base=base.tolist(),
         regions=by_region,
         penalty=chosen,
@@ -299,3 +315,9 @@ def blend(model, x, out, ranks, active):
         out["ensemble"] = 0.75 * out["ensemble"] + 0.25 * ranks(
             out["opportunity"]
         ) / active.sum(1, keepdims=True).clip(min=1)
+        if model.mixture.get("ranking") == "net_return_rank_v1":
+            # Match the expected P&L used by the order cost check. Keep the
+            # independent rank heads as a secondary signal, never waive a veto.
+            net = out["expected_return"] - ROUND_TRIP
+            score = ranks(net) / active.sum(1, keepdims=True).clip(min=1)
+            out["ensemble"] = (2 * score + out["ensemble"]) / 3

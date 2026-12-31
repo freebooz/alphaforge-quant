@@ -185,7 +185,7 @@ def preview(run, method):
         r.get("decision") != state["day"] for r in rows.values()
     ):
         raise ValueError("当前日缺少可复核的策略预测")
-    raw, _ = reopen(jobs.ROOT, state["snapshot"])
+    raw, _ = reopen(jobs.data_root(), state["snapshot"])
     last = raw[raw.date.isin(raw.date.unique()[-61:])]
 
     def panel(key):

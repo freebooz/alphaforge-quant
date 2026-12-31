@@ -15,13 +15,13 @@ from starlette.concurrency import run_in_threadpool
 router = APIRouter(prefix="/api/v1/auth")
 _lock = Lock()
 _attempts = deque(maxlen=6)
-_sessions: dict[str, float] = {}
+_sessions: dict[str, tuple[float, str, str]] = {}
 PREFIX = "Bearer local."
 ITERATIONS = 600_000
 
 
 def enabled():
-    return bool(os.getenv("AFQ_LOCAL_USERNAME") and os.getenv("AFQ_LOCAL_PASSWORD_HASH"))
+    return os.getenv("AFQ_WORKSPACES") == "1" or bool(os.getenv("AFQ_LOCAL_USERNAME") and os.getenv("AFQ_LOCAL_PASSWORD_HASH"))
 
 
 def check_origin(request):
@@ -37,6 +37,23 @@ def check_origin(request):
 
 
 def verify(username, password):
+    if os.getenv("AFQ_WORKSPACES") == "1" and username != os.getenv("AFQ_LOCAL_USERNAME"):
+        from . import jobs
+        with jobs.connect() as db:
+            account, _, role = username.partition(":")
+            if role:
+                user = jobs.sql(db, """SELECT u.id,u.enabled,r.secret FROM ws_users u
+                    JOIN ws_roles r ON r.uid=u.id WHERE u.name=? AND r.role=?""",
+                    (account, role)).fetchone()
+            else:
+                user = jobs.sql(db, "SELECT * FROM ws_users WHERE name=?", (username,)).fetchone()
+        if user and user["enabled"] and user["secret"]:
+            salt, expected = map(bytes.fromhex, user["secret"].split(":"))
+            actual = pbkdf2_hmac("sha256", password.encode(), salt, ITERATIONS)
+            if secrets.compare_digest(actual, expected):
+                return user["id"], role or "research"
+            return False
+        return False
     try:
         salt, expected = map(bytes.fromhex, os.environ["AFQ_LOCAL_PASSWORD_HASH"].split(":"))
         if len(salt) != 16 or len(expected) != 32:
@@ -73,25 +90,29 @@ async def login(request: Request, response: Response):
         if len(_attempts) == _attempts.maxlen:
             raise HTTPException(429, "尝试次数过多，请稍后重试")
         _attempts.append(now)
-    if not await run_in_threadpool(verify, name, password):
+    identity = await run_in_threadpool(verify, name, password)
+    if not identity:
         raise HTTPException(401, "用户名或密码错误")
+    uid, role = ("owner", "research") if identity is True else identity
     token = "local." + secrets.token_urlsafe(32)
     with _lock:
-        for old, expiry in list(_sessions.items()):
+        for old, (expiry, _, _) in list(_sessions.items()):
             if expiry <= now:
                 del _sessions[old]
         if len(_sessions) >= 32:
             del _sessions[next(iter(_sessions))]
-        _sessions["Bearer " + token] = now + 8 * 3600
+        _sessions["Bearer " + token] = (now + 8 * 3600, uid, role)
     response.headers["Cache-Control"] = "no-store"
-    return {"token": token, "role": "research"}
+    return {"token": token, "role": role}
 
 
 def session_role(request, authorization):
     check_origin(request)
     with _lock:
-        if _sessions.get(authorization, 0) > time.monotonic():
-            return "research"
+        expiry, uid, role = _sessions.get(authorization, (0, "", ""))
+        if expiry > time.monotonic():
+            request.state.uid = uid
+            return role
         _sessions.pop(authorization, None)
     raise HTTPException(401, "会话已过期")
 

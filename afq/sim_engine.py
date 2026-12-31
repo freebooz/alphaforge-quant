@@ -2,8 +2,9 @@
 Only trusted collection and isolated replay adapters may advance the market clock.
 """
 
+from .rooms import current as room_context
 from datetime import date, datetime, timezone
-from functools import lru_cache
+from .rooms import cached as lru_cache
 from math import ceil
 from zoneinfo import ZoneInfo
 
@@ -45,7 +46,7 @@ def millis(stamp):
 def date_at(at):
     return (
         datetime.fromtimestamp(at / 1000, timezone.utc)
-        .astimezone(NY)
+        .astimezone(ZoneInfo(room_context.get().zone))
         .date()
         .isoformat()
     )
@@ -62,7 +63,12 @@ def calendar(day):
 
 def is_open(at):
     _, start, end = calendar(date_at(at))[0]
-    return start <= at < end
+    if not start <= at < end:
+        return False
+    if room_context.get().market=="US":
+        return True
+    import exchange_calendars as xc
+    return xc.get_calendar(room_context.get().exchange).is_open_on_minute(pd.Timestamp(at,unit="ms",tz="UTC").floor("min"))
 
 
 def runtime_state(b, now, *, fault=False):
@@ -140,7 +146,7 @@ def new_book(
         id=uid,
         name=name,
         mode=mode,
-        currency="USD",
+        currency=room_context.get().currency,
         model=model,
         version=version,
         strategy=strategy,
@@ -331,7 +337,7 @@ class Engine:
             e.update(
                 journal_id=identifier,
                 transaction_id=e.get("execution_id", identifier),
-                currency="USD",
+                currency=room_context.get().currency,
                 entries=entries,
             )
 
@@ -417,8 +423,8 @@ class Engine:
                     and date_at(q["at"]) == b["day"]
                 },
                 candles=b.pop("closing_bars", {}),
-                benchmark=b["quotes"].get("SPY", {}).get("price")
-                if date_at(b["quotes"].get("SPY", {}).get("at", 0)) == b["day"]
+                benchmark=b["quotes"].get(room_context.get().benchmark, {}).get("price")
+                if date_at(b["quotes"].get(room_context.get().benchmark, {}).get("at", 0)) == b["day"]
                 else None,
                 positions={
                     s: {
@@ -1168,9 +1174,9 @@ class Engine:
             if o["id"] in b["orders"] and o["tif"] in {"IOC", "FOK"}:
                 self.cancel(o, "即时委托剩余量")
         self.guard(s, price, replay)
-        if not replay and (s in b["positions"] or s == "SPY" or used):
+        if not replay and (s in b["positions"] or s == room_context.get().benchmark or used):
             if b.get("last_mark", -1) != at // 60000 or used:
-                benchmark = b["quotes"].get("SPY", {})
+                benchmark = b["quotes"].get(room_context.get().benchmark, {})
                 self.log(
                     "MARK", s, price=price,
                     benchmark=benchmark.get("price") if (

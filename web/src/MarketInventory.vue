@@ -9,13 +9,15 @@ type Row=Record<string,any>
 const q=params(),at=q.get('at')||'',term=ref(q.get('q')||''),page=ref(Number(q.get('page'))||0),busy=ref(false)
 const result=ref<Row>(),error=ref(''),refresh=ref(0)
 const kind=props.tab==='pool'?'intervals':props.tab==='gaps'?'gaps':'coverage'
-const directory=['all','etf'].includes(props.tab),size=ref(Number(q.get('size'))||50),sort=ref(q.get('sort')||''),note=ref(''),pending=ref(false)
-const fields:Record<string,string>=directory?{code:'代码',alias:'中文检索名',identity_status:'身份范围',name:'当前名称',exchange:'市场',etf:'ETF',first_day:'首日',last_day:'末日',complete_days:'量价完整日',completeness:'完整率 %'}:
+const directory=['all','etf','shared'].includes(props.tab),size=ref(Number(q.get('size'))||50),sort=ref(q.get('sort')||''),note=ref(''),pending=ref(false)
+const shared=computed(()=>props.tab==='shared'||!!result.value?.shared)
+const fields=computed<Record<string,string>>(()=>shared.value?
+ {code:'证券代码',alias:'检索别名',exchange:'末日交易所',asset:'末日类型',first_day:'首日',last_day:'末日',priced_days:'收盘价记录数'} as Record<string,string>:directory?{code:'代码',alias:'中文检索名',identity_status:'身份范围',name:'当前名称',exchange:'市场',etf:'ETF',first_day:'首日',last_day:'末日',complete_days:'量价完整日',completeness:'完整率 %'}:
  kind==='coverage'?{ticker:'历史代码',alias:'中文检索名',first_day:'首日',last_day:'末日',records:'记录数',complete_days:'量价完整日',completeness:'完整率 %',actions:'公司行动',sources:'来源'}:
- kind==='gaps'?{ticker:'历史代码',start_day:'缺口起始日',end_day:'结束日',missing:'缺少交易日',...(props.controlPanel&&props.editable&&!at?{repair:'补采操作'}:{})}:{ticker:'历史代码',start:'入选日',end:'退出日'}
+ kind==='gaps'?{ticker:'历史代码',start_day:'缺口起始日',end_day:'结束日',missing:'缺少交易日',...(props.controlPanel&&props.editable&&!at?{repair:'补采操作'}:{})}:{ticker:'历史代码',start:'入选日',end:'退出日'} as Record<string,string>)
 const selected=ref<Row>(),detail=ref<Row>(),detailError=ref('')
 watch(selected,async(row,_,cleanup)=>{
- if(!row)return
+ if(!row||shared.value)return
  const req=new AbortController()
  cleanup(()=>req.abort());detail.value=undefined;detailError.value=''
  const args=new URLSearchParams({symbol:row.code||row.ticker})
@@ -30,7 +32,7 @@ const rows=computed(()=>result.value?.items.map((r:Row)=>{
  for(const k of ['start','end','start_day','end_day','first_day','last_day'])if(row[k])row[k]=row[k].slice(0,10)
  return row
 })||[])
-const link=(row:Row)=>dataLink('prices','history',{symbol:row.ticker,snapshot:'archive',...(at?{at}:{}),...(kind==='gaps'?{from:row.start_day,to:row.end_day}:{})})
+const link=(row:Row)=>dataLink('prices','history',{symbol:row.ticker||row.code,snapshot:shared.value?'shared':'archive',...(at?{at}:{}),...(kind==='gaps'?{from:row.start_day,to:row.end_day}:{})})
 const applied=ref(term.value)
 function run(){applied.value=term.value;page.value=0;refresh.value++}
 function order(k:string){sort.value=k;run()}
@@ -50,6 +52,7 @@ watch([refresh,page],async(_,__,cleanup)=>{
  busy.value=true; error.value='';result.value=undefined
  try{
   if(at)args.set('at',new Date(at).toISOString())
+  if(props.tab==='shared')args.set('shared','true')
   if(props.tab==='etf')args.set('etf','true')
   if(!directory)args.set('kind',kind)
   const r=await props.api<Row>((directory?'center/coverage?':'center/browser/archive?')+args,{signal:req.signal})
@@ -60,7 +63,7 @@ watch([refresh,page],async(_,__,cleanup)=>{
 </script>
 <template>
  <section class="card db-view">
-  <div class="db-head"><h2>{{tab==='etf'?'ETF 名录':tab==='all'?'证券全景列表':tab==='pool'?'历史指数成分区间':tab==='gaps'?'缺失交易日':'美股历史归档'}}</h2>
+  <div class="db-head"><h2>{{tab==='shared'?'共享日线目录':tab==='etf'?'ETF 名录':tab==='all'?'证券全景列表':tab==='pool'?'历史指数成分区间':tab==='gaps'?'缺失交易日':'美股历史归档'}}</h2>
   <small v-if="at">可见时点 {{at}}</small><a v-if="tab==='gaps'" href="#/sources?tab=backfill" class="link">查看补采进度 ›</a>
   <a v-if="tab==='gaps'&&editable&&!controlPanel&&!at" class="link" :href="dataLink('runtime','collect',{operation:'gaps',q:applied})">控制面板 · 历史补采</a></div>
   <form class="row" @submit.prevent="run"><input type="search" v-model="term" maxlength="64" aria-label="证券检索" :placeholder="directory?'证券代码、简称或名称':'证券代码或常用中文名'"><button :disabled="busy">查询</button>
@@ -72,20 +75,26 @@ watch([refresh,page],async(_,__,cleanup)=>{
     <button type="button" class="plain" :disabled="(page+1)*size>=result.total" @click="page++">下一页</button>
    </template>
   </form>
-  <small>点击历史代码查看行情。当前名录与历史代码分别展示，未经核验不合并同名记录。</small>
+  <small v-if="shared">按代码或已收录的别名检索共享收盘价。记录数不代表量价完整日，别名不代表已核验的当前名称。</small>
+  <small v-else>点击历史代码查看行情。当前名录与历史代码分别展示，未经核验不合并同名记录。</small>
   <p role="status" v-if="note">{{note}}</p>
   <p v-if="error" class="alert">{{error}}</p><p v-else-if="busy">正在查询…</p>
+  <p v-else-if="shared&&!rows.length">{{applied||tab==='etf'?'当前筛选条件没有匹配的共享日线。':'当前市场尚未接入共享日线。'}}</p>
   <BrowseGrid v-else :rows="rows" :fields="fields" compact :remote="sort" :sortable="Object.keys(fields).filter(k=>!['alias','repair'].includes(k))" @order="order">
     <template #repair="{row}"><button class="link" :disabled="pending" @click="repair(row)">申请补采</button></template>
     <template #ticker="{row}"><a class="link" :href="link(row)">{{row.ticker}}</a> <button class="link" @click="selected=row">详情</button></template>
-    <template #code="{row}"><a v-if="row.ticker" class="link" :href="link(row)">{{row.code}} ›</a><span v-else>{{row.code}}</span> <button class="link" @click="selected=row">详情</button></template>
+    <template #code="{row}"><a v-if="shared||row.ticker" class="link" :href="link(row)">{{row.code}} ›</a><span v-else>{{row.code}}</span> <button class="link" @click="selected=row">详情</button></template>
   </BrowseGrid>
   <Drawer v-if="selected" :title="(selected.code||selected.ticker)+' · 证券详情'" wide @close="selected=undefined">
    <div class="db-view">
-    <h3>{{selected.name||selected.alias||selected.ticker}}　{{selected.exchange||selected.identity_status}}</h3>
+    <h3>{{selected.name||selected.alias||selected.ticker||selected.code}}　{{selected.exchange||selected.identity_status}}</h3>
     <small v-if="selected.reference">来源记录 {{selected.reference}}</small>
     <p>检索名仅用于查找。同代码的历史成分、公告和证券身份分别列示，关联须以来源标识为准。</p>
-    <div class="row" v-if="selected.ticker">
+    <div class="row" v-if="shared">
+     <span>{{selected.code}} · {{selected.first_day}} 至 {{selected.last_day}} · {{selected.priced_days}} 条收盘价</span>
+     <a v-for="(v,k) in {history:'历史行情',chart:'K 线分析',compare:'多证券对比'}" :key="k" class="link" :href="dataLink('prices',k,{snapshot:'shared',symbol:selected.code})">{{v}}</a>
+    </div>
+    <div class="row" v-else-if="selected.ticker">
      <a class="link" :href="link(selected)">历史行情</a>
      <a v-for="(v,k) in {chart:'K 线分析',compare:'多证券对比',actions:'分红与拆股'}" :key="k" class="link" :href="dataLink('prices',k,{snapshot:'archive',symbol:selected.ticker,at})">{{v}}</a>
      <a class="link" :href="dataLink('quality','gaps',{q:selected.ticker,at})">查询缺口</a>

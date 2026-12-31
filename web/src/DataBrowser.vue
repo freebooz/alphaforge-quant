@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useMarket} from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import {computed,ref,watch,onBeforeUnmount} from 'vue'
 import type {Api,Snapshot} from './research'
@@ -124,10 +126,10 @@ onKpi(['data'],()=>{if(props.ingest&&!busy.value&&!at.value)return load()})
   </form>
   <small>按本机时间选择可见时点，入库时间为 UTC。每个数据流展示当时可见的最新版本，来源之间可能存在重叠。</small>
   <div v-if="!stream&&!asof&&!ingest&&!at" class="row">
-   <a v-if="['all','quotes'].includes(tab)" href="#/market" class="link">美股历史库与证券目录 ›</a>
+   <a v-if="['all','quotes'].includes(tab)" href="#/market" class="link">{{marketInfo.label}}证券目录 ›</a>
    <a v-if="['all','quotes'].includes(tab)" href="#/snapshots" class="link">研究快照 · {{list.length}} 份 ›</a>
-   <a v-if="['all','quotes'].includes(tab)" href="#/market?tab=cn" class="link">A 股分区与样本 ›</a>
-   <a v-if="['all','index'].includes(tab)" href="#/market?tab=pool" class="link">历史指数成分 ›</a>
+   <a v-if="marketInfo.code!=='US'&&['all','quotes'].includes(tab)" href="#/market?tab=cn" class="link">{{marketInfo.label}}日线分区 ›</a>
+   <a v-if="marketInfo.code==='US'&&['all','index'].includes(tab)" href="#/market?tab=pool" class="link">历史指数成分 ›</a>
    <a v-if="['all','actions'].includes(tab)" href="#/prices?tab=actions" class="link">分红与拆股 ›</a>
   </div>
   <form v-if="stream" @submit.prevent="run" class="row">

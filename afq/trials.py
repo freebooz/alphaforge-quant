@@ -1,5 +1,6 @@
 """Durable research lineage and single-use, future-only validation windows."""
 
+from .rooms import current as room_context
 import json
 import pandas as pd
 from . import jobs
@@ -27,11 +28,11 @@ def encode(x):
 def submit(db, job_id, params):
     from .validation_protocol import specification
     from .competition import RULES, PROTOCOL
-    from .conditional import SPEC
+    from .conditional import specification as conditional_specification
     from .opex import annual
     from .learning import recipe,require_enabled
     options=json.loads(params)
-    plan=recipe(options.get("window",60),options.get("band_bp",12),options.get("network"))
+    plan=recipe(options.get("window",60),options.get("band_bp",12),options.get("network"),options.get("cn_factors"),options.get("cn_bundle"))
     if jobs.sql(db,"SELECT 1 FROM trial_registry WHERE job_id=?",(job_id,)).fetchone():
         return
     require_enabled(db,plan)
@@ -44,14 +45,14 @@ def submit(db, job_id, params):
             independent_validation=specification(),
             competition=PROTOCOL,
             learning=plan,
-            followup=SPEC,
+            followup=conditional_specification(),
             rules=RULES,
             job_parameters_sha256=digest(params.encode()),
             benchmark="equal",
             primary="ensemble",
             target=TARGET,
-            market="XNYS",
-            currency="USD",
+            market=room_context.get().exchange,
+            currency=room_context.get().currency,
             capital_cents=CAPITAL,
             gross_cap=GROSS,
             freeze=FREEZE,
@@ -231,7 +232,7 @@ def reserve(db, run, day, now=None, *, binding=None):
     first = max(
         pd.Timestamp(day),
         pd.Timestamp(stamp)
-        .tz_convert("America/New_York")
+        .tz_convert(room_context.get().zone)
         .tz_localize(None)
         .normalize(),
     ) + pd.Timedelta(days=1)
@@ -290,7 +291,7 @@ def reserved_dates(db, run, *, for_record=False):
     required = LONG_TERM if rules.get("binding") else FORWARD_MIN
     if (
         stamp.tzinfo is None
-        or str(stamp.tz_convert("America/New_York").date()) >= row["first_day"]
+        or str(stamp.tz_convert(room_context.get().zone).date()) >= row["first_day"]
         or rules["sessions"] != required
     ):
         return ()

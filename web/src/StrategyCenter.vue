@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import { useNumber, timeNo } from "./display"
 const numberOf = useNumber()
@@ -191,14 +193,14 @@ onKpi(['strategy'],()=>guard(refresh))
   <a :href="'#/portfolio?study='+jid" class="link">查看连续组合</a>
   <label>策略 <select :disabled="busy" :value="key" @change="choose(tab,($event.target as HTMLSelectElement).value)"><option v-for="(v,k) in study.results" :value="k">{{v.name}}</option></select></label></div>
   <div class="tabs"><button :aria-pressed="phase==='validation'" @click="choose(tab,key,'validation')">滚动验证</button><button :aria-pressed="phase==='shadow'" @click="choose(tab,key,'shadow')">历史模拟</button></div></div>
-  <p>{{study.windows[phase][0]}} 至 {{study.windows[phase].at(-1)}} · {{study.meta.snapshot}} · 初始 {{dollars(study.capital)}} USD · 单笔 {{dollars(study.fee)}} USD + 单边 {{study.bps}} bp</p>
+  <p>{{study.windows[phase][0]}} 至 {{study.windows[phase].at(-1)}} · {{study.meta.snapshot}} · 初始 {{dollars(study.capital)}} {{marketInfo.currency}} · 单笔 {{dollars(study.fee)}} {{marketInfo.currency}} + 单边 {{study.bps}} bp</p>
   <p v-if="result[phase].audit">独立复算 {{result[phase].audit?.days}} 个账户日 · {{result[phase].audit?.fills}} 笔成交 · {{study.runtime.gpu_name||'CPU'}} · 有效事件观测 {{study.event_observations??0}} 条 · 可用财报观测 {{study.statement_observations??0}} 条 · 历史区间不计入前瞻</p>
   <p v-if="result.validation_result.blockers.length" class="coral">{{result.name}} · {{result.validation_result.blockers.join('。')}}</p>
   <button class="link" :disabled="busy" @click="inspect">查看盈利验证与衰减诊断</button>
  </section>
  <template v-if="tab==='策略对比'">
  <section class="card"><h2>相同约束下的策略表现</h2>
- <div class="scroll"><table><thead><tr><th>策略</th><th>交易净收益</th><th>最大回撤</th><th>夏普</th><th>尾部均值</th><th>平均仓位</th><th>成交</th><th>交易成本 USD</th><th>压力收益¹</th><th>五倍资金²</th><th>验证增益下界</th><th>复核</th></tr></thead>
+ <div class="scroll"><table><thead><tr><th>策略</th><th>交易净收益</th><th>最大回撤</th><th>夏普</th><th>尾部均值</th><th>平均仓位</th><th>成交</th><th>交易成本 {{marketInfo.currency}}</th><th>压力收益¹</th><th>五倍资金²</th><th>验证增益下界</th><th>复核</th></tr></thead>
  <tbody><tr v-for="(v,k) in study.results" :key="k" :class="{chosen:key===k}"><td><button class="link" @click="choose(tab,String(k))">{{v.name}}</button></td><td :class="tone(v[phase].metrics.net_return)">{{pct(v[phase].metrics.net_return,true)}}</td><td class="af-number">{{pct(v[phase].metrics.max_drawdown)}}</td><td>{{v[phase].metrics.sharpe?.toFixed(2)??'—'}}</td><td class="af-number">{{pct(v[phase].metrics.cvar)}}</td><td class="af-number">{{pct(v[phase].metrics.exposure)}}</td><td>{{v[phase].metrics.trades}}</td><td class="af-number">{{money(v[phase].metrics.fee_usd+v[phase].metrics.impact_usd)}}</td><td class="af-number">{{pct(v.stress.net_return)}}</td><td class="af-number">{{pct(v.capacity?.net_return)}}</td><td class="af-number">{{pct(v.validation_result.interval.low)}}</td><td><button class="link" @click="choose('信号与仓位',String(k))">逐日信号</button></td></tr></tbody></table></div>
  <small>¹ 验证段采用三倍佣金与滑点、半数容量。² 五倍初始资金、四分之一成交容量。增益下界为验证段相对持有基准的多重检验校正值。所有结果均为历史研究，未计未核验的运营费用。</small>
  </section>
@@ -219,21 +221,21 @@ onKpi(['strategy'],()=>guard(refresh))
  </template>
  <section v-else-if="tab==='信号与仓位'&&day&&trace" class="card">
  <div class="top"><h2>{{day.regime.join(' · ')}} {{day.brake}}</h2><label>决策日 <select :value="day.day" :disabled="busy" @change="choose(tab,key,phase,($event.target as HTMLSelectElement).value)"><option v-for="v in trace.dates">{{v}}</option></select></label></div>
- <div class="facts"><span>净资产 USD<b>{{dollars(day.nav)}}</b></span><span>可用现金 USD<b>{{dollars(day.cash-day.unsettled)}}</b></span><span>未结算 USD<b>{{dollars(day.unsettled)}}</b></span><span>总仓位<b>{{pct(day.rows.reduce((s,r)=>s+r.held*r.reference,0)/day.nav)}}</b></span><span>回撤<b>{{pct(day.drawdown)}}</b></span><span>持仓风险 / 净值<b>{{pct(day.rows.reduce((s,r)=>s+r.risk,0)/day.nav)}}</b></span></div>
- <p>{{day.time}} 决策 · {{day.expiry?'仅限 '+day.expiry+' 开盘':'区间末日，不生成订单'}} · 每股价格为 USD</p>
+ <div class="facts"><span>净资产 {{marketInfo.currency}}<b>{{dollars(day.nav)}}</b></span><span>可用现金 {{marketInfo.currency}}<b>{{dollars(day.cash-day.unsettled)}}</b></span><span>未结算 {{marketInfo.currency}}<b>{{dollars(day.unsettled)}}</b></span><span>总仓位<b>{{pct(day.rows.reduce((s,r)=>s+r.held*r.reference,0)/day.nav)}}</b></span><span>回撤<b>{{pct(day.drawdown)}}</b></span><span>持仓风险 / 净值<b>{{pct(day.rows.reduce((s,r)=>s+r.risk,0)/day.nav)}}</b></span></div>
+ <p>{{day.time}} 决策 · {{day.expiry?'仅限 '+day.expiry+' 开盘':'区间末日，不生成订单'}} · 每股价格为 {{marketInfo.currency}}</p>
  <div class="scroll"><table><thead><tr><th>排名</th><th>证券</th><th>操作</th><th>决策原因</th><th>收盘</th><th>AI 上涨</th><th>AI 收益</th><th>预测回撤</th><th>因子分</th><th>当前股数</th><th>净变动</th><th>目标股数</th><th>成本</th><th>止盈</th><th>保护价</th><th>行业组</th></tr></thead>
  <tbody><tr v-for="r in day.rows"><td>{{r.rank}}</td><td><button class="link" @click="detail=r">{{r.symbol}}</button></td><td>{{r.action}}</td><td>{{r.reason}}</td><td>{{dollars(r.reference)}}</td><td class="af-number">{{pct(r.inputs.prob)}}</td><td class="af-number">{{pct(r.inputs.mu)}}</td><td class="af-number">{{pct(r.inputs.tail)}}</td><td class="af-number">{{pct(r.inputs.factor)}}</td><td>{{r.held}}</td><td>{{r.quantity}}</td><td>{{r.target}}</td><td>{{r.cost?dollars(r.cost):'—'}}</td><td>{{dollars(r.profit)}}</td><td>{{dollars(r.floor)}}</td><td>{{r.sector}}</td></tr></tbody></table></div>
  <small>点击证券查看因子和版本。无持仓时保护价仅为参考。未核验行业共享上限，历史相对成交量没有 SIP 认证。</small>
  </section>
  <section v-else-if="tab==='执行追溯'&&trace" class="card">
- <h2>历史委托与盈亏</h2><p>已实现 {{money(result[phase].metrics.realized)}} USD · 浮动 {{money(result[phase].metrics.unrealized)}} USD · 点击决策日还原当时的候选池。</p>
- <div class="scroll"><table><thead><tr><th>决策日</th><th>执行日</th><th>证券</th><th>触发条件</th><th>回报</th><th>成交股数</th><th>成交价格 USD</th><th>已实现 USD</th><th>拒绝原因</th></tr></thead><tbody><tr v-for="v in [...trace.trades].reverse()"><td><button class="link" @click="choose('信号与仓位',key,phase,v.decision)">{{v.decision}}</button></td><td>{{v.day}}</td><td>{{v.symbol}}</td><td>{{v.trigger}}</td><td>{{labels[v.status]}}</td><td>{{v.quantity??'—'}}</td><td>{{dollars(v.price_cents)}}</td><td>{{dollars(v.pnl)}}</td><td>{{v.reason||'—'}}</td></tr></tbody></table></div>
+ <h2>历史委托与盈亏</h2><p>已实现 {{money(result[phase].metrics.realized)}} {{marketInfo.currency}} · 浮动 {{money(result[phase].metrics.unrealized)}} {{marketInfo.currency}} · 点击决策日还原当时的候选池。</p>
+ <div class="scroll"><table><thead><tr><th>决策日</th><th>执行日</th><th>证券</th><th>触发条件</th><th>回报</th><th>成交股数</th><th>成交价格 {{marketInfo.currency}}</th><th>已实现 {{marketInfo.currency}}</th><th>拒绝原因</th></tr></thead><tbody><tr v-for="v in [...trace.trades].reverse()"><td><button class="link" @click="choose('信号与仓位',key,phase,v.decision)">{{v.decision}}</button></td><td>{{v.day}}</td><td>{{v.symbol}}</td><td>{{v.trigger}}</td><td>{{labels[v.status]}}</td><td>{{v.quantity??'—'}}</td><td>{{dollars(v.price_cents)}}</td><td>{{dollars(v.pnl)}}</td><td>{{v.reason||'—'}}</td></tr></tbody></table></div>
  </section>
  </template>
  <Drawer v-if="review" title="盈利验证与衰减诊断" @close="review=undefined">
  <h3>{{result?.name}} · {{review.decision.validation_status}}</h3>
  <p>盈利验证规则 {{review.policy}} · 已核验维度得分 {{review.score.profitability_score}} / {{review.score.available_points}} · 历史模拟末段状态 {{drift[review.historical_drift]}}</p>
- <p>验证段完整往返 {{review.trades.count}} 次 · 单次净期望 {{review.trades.expectation==null?'—':money(review.trades.expectation)}} USD · 区间 {{review.trades.ci?.map(x=>money(x)).join(' 至 ')||'证据不足'}}。股息仅计入账户净值。</p>
+ <p>验证段完整往返 {{review.trades.count}} 次 · 单次净期望 {{review.trades.expectation==null?'—':money(review.trades.expectation)}} {{marketInfo.currency}} · 区间 {{review.trades.ci?.map(x=>money(x)).join(' 至 ')||'证据不足'}}。股息仅计入账户净值。</p>
  <div class="scroll"><table><thead><tr><th>审查项</th><th>结论</th><th>证据缺口与风险</th><th>改进方向</th></tr></thead><tbody><tr v-for="layer in review.decision.layers" :key="layer.layer"><td>{{layer.name}}</td><td>{{layer.status}}</td><td>{{layer.reasons.join(' · ')||'—'}}</td><td>{{layer.recommendation||'—'}}</td></tr></tbody></table></div>
  <p>衰减诊断以历史区间计算，不会更改账户或准入状态。</p>
  </Drawer>
@@ -241,7 +243,7 @@ onKpi(['strategy'],()=>guard(refresh))
  <p>{{detail.action}} · {{detail.reason}} · 命中 {{detail.hits.map(k=>names[k]).join('、')||'无'}} · 估计毛收益 {{pct(detail.gross)}} · 评分 {{detail.score?.toFixed(4)??'—'}}</p>
  <p>模型 {{day.model}} · 策略 {{day.rule}}</p>
  <template v-if="detail.opportunity_id">
- <p>机会 {{detail.opportunity_id}} · 估计净收益 {{pct(detail.net_estimate)}} · 往返费用 {{dollars(detail.expected_cost)}} USD · 风险预算 {{dollars(detail.risk_budget)}} USD</p>
+ <p>机会 {{detail.opportunity_id}} · 估计净收益 {{pct(detail.net_estimate)}} · 往返费用 {{dollars(detail.expected_cost)}} {{marketInfo.currency}} · 风险预算 {{dollars(detail.risk_budget)}} {{marketInfo.currency}}</p>
  <p v-if="detail.statement">财报期末 {{detail.statement.period}} · 核验时间 {{detail.statement.available}}</p>
  <p v-if="detail.event">事件 {{detail.event.id}} · {{detail.event.available}} · {{detail.event.direction>0?'正向':'负向'}}</p>
  <p v-if="ticket">模拟引擎历史复放 · {{ticket.order?.state||'已跳过'}} {{ticket.order?.reason}}</p>

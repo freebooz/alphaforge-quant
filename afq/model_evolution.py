@@ -11,7 +11,7 @@ from .policy import VERSION
 def reserve(db, key, arguments, now):
     """Serialize identical work even when callers choose different request IDs."""
     plan = learning.recipe(
-        arguments.get("window", 60), arguments.get("band_bp", 12), arguments["network"]
+        arguments.get("window", 60), arguments.get("band_bp", 12), arguments["network"],arguments.get("cn_factors"),arguments.get("cn_bundle")
     )
     params = {
         **arguments,

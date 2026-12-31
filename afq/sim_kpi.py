@@ -1,5 +1,6 @@
 """Read models for a single paper account. Amounts are integer US cents."""
 
+from .rooms import current as room_context
 import time
 from contextlib import contextmanager
 from . import forward, jobs, runtime_control, sim_monitor, sim_store, trading_control
@@ -29,7 +30,7 @@ def account(uid):
         if not row:
             raise HTTPException(404, "模拟账户不存在")
         b = sim_store.read(row)
-        lock, journal = cached(str(jobs.ROOT), uid)
+        lock, journal = cached(str(jobs.data_root()), uid)
         with lock:
             try:
                 journal.ingest(db, b)
@@ -201,11 +202,11 @@ def live(uid):
         if status == "交易中":
             if missing or day != date_at(now):
                 aligned = None
-            elif base and day not in h.days and "SPY" in fresh:
+            elif base and day not in h.days and room_context.get().benchmark in fresh:
                 aligned = dict(
                     base,
                     excess=(1 + t["net_return"]) / (1 + first["net_return"])
-                    - quotes["SPY"]["price"] / first["benchmark"],
+                    - quotes[room_context.get().benchmark]["price"] / first["benchmark"],
                 )
         held = set(b["positions"])
         signals = {}
@@ -480,7 +481,7 @@ def health_data(db, uid):
         db,
         "SELECT MAX(updated_at) stamp FROM automation_tasks WHERE status IN ('COMPLETED','RELEASED')",
     ).fetchone()["stamp"]
-    process = sim_monitor.snapshot(jobs.ROOT)
+    process = sim_monitor.snapshot(jobs.data_root())
     return dict(
         scheduler=dict(state) if state else None,
         tasks=tasks,

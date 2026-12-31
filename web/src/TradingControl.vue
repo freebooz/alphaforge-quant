@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { inject as injectScope } from 'vue'
+const simulationStorageKey="simulation-account"+injectScope('storageScope',()=> '')()
 import { useNumber, timeNo } from "./display"
 const numberOf = useNumber()
 import {computed,ref,watch} from 'vue'
@@ -19,7 +21,7 @@ const check=ref<Check>(),plan=ref<Position[]>()
 const confirmText=ref(''),error=ref(''),busy=ref(false),reason=ref('')
 const modes:Record<string,string>={daily:'日线模拟',manual:'手动模拟',assisted:'辅助模拟',auto:'自动模拟'}
 const states:Record<string,string>={NORMAL:'监控正常',PAUSED:'账户暂停',RESTRICTED:'受限',REDUCE_ONLY:'仅减仓',FAULT:'隔离',EMERGENCY_STOP:'账户冻结'}
-function remember(){if(uid.value)sessionStorage.setItem('simulation-account',uid.value)}
+function remember(){if(uid.value)sessionStorage.setItem(simulationStorageKey,uid.value)}
 function clear(){
  check.value=undefined
  plan.value=undefined
@@ -28,7 +30,7 @@ function clear(){
 watch(()=>props.trade.version,clear)
 watch(uid,()=>{clear();error.value=''})
 watch(accounts,list=>{
- const prior=sessionStorage.getItem('simulation-account')
+ const prior=sessionStorage.getItem(simulationStorageKey)
  if(props.trade.account)uid.value=props.trade.account
  else if(!list.some(a=>a.id===uid.value))uid.value=list.find(a=>a.id===prior)?.id||list[0]?.id||''
 },{immediate:true})

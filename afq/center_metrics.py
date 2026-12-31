@@ -133,7 +133,7 @@ def changes(db, m, prior, frame=None):
     if m["stream"] == "archive" or m["provider"] == "sec":
         # Large replacements need row-level lineage. Never count a replacement as all new.
         return None if prior else (n, 0, 0)
-    root = jobs.ROOT / "center"
+    root = jobs.data_root() / "center"
     try:
         new = frame if frame is not None else pd.read_parquet(lake.partfile(root, m))
         if len(new) != n:

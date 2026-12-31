@@ -1,6 +1,6 @@
 """Checks compare only common observations. No automatic averaging or splicing."""
 
-from functools import lru_cache
+from .rooms import cached as lru_cache
 import pandas as pd
 from . import lake, jobs
 from .history import checksum
@@ -34,7 +34,7 @@ def checks(db):
     manifests = [lake.latest(db, s) for s in ("SPX", "archive", "DGS10", "treasury")]
     import json
 
-    return _checks(jobs.ROOT, json.dumps(manifests, sort_keys=True))
+    return _checks(jobs.data_root(), json.dumps(manifests, sort_keys=True))
 
 
 @lru_cache(maxsize=3)
@@ -131,7 +131,7 @@ def price_checks(db, key, df, manifest=None):
                     )
                 )
                 continue
-            other = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m, verify=True))
+            other = pd.read_parquet(lake.partfile(jobs.data_root() / "center", m, verify=True))
             left, right = df.set_index("date"), other.set_index("date")
             common = left.index.intersection(right.index)
             delta = (

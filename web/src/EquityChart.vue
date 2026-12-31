@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {chartTheme,chartInk} from "./chartTheme"
 import {computed,onMounted,onBeforeUnmount,ref,watch} from "vue";
 import {init,use,type ECharts, graphic} from "echarts/core";
@@ -57,11 +59,11 @@ onBeforeUnmount(()=>{observer?.disconnect();chart?.dispose();});
 </script>
 <template>
 <section class="card equity">
-  <div class="top"><h2>{{more?'滚动样本外净值':'账户净值'}} <small>USD</small></h2>
+  <div class="top"><h2>{{more?'滚动样本外净值':'账户净值'}} <small>{{marketInfo.currency}}</small></h2>
     <div class="tabs" aria-label="曲线区间"><button v-for="[label,n] of ([['近 3 月',63],['近 1 年',252],['全部',0]] as const)" :key="n" v-show="n<period.dates.length" :aria-pressed="range===n" @click="range=n">{{label}}</button></div>
   </div>
   <div class="legend row"><button v-for="s in series" :key="s.key" :aria-pressed="!hidden.includes(s.key)" @click="toggle(s.key)"><i :style="{borderColor:s.color,borderStyle:s.key==='spy'?'dashed':'solid'}"/>{{label(s.key)}}</button></div>
-  <div class="chart" ref="box" role="img" :aria-label="label(focus||'ensemble')+'与已成交基准的美元净值对比'"></div>
+  <div class="chart" ref="box" role="img" :aria-label="label(focus||'ensemble')+'与已成交基准的'+marketInfo.currency+'净值对比'"></div>
   <div class="top chart-foot"><span>{{dates[0]}} 至 {{dates.at(-1)}}　{{dates.length}} 个交易日</span><a v-if="more" class="link" href="#/backtest">查看回测 <Icon name="arrow"/></a></div>
 </section>
 </template>

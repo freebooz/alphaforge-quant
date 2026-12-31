@@ -389,4 +389,7 @@ if __name__ == "__main__":
         help="compare predictions and execution ledgers only, never approval",
     )
     args = parser.parse_args()
-    recheck(args.run, transfer=args.transfer)
+    import os
+    from . import rooms
+    with rooms.activate(rooms.Room("owner",os.getenv("AFQ_RECHECK_MARKET","US"))):
+        recheck(args.run, transfer=args.transfer)

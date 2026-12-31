@@ -9,7 +9,7 @@ body{margin:0;color:var(--text);background:var(--canvas);font:14px/1.48 var(--dq
 .terminal a:hover,.terminal button:hover:not(:disabled){color:var(--ice);filter:brightness(1.14)}
 .terminal svg.icon,.terminal .op svg{flex:none;width:20px;height:20px;display:block}
 .terminal .brand{display:flex;flex:none;align-items:center;gap:12px;color:#e4efff;margin:0;line-height:1;letter-spacing:0;white-space:nowrap}
-.terminal .brand svg{width:38px;filter:drop-shadow(0 1px 8px #2b8bfd77)}
+.terminal .brand img{width:38px;filter:drop-shadow(0 1px 8px #2b8bfd77)}
 .terminal .brand b{font:650 21px/1.05 'Segoe UI',sans-serif;letter-spacing:-.55px}
 .terminal .brand small{font:bold 11px/1.2 'Segoe UI';letter-spacing:5px;display:block;margin-top:6px;color:#b6e5ff}
 .terminal-bar,.market-bar,.market-bar nav,.market-bar a,.market-bar>div,.terminal-bar .tools,.terminal-bar .trail,.terminal-bar .ny,.environment,.flag,.overview-actions{display:flex;align-items:center;gap:9px}

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
-from functools import lru_cache
+from .rooms import cached as lru_cache
 
 import pandas as pd
 
@@ -77,7 +77,7 @@ def link_snapshot(db, meta, consumer, target):
         else:
             from .data import load
 
-            current = load(jobs.ROOT / "snapshots" / parent / "manifest.json")
+            current = load(jobs.data_root() / "snapshots" / parent / "manifest.json")
         lineage = current.get("dataset")
         parent = (current.get("feed") or {}).get("parent") or (
             lineage.get("parent") if isinstance(lineage, dict) else None
@@ -194,7 +194,7 @@ def asset(m):
 
 
 def integrity(m):
-    root = jobs.ROOT / "center"
+    root = jobs.data_root() / "center"
     try:
         if not m.get("files"):
             return False
@@ -208,7 +208,7 @@ def integrity(m):
                 "recycled_tickers.csv",
             }:
                 return False
-            base = jobs.ROOT / "raw/history"
+            base = jobs.data_root() / "raw/history"
             if (base / m["raw_cache"]).resolve().parent != base.resolve():
                 return False
             source = digest(json.dumps(m["source_files"], sort_keys=True).encode())
@@ -216,7 +216,7 @@ def integrity(m):
             return digest((source + start + "coverage-v3").encode()) == m[
                 "sha"
             ] and all(
-                lake.checksum(jobs.ROOT / "raw/history" / m["raw_cache"] / name) == sha
+                lake.checksum(jobs.data_root() / "raw/history" / m["raw_cache"] / name) == sha
                 for name, sha in m["source_files"].items()
             )
         return (
@@ -375,7 +375,7 @@ def review(db, m):
         (m["id"], utc(), RULES, json.dumps(result, ensure_ascii=False)),
     )
     if m.get("op") == "assets" and m["provider"] == "alpaca" and verified:
-        table = pd.read_parquet(lake.partfile(jobs.ROOT / "center", m))
+        table = pd.read_parquet(lake.partfile(jobs.data_root() / "center", m))
         if (
             table.id.isna().any()
             or table.id.duplicated().any()
@@ -686,7 +686,7 @@ def dashboard(db, purpose):
         )
         if m["stream"] == "archive":
             try:
-                history = windows(jobs.ROOT, m["archive"], str(dates()[1]))
+                history = windows(jobs.data_root(), m["archive"], str(dates()[1]))
             except (OSError, KeyError, ValueError):
                 pass
     demands = query(

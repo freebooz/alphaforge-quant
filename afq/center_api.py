@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from .browser_native import timed
-from . import security_master
+from . import security_master, shared_catalog
 from . import (
     jobs,
     center,
@@ -23,6 +23,7 @@ from . import (
 
 router = APIRouter(prefix="/center")
 router.include_router(center_kpis.router)
+router.get("/shared")(shared_catalog.summary)
 
 
 class Settings(BaseModel):
@@ -91,7 +92,7 @@ def status():
             )
         }
         readiness = {s["provider"]: s["ready"] for s in governance.sources()}
-        readiness["local"] = (jobs.ROOT / "history/latest.json").is_file() or readiness[
+        readiness["local"] = (jobs.data_root() / "history/latest.json").is_file() or readiness[
             "local"
         ]
         sources = [
@@ -160,7 +161,7 @@ def cutoff(value):
 
 def view(con, m, name="data", alias="dataset"):
     try:
-        path = lake.partfile(jobs.ROOT / "center", m, name, True)
+        path = lake.partfile(jobs.data_root() / "center", m, name, True)
     except (ValueError, KeyError, OSError) as exc:
         raise HTTPException(409, "分区不可用或摘要不符") from exc
     con.from_parquet(str(path)).create_view(alias)
@@ -188,7 +189,7 @@ def records(con, query, args=()):
 @router.get("/review-series")
 def review_series(series: int = Query(0, ge=0), page: int = Query(0, ge=0, le=100000)):
     try:
-        result = equity_archive.sample_page(jobs.ROOT, series, page)
+        result = equity_archive.sample_page(jobs.data_root(), series, page)
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise HTTPException(409, "历史样本校验失败") from exc
     if result is None:
@@ -205,7 +206,7 @@ def equity_list(
 ):
     """This catalogue has its own identity scope and never joins live securities by ticker."""
     try:
-        return equity_archive.search(jobs.ROOT, q, page, size, delisted)
+        return equity_archive.search(jobs.data_root(), q, page, size, delisted)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(409, "历史浏览目录缺失或校验失败") from exc
 
@@ -220,7 +221,7 @@ def equity_bars(
     if start and end and start > end:
         raise HTTPException(422, "起始日不能晚于截止日")
     try:
-        result = equity_archive.bars(jobs.ROOT, snapshot, symbol, end, start)
+        result = equity_archive.bars(jobs.data_root(), snapshot, symbol, end, start)
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(409, "历史日线版本已变化或分区校验失败，请刷新目录") from exc
     if result is None:
@@ -235,16 +236,23 @@ def coverage(
     page: int = Query(0, ge=0, le=10000000),
     at: datetime | None = None,
     etf: bool = False,
-    size:int=30, sort:str="",
+    size:int=30, sort:str="", shared:bool=False,
 ):
     if size not in (20,30,50,100,200,500):
         raise HTTPException(422,"每页行数无效")
+    if shared:
+        if at is not None:
+            raise HTTPException(409,"共享日线不支持历史可见时点回放")
+        return shared_catalog.coverage(q, page, size, etf, sort)
     with jobs.connect() as db:
         archive, listing = [
             lake.latest(db, k, cutoff(at)) for k in ("archive", "directory")
         ]
     if not archive and not listing:
-        return dict(total=0, items=[])
+        from . import rooms
+        if not rooms.bound.get() or at is not None:
+            return dict(total=0,items=[])
+        return shared_catalog.coverage(q, page, size, etf, sort)
     with lake.engine() as con:
         if archive:
             view(con, archive, "coverage", "bars")
@@ -540,14 +548,14 @@ def dataset(body: Dataset):
 
         archive("training", "factor")
         governance.require_partition(m, ("training", "factor"))
-        path = research_inputs(jobs.ROOT, body.symbols, str(body.start))
+        path = research_inputs(jobs.data_root(), body.symbols, str(body.start))
         if path.parent.name != m["archive"]:
             raise ValueError("归档发生变化，请重新核验")
-        _, meta = data.snapshot(jobs.ROOT, path)
+        _, meta = data.snapshot(jobs.data_root(), path)
         if meta["rows"] // len(meta["symbols"]) < 1437:
             raise ValueError("训练所需会话不足")
         data.save(
-            jobs.ROOT
+            jobs.data_root()
             / "center"
             / "lineage"
             / (meta["snapshot"] + "-" + m["id"] + ".json"),

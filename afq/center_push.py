@@ -31,7 +31,7 @@ def publish(items, feed="iex"):
     if frame.empty:
         return
     raw = json.dumps(items, separators=(",", ":"), allow_nan=False).encode()
-    root = jobs.ROOT / "center"
+    root = jobs.data_root() / "center"
     sha = digest(raw)
     atomic(root / "receipts" / sha, raw)
     uid = uuid4().hex

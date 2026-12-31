@@ -38,7 +38,7 @@ def _snapshots(sids):
     for sid in set(sids):
         if not re.fullmatch("[a-f0-9]{20}", sid):
             raise ValueError
-        meta = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+        meta = load(jobs.data_root() / "snapshots" / sid / "manifest.json")
         if (
             meta.get("snapshot") != sid
             or (meta.get("feed") or {}).get("lane") != "timely"

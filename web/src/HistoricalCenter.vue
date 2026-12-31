@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {onKpi} from "./workspaceActivity"
 import { timeNo } from "./display"
 import { computed, onMounted, onBeforeUnmount, ref, watch } from "vue";
@@ -216,7 +218,7 @@ onKpi(['backtest'],()=>{if(!open.value)return guard(reload)})
         >
       </div>
       <p v-if="!dashboard.dataset">
-        尚未发现历史归档，请先在数据采集中心核对数据。
+        未找到可用于回测的正式历史归档。共享日线不含完整的历史成分和时点核验证据，不能直接用于此回测。
       </p>
       <p v-else-if="!total">
         按历史成分和可核定日线回放。创建前可检查目标区间、预热期和缺失交易日。
@@ -228,7 +230,7 @@ onKpi(['backtest'],()=>{if(!open.value)return guard(reload)})
               <th>实验编号</th>
               <th>策略</th>
               <th>目标区间</th>
-              <th>资金 / USD</th>
+              <th>资金 / {{marketInfo.currency}}</th>
               <th>进度</th>
               <th>状态</th>
               <th>检查点</th>
@@ -342,7 +344,7 @@ onKpi(['backtest'],()=>{if(!open.value)return guard(reload)})
           <label
             >限定单股<input
               v-model.trim="form.symbol"
-              placeholder="可选，如 AAPL"
+              :placeholder="'可选，如 '+marketInfo.symbol"
               pattern="[A-Z][A-Z0-9.\-]{0,14}"
           /></label>
         </div>
@@ -364,7 +366,7 @@ onKpi(['backtest'],()=>{if(!open.value)return guard(reload)})
         <h3>交易与资金</h3>
         <div class="row">
           <label
-            >初始美元<input
+            >初始{{marketInfo.currency}}<input
               type="number"
               min="1000"
               max="100000000"

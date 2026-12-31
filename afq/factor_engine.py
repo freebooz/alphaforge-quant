@@ -1,5 +1,6 @@
 """Typed, strictly trailing daily expressions. Immutable factor revisions."""
 
+from .rooms import current as room_context
 import ast
 import io
 import re
@@ -274,7 +275,7 @@ def inputs(panel, active):
     vals = dict(
         tr=tr,
         ret=ret,
-        market=broadcast(tr.SPY),
+        market=broadcast(tr[room_context.get().benchmark]),
         gap=panel["open"] / prev - 1,
         intraday=c / panel["open"] - 1,
         amount=c * panel["volume"],

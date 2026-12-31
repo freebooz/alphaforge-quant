@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
+import { provide, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from "vue"
 import Icon from "./Icon.vue"
 import DubheBrand from "./DubheBrand.vue"
 import StudioCopyright from "./StudioCopyright.vue"
@@ -8,6 +8,41 @@ import { provideActivity } from "./workspaceActivity"
 import { pages, roles, type Workbench } from "./research"
 import "./portal.css"
 
+const Markets = defineAsyncComponent(() => import("./Markets.vue"))
+const multi=ref(false), markets=ref(false)
+const identity=ref<Workbench["role"]>()
+const selectedMarket=ref(""), panel=ref("")
+let session=""
+provide("selectedMarket",selectedMarket)
+provide("storageScope",()=>JSON.stringify([username.value,selectedMarket.value]))
+function leaveRoom(){
+ if(!credential.startsWith("room."))return
+ void fetch("/api/v1/workbench/leave", {
+   method:"POST", keepalive:true, headers:{Authorization:"Bearer "+credential}
+ }).catch(()=>{})
+}
+function selectMarket(more=false){
+ if(!multi.value || !identity.value)return
+ leaveRoom()
+ panel.value=more?selectedMarket.value:""
+ selectedMarket.value=""
+ role.value=undefined
+ credential=session
+ history.replaceState(null,"",location.pathname)
+ destination.value=""
+ markets.value=true
+}
+provide("returnMarkets",()=>selectMarket())
+provide("manageMarket",()=>selectMarket(true))
+function workbench(code:string,ticket:string){
+ selectedMarket.value=code
+ panel.value=""
+ credential=ticket||session
+ markets.value=false
+ history.replaceState(null,"","#/overview")
+ role.value=identity.value
+ syncRoute()
+}
 const Workspace = defineAsyncComponent(() => import("./App.vue"))
 const username = ref(""), password = ref(""), show = ref(false)
 const busy = ref(true), ready = ref(false), dev = ref(false), error = ref("")
@@ -16,7 +51,7 @@ const environment = ref(""), role = ref<Workbench["role"]>()
 const destination = ref("")
 let active: AbortController | undefined
 let credential = ""
-provideActivity(role,()=>credential,()=>reset(true))
+provideActivity(role,()=>credential,expireWorkspace)
 function route() {
   const id = location.hash.slice(2).split("?")[0]
   return pages.some(([key]) => key === id) || id === "trade-control" || id === "schedule" ? id : ""
@@ -28,7 +63,16 @@ function syncRoute() {
     history.replaceState(null, "", "#/overview")
   }
   destination.value = target || route()
-  if (!role.value) document.title = "登录工作区 · 丰元量化"
+  if (!role.value) document.title = "登录工作区 · 恒丰量化"
+}
+// A room ticket may expire independently. The market picker checks the
+// original session again before issuing another ticket. Never replay writes.
+function expireWorkspace(){
+ if(multi.value&&identity.value&&credential.startsWith("room.")){
+  selectMarket()
+  return
+ }
+ reset(true)
 }
 function revoke(token: string) {
   if (!token.startsWith("local.")) return
@@ -37,15 +81,19 @@ function revoke(token: string) {
   }).catch(() => {})
 }
 function reset(expired = false) {
-  if (!expired) revoke(credential)
+  leaveRoom()
+  if (!expired) revoke(session)
+  session=selectedMarket.value=panel.value=""
   active?.abort()
   credential = ""
+  identity.value=undefined
+  markets.value = false
   role.value = undefined
   password.value = ""
   show.value = false
   history.replaceState(null, "", location.pathname)
   syncRoute()
-  void configure(expired ? "会话已失效，请重新登录" : "")
+  void configure(expired ? "登录已过期或服务已更新，请重新登录并选择市场" : "")
 }
 async function configure(message = "") {
   active?.abort()
@@ -61,6 +109,7 @@ async function configure(message = "") {
     if (request.signal.aborted) return
     if (!info.ready || info.live_trading !== false || !["paper","research"].includes(info.environment))
       throw Error("未能验证运行环境，禁止进入工作台。")
+    multi.value=info.workspaces===true
     environment.value = info.environment
     dev.value = info.login_required === false
     localLogin.value = info.local_login === true && !dev.value
@@ -79,6 +128,7 @@ async function signIn() {
   busy.value = true
   error.value = ""
   const account = username.value.trim()
+  let loginRole: Workbench["role"] = "research"
   const local = localLogin.value && !Object.hasOwn(roles,account.toLowerCase())
   let token = dev.value || local ? "" : password.value.trim()
   try {
@@ -90,21 +140,29 @@ async function signIn() {
       if (!login.ok) throw Error(login.status === 429 ? "尝试过于频繁，请稍后重试" :
         login.status === 401 ? "用户名或密码错误" : "登录失败，请检查连接")
       const session = await login.json()
-      if (typeof session.token !== "string" || !session.token.startsWith("local.") || session.role !== "research")
+      if (typeof session.token !== "string" || !session.token.startsWith("local.") || !Object.hasOwn(roles,session.role) || session.role==="dev")
         throw Error("会话无效，请重新登录")
+      loginRole = session.role
       token = session.token
     }
-    const res = await fetch("/api/v1/workbench", {
+    const scoped = multi.value
+    const res = await fetch(scoped?"/api/v1/spaces":"/api/v1/workbench", {
       signal:request.signal, cache:"no-store", headers:token ? {Authorization:"Bearer "+token} : {}
     })
     if (!res.ok) throw Error(res.status === 401 ? "用户名或访问令牌错误" :
       res.status === 429 ? "尝试过于频繁，请稍后重试" : "登录失败，请检查连接")
     const user: Workbench = await res.json()
     if (request.signal.aborted) return
-    if (!Object.hasOwn(roles,user.role) || user.role !== (local ? "research" : account.toLowerCase()) ||
+    if (!Object.hasOwn(roles,user.role) || user.role !== (local ? loginRole : account.toLowerCase()) ||
         (user.role === "dev") !== dev.value) throw Error("请使用与当前访问令牌对应的角色名")
-    credential = token
-    role.value = user.role
+    session = credential = token
+    identity.value=user.role
+    if(scoped) {
+      history.replaceState(null,"",location.pathname)
+      destination.value=""
+      markets.value=true
+    }
+    else role.value = user.role
     password.value = ""
     show.value = false
     syncRoute()
@@ -135,13 +193,15 @@ onMounted(async () => {
 onBeforeUnmount(() => {
   active?.abort()
   window.removeEventListener("hashchange",syncRoute)
-  revoke(credential)
+  leaveRoom()
+  revoke(session)
   credential = ""
 })
 </script>
 <template>
- <Workspace v-if="role && destination" :token="credential" :username="username" :environment="environment" :role="role"
-    @logout="reset()" @expired="reset(true)" />
+ <Markets v-if="markets" :panel="panel" :token="session" :username="username" @logout="reset()" @expired="reset(true)" @open="workbench"/>
+ <Workspace v-else-if="role && destination" :key="selectedMarket" :token="credential" :username="username" :environment="environment" :role="role"
+    @logout="reset()" @expired="expireWorkspace" />
  <div v-else class="af-portal">
   <div class="af-bar">
    <DubheBrand/>
@@ -149,8 +209,7 @@ onBeforeUnmount(() => {
   <main class="dq-portal-main" tabindex="-1">
   <div class="af-login">
    <div class="af-lead">
-    <div class="dq-signature"><b>FENGYUAN</b><span lang="en">FengYuan Quant</span></div>
-    <h1>丰元量化<span>投资研究平台</span></h1>
+    <h1>恒丰量化<span>投资研究平台</span></h1>
     <p>量化投研 · 独立验证 · 受控模拟</p>
    </div>
    <form @submit.prevent="signIn" class="af-form" aria-labelledby="dq-login-heading">
@@ -172,7 +231,7 @@ onBeforeUnmount(() => {
     </div>
     <p v-if="error" class="af-error" role="alert">{{error}}</p>
     <button type="submit" :disabled="busy">{{busy?'连接中…':!ready?'重新连接':'登录'}}<Icon name="arrow"/></button>
-    <small v-if="ready" class="af-security"><Icon name="shield"/>{{dev?"本机开发环境 · 使用本机开发身份":localLogin?"本机账号登录 · 仅限模拟环境":"使用已配置的角色名和访问令牌登录"}}</small>
+    <small v-if="ready" class="af-security"><Icon name="shield"/>{{dev?"本机开发环境 · 使用本机开发身份":multi?"本机账号登录 · 管理员可使用 research 和访问令牌":localLogin?"本机账号登录 · 仅限模拟环境":"使用已配置的角色名和访问令牌登录"}}</small>
    </form>
   </div>
   </main>

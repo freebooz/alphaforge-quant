@@ -1,5 +1,6 @@
 """Local research API. No route or transport for live trading."""
 
+from .rooms import current as room_context
 import asyncio
 import json
 import os
@@ -28,7 +29,7 @@ from . import jobs, paper_api, automation, auto_api, market, center, center_api,
 from . import (factor_api, strategy_api, backtest_api, profit_api, autonomous_api,
                runtime_api, sim_api, center_bars)
 from .access import development, authenticate as authorize
-from . import local_login
+from . import local_login, spaces, space_feed, rooms
 from . import portfolio_view, validation_kpis, resources
 from .data import load, save, atomic, digest, utc, snapshot as create_snapshot
 from starlette.concurrency import run_in_threadpool
@@ -41,6 +42,9 @@ async def lifespan(_app):
     sim_store.guard()
     from . import trading_control
     trading_control.startup()
+    for active_room in rooms.active():
+        with rooms.activate(active_room):
+            trading_control.startup()
     from . import sim_broker
     comparison = sim_broker.setup()
     stop = asyncio.Event()
@@ -52,6 +56,10 @@ async def lifespan(_app):
     workers.append(asyncio.create_task(center_api.center_kpis.serve(stop)))
     if os.getenv("AFQ_DELAYED_SIP") == "1":
         workers.append(asyncio.create_task(center_push.serve(stop, "delayed_sip")))
+    if os.getenv("AFQ_WORKSPACES") == "1":
+        workers.append(asyncio.create_task(spaces.serve(stop)))
+        workers.append(asyncio.create_task(spaces.ingest(stop)))
+        workers.append(asyncio.create_task(space_feed.serve(stop)))
     workers.append(asyncio.create_task(sim_runtime.serve(stop)))
     if comparison:
         workers.append(asyncio.create_task(sim_broker.serve(stop)))
@@ -65,7 +73,8 @@ async def lifespan(_app):
         await asyncio.gather(runner, collector)
 
 
-app = FastAPI(title="丰元智能量化投资研究平台", version="1.2.0", lifespan=lifespan)
+app = FastAPI(title="恒丰量化", version="1.2.0", lifespan=lifespan)
+app.add_middleware(rooms.Middleware)
 
 
 @app.exception_handler(jobs.DatabaseUnavailable)
@@ -93,6 +102,7 @@ def ready():
         "ready": True,
         "login_required": not development(),
         "local_login": local_login.enabled(),
+        "workspaces": os.getenv("AFQ_WORKSPACES") == "1",
         "environment": os.getenv("AFQ_MODE", "paper"),
         "live_trading": False,
     }
@@ -124,6 +134,8 @@ def submit(
         if idempotency_key.startswith("auto-"):
             raise ValueError("自动任务标识为调度器保留")
         local = None
+        if rooms.current.get().market!="US" and not body.snapshot_id:
+            raise ValueError("请先选择当前市场的行情快照，不支持使用美股示例或归档")
         if body.snapshot_id:
             if body.archive:
                 raise ValueError("请选择单一数据来源")
@@ -133,14 +145,14 @@ def submit(
             if info["rows"] // len(info["symbols"]) < 1437:
                 raise ValueError("所选快照不足 1437 个交易日")
             if len(info["symbols"]) > 32:
-                raise ValueError("单机训练池最多支持 31 只股票和 SPY")
-            local = str(jobs.ROOT / "snapshots" / body.snapshot_id / "bars.parquet")
+                raise ValueError("单机训练池最多支持 31 只股票和基准证券")
+            local = str(jobs.data_root() / "snapshots" / body.snapshot_id / "bars.parquet")
         if body.archive:
             from .history import research_inputs
             from .center_rights import archive
             archive("factor","training")
 
-            local = str(research_inputs(jobs.ROOT))
+            local = str(research_inputs(jobs.data_root()))
         jid = jobs.submit(
             idempotency_key,
             body.epochs,
@@ -203,12 +215,12 @@ def checked(rid):
 
 def folder(rid):
     checked(rid)
-    return jobs.ROOT / "runs" / rid
+    return jobs.data_root() / "runs" / rid
 
 
 @api.get("/snapshots/{sid}")
 def snapshot(sid: str):
-    path = jobs.ROOT / "snapshots" / sid / "manifest.json"
+    path = jobs.data_root() / "snapshots" / sid / "manifest.json"
     if not re.fullmatch("[0-9a-f]{20}", sid) or not path.is_file():
         raise HTTPException(404, "快照不存在")
     return load(path)
@@ -222,7 +234,7 @@ def snapshot_bars(sid: str, symbol: str, limit: int = 64):
     if not re.fullmatch(r"[a-f0-9]{20}", sid) or not 1 <= limit <= 252:
         raise HTTPException(422, "请选择有效快照和 1 至 252 个交易日")
     try:
-        frame, meta = reopen(jobs.ROOT, sid)
+        frame, meta = reopen(jobs.data_root(), sid)
     except FileNotFoundError:
         raise HTTPException(404, "快照不存在") from None
     except (KeyError, ValueError, OSError):
@@ -282,7 +294,7 @@ def workbench(request: Request):
     from automation.gate import age as worker_age, current_rule
     with jobs.connect() as db:
         try:
-            age = worker_age(current_rule(db), time.time(), load(jobs.ROOT / "worker.json")["time"])
+            age = worker_age(current_rule(db), time.time(), load(jobs.data_root() / "worker.json")["time"])
         except (OSError, ValueError, TypeError, KeyError, OverflowError, SyntaxError):
             age = None
         active = jobs.sql(
@@ -297,12 +309,14 @@ def workbench(request: Request):
         ).fetchall()
         profit_feedback = tasks(db,"AI模型训练中心")
     return {
+        "market": rooms.current.get().market,
+        "currency": rooms.current.get().currency,
         "profit_feedback": profit_feedback,
         "role": request.state.role,
         "version": app.version,
         "protocol": VERSION,
         "storage": "PostgreSQL" if os.environ.get("AFQ_DB_HOST") else "SQLite",
-        "free_bytes": resources.native.free_bytes(jobs.ROOT),
+        "free_bytes": resources.native.free_bytes(jobs.data_root()),
         "worker_age": age,
         "active_lease": bool(active),
         "python": sys.version.split()[0],
@@ -327,7 +341,7 @@ def workbench_audit():
 
 @api.get("/operations")
 def operations():
-    return resources.status(jobs.ROOT)
+    return resources.status(jobs.data_root())
 
 
 @api.get("/data/dynamic")
@@ -335,7 +349,7 @@ def dynamic_results():
     from .dynamic import summary
 
     try:
-        return summary(jobs.ROOT)
+        return summary(jobs.data_root())
     except (OSError, ValueError, KeyError) as exc:
         raise HTTPException(409, "动态研究结果不完整或校验未通过") from exc
 
@@ -345,7 +359,7 @@ def dynamic_day(day: str, as_of: str, size: int | None = None):
     from .dynamic import day_asof
 
     try:
-        return day_asof(jobs.ROOT, day, as_of, size)
+        return day_asof(jobs.data_root(), day, as_of, size)
     except (OSError, ValueError, KeyError, TypeError):
         raise HTTPException(409, "动态样本不可用，请核对日期、股票池或摘要") from None
 
@@ -367,7 +381,7 @@ def training_restriction(meta=None):
 
 @api.get("/history")
 def history():
-    path = jobs.ROOT / "history" / "latest.json"
+    path = jobs.data_root() / "history" / "latest.json"
     if not path.is_file():
         return {"available": False}
     return dict(load(path), available=True, training_restriction=training_restriction())
@@ -376,7 +390,7 @@ def history():
 @api.get("/quality-issues")
 def issues():
     files = sorted(
-        (jobs.ROOT / "quarantine").glob("*.json"),
+        (jobs.data_root() / "quarantine").glob("*.json"),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -404,7 +418,7 @@ async def training_events(request: Request):
         # Close an idle stream and periodically reauthenticate active subscribers.
         # No database connection is held during a network write or sleep.
         for _ in range(60):
-            if await request.is_disconnected():
+            if not rooms.stream_valid(request) or await request.is_disconnected():
                 break
             state = await run_in_threadpool(live)
             yield "event: training\ndata: " + json.dumps(state, allow_nan=False) + "\n\n"
@@ -511,7 +525,7 @@ def trace(pid: str):
         from .data import reopen
         from .learning import inputs
 
-        data, _ = reopen(jobs.ROOT, forecast["snapshot"])
+        data, _ = reopen(jobs.data_root(), forecast["snapshot"])
         panel, names, x, _ = inputs(data,load(out/"protocol.json").get("learning"))
         symbol = forecast["symbol"]
         i = panel["close"].index.get_loc(forecast["decision"])
@@ -589,7 +603,7 @@ def trace(pid: str):
                 raise HTTPException(409, "未找到快照或特征记录")
             return json.loads(row[0])
 
-        raw = read_row(jobs.ROOT / "snapshots" / pred["snapshot"] / "bars.parquet")
+        raw = read_row(jobs.data_root() / "snapshots" / pred["snapshot"] / "bars.parquet")
         factors = read_row(out / "features.parquet")
     return dict(
         prediction=pred, decision=decision, events=events, raw=raw, factors=factors
@@ -598,7 +612,7 @@ def trace(pid: str):
 
 def import_csv(payload, source):
     sid = digest(source.encode() + b"\x00" + payload)
-    base = jobs.ROOT / "imports" / sid
+    base = jobs.data_root() / "imports" / sid
     path = base / (sid[:16] + ".csv")
     if not (base / "source.json").is_file():
         save(
@@ -607,15 +621,15 @@ def import_csv(payload, source):
                 source=source,
                 sha256=digest(payload),
                 declared=True,
-                currency="USD",
-                timezone="America/New_York",
+                currency=rooms.current.get().currency,
+                timezone=rooms.current.get().zone,
                 price_basis="unadjusted",
                 ingested_at=utc(),
             ),
         )
     atomic(path, payload)
     try:
-        _, meta = create_snapshot(jobs.ROOT, path, True)
+        _, meta = create_snapshot(jobs.data_root(), path, True)
         return meta
     except (KeyError, ValueError, TypeError, AttributeError, OverflowError) as exc:
         msg = (
@@ -624,7 +638,7 @@ def import_csv(payload, source):
             else "请检查列名、类型、日期及数值"
         )
         save(
-            jobs.ROOT / "quarantine" / (sid[:16] + ".json"),
+            jobs.data_root() / "quarantine" / (sid[:16] + ".json"),
             dict(time=utc(), error=msg, source=source),
         )
         raise HTTPException(422, "导入失败 · " + msg) from None
@@ -665,24 +679,24 @@ def training_dataset(request:Dataset):
         start,end=date.fromisoformat(request.start),date.fromisoformat(request.end)
         if start>=end or protected(request.start,request.end):
             raise ValueError("区间无效或与独立终检重叠")
-        frame,meta=reopen(jobs.ROOT,request.snapshot_id)
+        frame,meta=reopen(jobs.data_root(),request.snapshot_id)
         from .center_rights import snapshot as require_snapshot
         require_snapshot(meta,"factor","training")
         symbols=sorted(set(request.symbols))
-        if (len(symbols)!=len(request.symbols) or "SPY" in symbols or
+        if (len(symbols)!=len(request.symbols) or room_context.get().benchmark in symbols or
             not set(symbols)<=set(meta["symbols"]) or request.start<meta["start"] or request.end>meta["end"]):
-            raise ValueError("请选择来源快照内的日期和互不重复的股票，SPY 自动保留")
-        subset=frame.loc[frame.symbol.isin([*symbols,"SPY"]) & frame.date.between(request.start,request.end)]
+            raise ValueError("请选择来源快照内的日期和互不重复的股票，基准证券自动保留")
+        subset=frame.loc[frame.symbol.isin([*symbols,room_context.get().benchmark]) & frame.date.between(request.start,request.end)]
         if subset.date.nunique()<1437:
             raise ValueError("截取后不足 1437 个完整交易日")
         binding=dict(parent=request.snapshot_id,sha256=meta["sha256"],start=request.start,end=request.end,symbols=symbols)
         buf=subset.to_parquet(index=False)
-        file=jobs.ROOT/"training-inputs"/digest(buf)/"slice.parquet"
+        file=jobs.data_root()/"training-inputs"/digest(buf)/"slice.parquet"
         if not file.exists():
             atomic(file,buf)
         if digest(file.read_bytes())!=digest(buf):
             raise ValueError("训练输入已变更")
-        _,result=create_snapshot(jobs.ROOT,file,True,dataset=binding)
+        _,result=create_snapshot(jobs.data_root(),file,True,dataset=binding)
         return result
     except (ValueError,KeyError,OSError) as exc:
         raise HTTPException(409,str(exc) if isinstance(exc,ValueError) else "来源快照不可用") from exc
@@ -691,7 +705,7 @@ def training_dataset(request:Dataset):
 @api.get("/snapshots")
 def snapshots():
     manifests = sorted(
-        (jobs.ROOT / "snapshots").glob("*/manifest.json"),
+        (jobs.data_root() / "snapshots").glob("*/manifest.json"),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -722,7 +736,7 @@ def attribution(rid: str):
     report = checked(rid)
     try:
         return {
-            phase: period(report[phase], jobs.ROOT / "runs" / rid, phase)
+            phase: period(report[phase], jobs.data_root() / "runs" / rid, phase)
             for phase in ("backtest", "paper")
         }
     except (ValueError, KeyError, OSError, TypeError):
@@ -732,7 +746,7 @@ def attribution(rid: str):
 @api.get("/evaluations/{rid}/evidence")
 def evidence(rid: str):
     report = checked(rid)
-    out = jobs.ROOT / "runs" / rid
+    out = jobs.data_root() / "runs" / rid
     metrics = load(out / "backtest-ensemble.json")
     account = load(out / "paper-ensemble.json")
     denied = [item for item in metrics["events"] if item["status"] == "rejected"]
@@ -755,7 +769,7 @@ def evidence(rid: str):
         cash=account["cash_usd"],
         positions=account["positions"],
         ledger_ok=report["reconciled"],
-        instruments=[t for t in report["snapshot"]["symbols"] if t != "SPY"],
+        instruments=[t for t in report["snapshot"]["symbols"] if t != room_context.get().benchmark],
         report=(out / "report.md").read_text(encoding="utf8"),
         snapshot=report["snapshot"]["snapshot"],
     )
@@ -779,6 +793,7 @@ api.include_router(browser_management.router)
 api.include_router(browser_export.router)
 api.include_router(center_bars.router)
 app.include_router(local_login.router)
+app.include_router(spaces.router)
 app.include_router(api)
 dist = Path(__file__).resolve().parents[1] / "web" / "dist"
 

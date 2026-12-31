@@ -244,7 +244,7 @@ def overview(db):
     trade = trading_control.status(db)
     rows = []
     try:
-        online = time.time() - (jobs.ROOT / "worker.json").stat().st_mtime < 180
+        online = time.time() - (jobs.data_root() / "worker.json").stat().st_mtime < 180
     except OSError:
         online = False
     native = {
@@ -330,7 +330,7 @@ def overview(db):
     ]
     system.pop("settings")
     from .business_health import pipeline
-    device = resources.status(jobs.ROOT)
+    device = resources.status(jobs.data_root())
     return dict(
         pipeline=pipeline(db, rows, trade, device),
         **system,

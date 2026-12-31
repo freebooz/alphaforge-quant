@@ -113,5 +113,7 @@ async def serve(stop):
         except asyncio.TimeoutError:
             try:
                 await asyncio.to_thread(cycle)
+                from . import rooms
+                await asyncio.to_thread(rooms.each, cycle)
             except Exception as exc:
                 logging.warning("AI 诊断暂停 %s", type(exc).__name__)

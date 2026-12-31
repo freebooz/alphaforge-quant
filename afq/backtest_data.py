@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .rooms import current as room_context
 from dataclasses import fields
 from pathlib import Path
 from types import SimpleNamespace
@@ -20,7 +21,7 @@ from .history import checksum
 ENGINE = "history-daily-5.0.0"
 NAMES = dict(
     cash="现金",
-    spy="SPY 持有（含风控）",
+    spy="基准持有（含风控）",
     equal="等权组合",
     **{
         k: rules.NAMES[k]
@@ -60,7 +61,7 @@ class Config(rules.Strict):
     capital: int = Field(100000, ge=1000, le=100000000)
     pool: Literal[30, 100, 300, 0] = 100
     top: int = Field(10, ge=1, le=30)
-    symbol: str = Field("", pattern=r"^([A-Z][A-Z0-9.-]{0,14})?$")
+    symbol: str = Field("", max_length=15)
     settlement: Literal["historical", "0", "1", "2", "3", "5"] = "historical"
     execution: Literal["market", "limit", "stop", "stop_limit"] = "market"
     tif: Literal["DAY", "FOK", "IOC", "GTC"] = "DAY"
@@ -88,6 +89,9 @@ class Config(rules.Strict):
 
     @model_validator(mode="after")
     def valid(self):
+        pattern = r"[A-Z][A-Z0-9.-]{0,14}" if room_context.get().market == "US" else room_context.get().pattern
+        if self.symbol and not re.fullmatch(pattern, self.symbol):
+            raise ValueError("回测代码与当前市场不符")
         for group, allowed in [(self.strategies, NAMES), (self.stress, STRESS)]:
             if len(group) != len(set(group)) or set(group) - set(allowed):
                 raise ValueError("策略或压力方案重复或未注册")
@@ -216,7 +220,7 @@ def preflight(root, c):
         tickers=meta["members"]["tickers"],
         precision="日线估算，开盘采用前一已知日的20日均量限额，非盘口成交",
         bias="历史成分按生效日还原。仅可核定单位的 Yahoo 子集可成交，缺失退市股及历史修订存在偏差。",
-        calendar="XNYS/" + xc.__version__,
+        calendar=room_context.get().exchange+"/" + xc.__version__,
         engine=ENGINE,
         code=code_id(),
     )

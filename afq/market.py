@@ -275,7 +275,7 @@ def request_retry():
 def archive_plan(cfg):
     if cfg["source"] != "AFQ-LocalDaily":
         return False
-    meta = load(jobs.ROOT / "snapshots" / cfg["seed"] / "manifest.json")
+    meta = load(jobs.data_root() / "snapshots" / cfg["seed"] / "manifest.json")
     return any("archive" in f for f in meta["files"].values())
 
 
@@ -304,7 +304,7 @@ def poll():
         day = feeds.clock(cfg["day"])[2]
         if (
             pd.Timestamp(utc()) < feeds.clock(day)[0] + pd.Timedelta(minutes=5)
-            or (jobs.ROOT / "inbox" / (day + ".csv")).exists()
+            or (jobs.data_root() / "inbox" / (day + ".csv")).exists()
             or jobs.sql(
                 db,
                 "SELECT 1 FROM feed_candidates WHERE stream_id=? AND day=?",
@@ -331,7 +331,7 @@ def poll():
         payload, proof = collect(day, cfg["axis"])
         info["latest"] = proof["latest"]
         if payload:
-            if (jobs.ROOT / "inbox" / (day + ".csv")).exists():
+            if (jobs.data_root() / "inbox" / (day + ".csv")).exists():
                 raise ValueError("本地日线优先")
             feeds.publish(payload, day, cfg["source"], archive=proof)
             info["note"] = "已登记公开归档补录，仅作历史研究"

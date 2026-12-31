@@ -105,7 +105,7 @@ def observations(symbols, clocks, panel, *extra_uses):
             if not received <= committed <= checked <= _time(clocks[-1]):
                 continue
             table = pq.read_table(
-                lake.partfile(jobs.ROOT / "center", m), use_threads=False
+                lake.partfile(jobs.data_root() / "center", m), use_threads=False
             )
             if table.num_rows != row["rows_n"]:
                 continue

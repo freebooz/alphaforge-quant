@@ -3,23 +3,23 @@ import json
 import time
 from datetime import datetime
 
-from . import center_rights, data, jobs, learning, model_readiness, resources, trials
+from . import rooms, center_rights, data, jobs, learning, model_readiness, resources, trials
 from .policy import VERSION
 
 
 def eligible(cfg, through):
     """Only the bound security universe and the latest frozen session can be used."""
-    paths = sorted((jobs.ROOT / "snapshots").glob("*/manifest.json"),
+    paths = sorted((jobs.data_root() / "snapshots").glob("*/manifest.json"),
                    key=lambda p: (p.parent.name != cfg["snapshot"], p.parent.name))
     issue = "等待同一证券池截至 " + through + " 的合规快照"
     for path in paths:
         try:
             m = data.load(path)
             if (m["snapshot"] != path.parent.name or m["end"] != through
-                    or m["schema"] != 2 or m.get("calendar") != "XNYS"
+                    or m["schema"] != 2 or m.get("calendar") != rooms.current.get().exchange
                     or sorted(m["symbols"]) != sorted(cfg["axis"])):
                 continue
-            check = model_readiness.check_snapshot(jobs.ROOT, m)
+            check = model_readiness.check_snapshot(jobs.data_root(), m)
             if not check["ready"]:
                 issue = check["reasons"][0]
                 continue
@@ -52,8 +52,8 @@ def recover(job, state, owner):
     if time.time() < due:
         return "瞬时故障，等待退避后复核", "backoff"
     sid = state["snapshot"]
-    meta = data.load(jobs.ROOT / "snapshots" / sid / "manifest.json")
-    check = model_readiness.check_snapshot(jobs.ROOT, meta)
+    meta = data.load(jobs.data_root() / "snapshots" / sid / "manifest.json")
+    check = model_readiness.check_snapshot(jobs.data_root(), meta)
     if not check["ready"]:
         return check["reasons"][0], "waiting"
     center_rights.snapshot(meta, "automated")
@@ -68,7 +68,7 @@ def recover(job, state, owner):
         key = f"auto-gpu-v5-{VERSION}-{sid}-"
         saved = jobs.sql(db, "SELECT job_key,params FROM jobs WHERE id=?", (job["id"],)).fetchone()
         if (not saved["job_key"].startswith(key)
-                or json.loads(saved["params"]).get("local") != str(jobs.ROOT / "snapshots" / sid / "bars.parquet")):
+                or json.loads(saved["params"]).get("local") != str(jobs.data_root() / "snapshots" / sid / "bars.parquet")):
             return "任务与原始快照不符", "failed"
         note = f"第 {retries+1} 次自动恢复，复核已有检查点"
         changed = jobs.sql(db, """UPDATE jobs SET state='queued',updated_at=?,note=?,owner=NULL,lease=0
@@ -130,7 +130,7 @@ def advance(cfg, owner):
         elapsed = len(data.sessions(state["through"], through)) - 1
         if elapsed <= 0 or (not cfg.get("requested") and elapsed < cfg["every"]):
             return update(f"已训练至 {state['through']}，新增 {max(0, elapsed)}/{cfg['every']} 日", "done")
-    device = resources.status(jobs.ROOT)
+    device = resources.status(jobs.data_root())
     age = time.time() - (device.get("time") or 0)
     if not 0 <= age <= 90 or device.get("train_device") != "cuda" or not device.get("gpu_available"):
         return update("等待 CUDA 训练进程就绪")
@@ -166,7 +166,7 @@ def advance(cfg, owner):
             assert_owner(db, owner)
             learning.require_enabled(db, learning.recipe(network="auto"))
             job = jobs.submit(key, cfg["epochs"], True,
-                              str(jobs.ROOT / "snapshots" / sid / "bars.parquet"),
+                              str(jobs.data_root() / "snapshots" / sid / "bars.parquet"),
                               db=db, network="auto", annual_cost_usd=cfg.get("annual_cost_usd"))
             jobs.audit(db, job, "research-trigger", "V5 CUDA 自动研究 · " + sid)
     except ValueError as exc:

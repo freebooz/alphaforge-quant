@@ -9,6 +9,7 @@ import time
 from uuid import uuid4
 from contextlib import contextmanager
 from contextvars import ContextVar
+from . import rooms
 from collections import defaultdict
 
 _pending = ContextVar("paper_messages", default=None)
@@ -30,6 +31,11 @@ _topics = frozenset(
         "broker",
     )
 )
+
+
+def scoped_id(uid):
+    room=rooms.current.get()
+    return uid if room==rooms.DEFAULT else room.schema+":"+uid
 
 
 def _dispatch(uid, topics):
@@ -115,7 +121,7 @@ def transaction(db):
 def publish(db, uid, *topics):
     pending = _pending.get()
     if pending and pending[0] is db:
-        pending[1][uid].update(topics)
+        pending[1][scoped_id(uid)].update(topics)
 
 
 def saved(db, uid, events):
@@ -161,7 +167,7 @@ class Receiver:
     """Slow readers merge topics instead of accumulating unbounded event queues."""
 
     def __init__(self, uid):
-        self.uid = uid
+        self.uid = scoped_id(uid)
         self.topics = set()
         self.loop = asyncio.get_running_loop()
         self.ready = asyncio.Event()

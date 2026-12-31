@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import {ref,computed} from 'vue'
 import {type Job,type Report,limit,names,money,pct,pp,excess,tone,segments,comparablePair} from './research'
 import JobsTable from './JobsTable.vue'
@@ -39,7 +41,7 @@ const pool=computed(()=>{
 </div>
 <template v-if="tab===0">
 <div class="scroll"><table>
-<thead><tr><th>阶段</th><th>样本外区间</th><th>净盈亏 (USD)</th><th>净收益</th><th>同池等权</th><th>超额 (pp)</th><th>区间回撤</th><th>操作</th></tr></thead>
+<thead><tr><th>阶段</th><th>样本外区间</th><th>净盈亏 ({{marketInfo.currency}})</th><th>净收益</th><th>同池等权</th><th>超额 (pp)</th><th>区间回撤</th><th>操作</th></tr></thead>
 <tbody><tr v-for="(s,i) in rows" :key="i">
 <td>{{s.title}}</td><td>{{s.first}} 至 {{s.last}}</td>
 <td :class="tone(s.gain)">{{s.gain>0?'+':''}}{{money(s.gain)}}</td><td class="af-number">{{pct(s.net,true)}}</td>

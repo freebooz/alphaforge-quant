@@ -1,6 +1,7 @@
 """Run via python -m scripts.recheck-completed on the local bridge account."""
 
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+import os
 import json
 import subprocess
 from automation import executor, gate
@@ -10,7 +11,13 @@ URL = "http://127.0.0.1:8888/api/v1/autonomous"
 
 
 def get(path=""):
-    with urlopen(URL + path, timeout=10) as response:
+    token = os.environ.get("AFQ_TOKEN")
+    if not token:
+        token = next((line.split("=", 1)[1].strip().strip(chr(34)).strip(chr(39))
+                      for line in (ROOT.parent / ".env").read_text(encoding="utf8").splitlines()
+                      if line.startswith("AFQ_TOKEN=")), "")
+    request = Request(URL + path, headers={"Authorization": "Bearer " + token})
+    with urlopen(request, timeout=10) as response:
         return json.load(response)
 
 

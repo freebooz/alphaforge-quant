@@ -161,7 +161,7 @@ def review(run, report):
     if plan and (days[0][0] != plan["first_day"] or days[-1][0] != plan["last_day"]):
         result["reason"] = "实际日期与冻结终检不一致"
         return result
-    raw, _ = reopen(jobs.ROOT, state["snapshot"])
+    raw, _ = reopen(jobs.data_root(), state["snapshot"])
     from .learning import inputs
     panel, names, x, y = inputs(raw,report["protocol"].get("learning"))
     axis = state["axis"]
@@ -183,7 +183,7 @@ def review(run, report):
         raise ValueError("前瞻预测数量不完整")
     from .models import Forecast
 
-    net = Forecast.reload(jobs.ROOT / "runs" / run / "models" / "fold-4", names, axis)
+    net = Forecast.reload(jobs.data_root() / "runs" / run / "models" / "fold-4", names, axis)
     active = eligibility(panel)
     extras = {"active": active} if "member" in panel else {}
     predictions = net.predict(x, np.arange(start, len(dates)), names, **extras)

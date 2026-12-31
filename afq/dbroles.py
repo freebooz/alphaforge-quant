@@ -4,7 +4,23 @@ import os
 from psycopg import sql
 
 
+class LedgerGrants:
+    """Collect only grants on business tables, never role credentials."""
+    def __init__(self, db):
+        self.db=db
+        self.commands=[]
+
+    def execute(self, statement, *args):
+        result=self.db.execute(statement,*args)
+        text=statement if isinstance(statement,str) else statement.as_string(self.db)
+        if text.startswith(("GRANT ","REVOKE ","ALTER TABLE validation_reviews","DO $$")):
+            if "ON SCHEMA" not in text and " ON ws_" not in text:
+                self.commands.append(text.replace("schemaname='public'","schemaname=current_schema()")+";")
+        return result
+
+
 def configure(db):
+    db=LedgerGrants(db)
     from automation.roles import grant_scheduler
     # Grants for historical research are applied after role creation below.
     passwords = [os.environ[k] for k in ("AFQ_API_PASSWORD", "AFQ_WORKER_PASSWORD")]
@@ -41,6 +57,10 @@ def configure(db):
     db.execute("GRANT SELECT,INSERT ON strategy_sessions TO afq_worker")
     db.execute("GRANT SELECT ON strategy_books,strategy_sessions TO afq_api")
     grant_scheduler(db)
+    db.execute("GRANT SELECT,INSERT,UPDATE ON ws_roles,ws_orders,ws_feeds,ws_users,ws_spaces,ws_tasks,ws_markets TO afq_api")
+    db.execute("GRANT SELECT,INSERT,UPDATE ON ws_cn_selection TO afq_api")
+    db.execute("GRANT SELECT ON ws_cn_selection TO afq_worker")
+    db.execute("GRANT SELECT,INSERT ON ws_prices,ws_records,ws_imports,ws_cn_reference TO afq_api")
     db.execute("GRANT SELECT,INSERT,UPDATE ON sim_accounts TO afq_api")
     db.execute("GRANT SELECT,INSERT ON sim_events,sim_feedback,sim_requests TO afq_api")
     db.execute("GRANT SELECT,INSERT,DELETE ON sim_inbox TO afq_api")
@@ -137,3 +157,8 @@ def configure(db):
     db.execute(
         "GRANT SELECT,INSERT ON paper_days,paper_forecasts,paper_actuals TO afq_api"
     )
+
+    from . import shared_catalog
+    shared_catalog.install(db.db)
+    from .room_schema import install
+    install(db.db,db.commands)

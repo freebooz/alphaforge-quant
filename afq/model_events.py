@@ -275,7 +275,7 @@ def _events(db, now):
                 or not center_governance.integrity(m)
             ):
                 continue
-            path = lake.partfile(jobs.ROOT / "center", m)
+            path = lake.partfile(jobs.data_root() / "center", m)
             if path.stat().st_size > 8 * 1024 * 1024:
                 continue
             table = pq.read_table(path, use_threads=False)

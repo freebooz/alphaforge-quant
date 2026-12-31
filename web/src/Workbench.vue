@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { timeNo } from "./display"
 import { ref, onMounted, computed, watch } from "vue";
 import {onKpi} from './workspaceActivity'
@@ -64,7 +66,7 @@ const base=computed(()=>list.value.find(s=>s.snapshot===props.selected));
 const from=ref(""),to=ref(""),symbols=ref<string[]>([]);
 watch(()=>base.value?.snapshot,()=>{
   const s=base.value;
-  if(s){from.value=s.start;to.value=s.end;symbols.value=s.symbols.filter(x=>x!=="SPY")}
+  if(s){from.value=s.start;to.value=s.end;symbols.value=s.symbols.filter(x=>x!==marketInfo.benchmark)}
 });
 async function freezeDataset(){
   if(!base.value||busy.value)return;
@@ -114,21 +116,21 @@ function trainable(item: Snapshot) {
     item.rows / item.symbols.length >= 1437 &&
     item.symbols.length >= 4 &&
     item.symbols.length <= 32 &&
-    item.symbols.includes("SPY")
+    item.symbols.includes(marketInfo.benchmark)
   );
 }
 </script>
 <template>
  <div class="db-view">
   <DataBrowser :editable="editable" v-if="page==='browser'||tab==='asof'||tab==='parts'||tab==='events'||page==='market'&&tab==='index'" :tab="tab" :api="api" :list="list" :scope="scope" :asof="tab==='asof'" :ingest="tab==='parts'"/>
-  <MarketInventory :editable="editable" v-if="page==='market'&&['all','us','pool','etf'].includes(tab)||tab==='gaps'" :api="api" :tab="tab"/>
+  <MarketInventory :editable="editable" v-if="page==='market'&&['all','us','pool','etf','shared'].includes(tab)||tab==='gaps'" :api="api" :tab="tab"/>
   <DataStatus v-if="['live','providers','quota','tasks','backfill','issues','repair'].includes(tab)" :tab="tab" :page="page" :api="api" :editable="editable"/>
   <MarketData v-if="tab==='cn'||tab==='checks'" :cn="tab==='cn'" :api="api" :editable="editable"/>
   <section class="card" v-if="tab==='score'||tab==='uses'"><CenterGovernance :api="api" :editable="editable"/></section>
   <SnapshotTools v-if="loaded&&page==='snapshots'&&['detail','compare','lineage'].includes(tab)" :tab="tab" :api="api" :selected="browseId||selected" :list="list"/>
-  <Quotes v-if="loaded&&(page==='prices'&&!['live','events'].includes(tab)||page==='market'&&tab==='all'&&!asof)" :api="api" :scope="scope" :page="page" :tab="tab" :archive-available="archive?.available" :list="list" :sid="browseId||selected||report?.snapshot.snapshot"/>
-  <EquityArchive v-if="page==='market'&&['all','us','delisted'].includes(tab)&&!asof" :api="api" :delisted="tab==='delisted'"/>
-  <ReviewSeries v-if="tab==='cn'||tab==='history'&&!asof" :api="api"/>
+  <Quotes v-if="loaded&&(page==='prices'&&!['live','events'].includes(tab)||page==='market'&&tab==='all'&&list.length>0&&!asof)" :api="api" :scope="scope" :page="page" :tab="tab" :archive-available="archive?.available" :list="list" :sid="browseId||selected"/>
+  <EquityArchive v-if="marketInfo.code==='US'&&page==='market'&&['all','us','delisted'].includes(tab)&&!asof" :api="api" :delisted="tab==='delisted'"/>
+  <ReviewSeries v-if="(marketInfo.code==='CN'&&tab==='cn'||marketInfo.code==='US'&&tab==='history')&&!asof" :api="api"/>
   <template v-if="page==='market'&&tab==='pool'&&!asof">
     <section v-if="archive?.available" class="card">
       <div class="top">
@@ -163,13 +165,13 @@ function trainable(item: Snapshot) {
   <section v-if="tab==='providers'" class="card">
     <h2>导入日线</h2>
     <p>
-      使用 UTF-8 CSV，美元未复权价格，至少三只股票和
-      SPY。交易日期按纽约当地日期填写。文件上限 16 MB。
+      使用 UTF-8 CSV，{{marketInfo.currency}}未复权价格，至少三只股票和
+      {{marketInfo.benchmark}}。交易日期按{{marketInfo.time}}当地日期填写。文件上限 16 MB。
     </p>
     <p class="fields">date,symbol,open,high,low,close,volume,split,dividend</p>
     <small
       >无拆股时 split 填 1，无分红时 dividend 填 0。网页单机训练需至少 1,437
-      个完整交易日，最多 31 只股票及 SPY。</small
+      个完整交易日，最多 31 只股票及 {{marketInfo.benchmark}}。</small
     >
     <form v-if="editable" class="row import" @submit.prevent="upload">
       <input
@@ -218,7 +220,7 @@ function trainable(item: Snapshot) {
     </div>
     <details v-if="editable && base && trainable(base) && page==='snapshots'">
       <summary>截取训练区间与股票池</summary>
-      <p>保留 SPY 和原快照的逐日成分标记。至少选择 3 只股票和 1,437 个交易日。自选历史子集只用于研究。</p>
+      <p>保留 {{marketInfo.benchmark}} 和原快照的逐日成分标记。至少选择 3 只股票和 1,437 个交易日。自选历史子集只用于研究。</p>
       <form @submit.prevent="freezeDataset">
         <div class="row">
           <label>起始日 <input type="date" v-model="from" :min="base.start" :max="to" required/></label>
@@ -226,7 +228,7 @@ function trainable(item: Snapshot) {
           <button :disabled="busy||symbols.length<3">固定训练子集</button>
         </div>
         <div class="row">
-          <label v-for="s in base.symbols.filter(x=>x!=='SPY')" :key="s"><input type="checkbox" :value="s" v-model="symbols"/>{{s}}</label>
+          <label v-for="s in base.symbols.filter(x=>x!==marketInfo.benchmark)" :key="s"><input type="checkbox" :value="s" v-model="symbols"/>{{s}}</label>
         </div>
       </form>
       <p v-if="note" role="status">{{note}}</p>

@@ -1,5 +1,6 @@
 """Lock cross-sectional observations before the next open. Never fit on a settlement."""
 
+from .rooms import current as room_context
 import json
 
 import numpy as np
@@ -22,7 +23,7 @@ def verified_chain(db, meta, earliest):
     if "bars" not in center_rights.CAPABILITIES.get(source, ()):
         return
     center_rights.require((source,), *PURPOSES)
-    raw, stored = reopen(jobs.ROOT, head["snapshot"])
+    raw, stored = reopen(jobs.data_root(), head["snapshot"])
     if head != stored:
         raise ValueError("前瞻快照清单已变化")
     now = pd.Timestamp(utc())
@@ -39,7 +40,7 @@ def verified_chain(db, meta, earliest):
             or feed.get("source") != source
             or feed.get("stream_id") != feeds.stream(feed)
             or head.get("dataset")
-            or head.get("calendar") != "XNYS"
+            or head.get("calendar") != room_context.get().exchange
         ):
             return
         seen.add(head["snapshot"])
@@ -68,14 +69,14 @@ def verified_chain(db, meta, earliest):
             or chosen < close + pd.Timedelta(minutes=5)
         ):
             return
-        parent, prior = reopen(jobs.ROOT, feed["parent"])
+        parent, prior = reopen(jobs.data_root(), feed["parent"])
         axis = symbol_axis(parent.symbol.unique())
         if (
             "member" not in raw
             or set(raw.columns) != set(parent.columns)
             or not head.get("point_in_time")
             or prior.get("axis") != axis
-            or prior.get("calendar") != "XNYS"
+            or prior.get("calendar") != room_context.get().exchange
             or sorted(prior["symbols"]) != sorted(axis)
             or head.get("axis") != axis
             or sorted(head["symbols"]) != sorted(axis)
@@ -233,7 +234,7 @@ def reconcile(db, meta):
     for row in pending:
         report = read_report(row["study"], row["seal"])
         forecast = report["prospective"]
-        original, prior = reopen(jobs.ROOT, row["sid"])
+        original, prior = reopen(jobs.data_root(), row["sid"])
         center_rights.snapshot(prior, *PURPOSES)
         h = row["horizon"]
         t = dates.get_loc(pd.Timestamp(row["origin"]))

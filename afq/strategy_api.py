@@ -134,7 +134,7 @@ def dashboard():
         from . import center_rights
 
         for f in sorted(
-            (jobs.ROOT / "snapshots").glob("*/manifest.json"),
+            (jobs.data_root() / "snapshots").glob("*/manifest.json"),
             key=lambda f: f.stat().st_mtime,
             reverse=True,
         ):
@@ -192,7 +192,7 @@ def schedule(body: Policy):
     with jobs.connect() as db:
         if body.enabled:
             meta = call(
-                load, jobs.ROOT / "snapshots" / body.plan.snapshot / "manifest.json"
+                load, jobs.data_root() / "snapshots" / body.plan.snapshot / "manifest.json"
             )
             if not meta.get("point_in_time"):
                 raise HTTPException(422, "需要逐日成分快照")

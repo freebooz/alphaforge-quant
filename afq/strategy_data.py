@@ -28,7 +28,7 @@ def prepare(root, plan, check, *, latest=False):
     ):
         raise ValueError("缺少逐日成分或可见时点")
     raw = data.validate(raw)
-    recipe = learning.recipe()
+    recipe = learning.recipe(cn_factors=plan.cn_factors,cn_bundle=plan.cn_bundle)
     p, names, x, _ = learning.inputs(raw, recipe)
     dates = p["close"].index
     days = dates.strftime("%Y-%m-%d").tolist()

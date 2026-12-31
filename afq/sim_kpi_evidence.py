@@ -2,7 +2,7 @@
 
 import json
 import re
-from functools import lru_cache
+from .rooms import cached as lru_cache
 from collections import defaultdict
 from io import BytesIO
 
@@ -89,7 +89,7 @@ def drift(db, b, profile):
     ).fetchone()
     if not record:
         return missing("未登记冻结参考分布")
-    folder = jobs.ROOT / "runs" / run
+    folder = jobs.data_root() / "runs" / run
     try:
         files = [folder / "checksums.json", folder / "predictions.parquet"]
         if any(not p.resolve().is_relative_to(folder.resolve()) for p in files):

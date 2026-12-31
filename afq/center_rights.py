@@ -23,6 +23,12 @@ USES = (
     "risk",
 )
 CAPABILITIES = {
+    "tdx_cn": ("bars",),
+    "tushare_factors": ("factor",),
+    "tushare_cn": ("bars",),
+    "tencent_cn": ("bars",),
+    "tencent_us": ("bars",),
+    "tencent_hk": ("bars",),
     "lean": ("bars",),
     "bls": ("macro",),
     "treasury": ("macro", "environment"),
@@ -189,7 +195,7 @@ def snapshot(meta, *purposes, root=None):
     from . import jobs
     from .data import load
 
-    root = root or jobs.ROOT
+    root = root or jobs.data_root()
     seen = set()
     while True:
         check_manifest(meta, *purposes)

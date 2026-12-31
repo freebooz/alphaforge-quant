@@ -1,5 +1,6 @@
 """Daily ranking, monthly targets and paper-only, fixed-quantity instructions."""
 
+from .rooms import current as room_context
 from dataclasses import asdict
 import json
 import numpy as np
@@ -75,8 +76,8 @@ def describe(predictions, axis, active=None, quantity=None, *, exposure=TARGET):
         signals.append(
             dict(
                 id=p["id"],
-                market="XNYS",
-                currency="USD",
+                market=room_context.get().exchange,
+                currency=room_context.get().currency,
                 name=p.get("name"),
                 decision=p["decision"],
                 recorded_at=p.get("recorded_at"),
@@ -320,7 +321,7 @@ def latest(run):
             executable=False,
         )
     axis = report["protocol"]["axis"]
-    raw, _ = reopen(jobs.ROOT, report["snapshot"]["snapshot"])
+    raw, _ = reopen(jobs.data_root(), report["snapshot"]["snapshot"])
     tail = raw.loc[raw.date == day].set_index("symbol").loc[axis[:-1]]
     active = tail.member.to_numpy() if "member" in tail else None
     signals, _ = describe(

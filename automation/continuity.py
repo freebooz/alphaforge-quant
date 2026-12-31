@@ -43,7 +43,7 @@ def observe(db, result):
     state = lock(db)
     try:
         worker = gate.age(
-            gate.current_rule(db), now, load(jobs.ROOT / "worker.json")["time"]
+            gate.current_rule(db), now, load(jobs.data_root() / "worker.json")["time"]
         )
     except (KeyError, ValueError, TypeError, OSError, OverflowError, SyntaxError):
         worker = None

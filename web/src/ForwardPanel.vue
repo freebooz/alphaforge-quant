@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { ref, onMounted } from "vue";
 type State = {
   initialized: boolean;
@@ -63,8 +65,8 @@ onMounted(() => refresh());
         {{ state.matured }} 条 · 待到期 {{ state.pending }} 条
       </p>
       <p>
-        独立账户净值 {{ (state.nav_cents / 100).toFixed(2) }} 美元 · 现金
-        {{ (state.cash_cents / 100).toFixed(2) }} 美元
+        独立账户净值 {{ (state.nav_cents / 100).toFixed(2) }} {{marketInfo.currency}} · 现金
+        {{ (state.cash_cents / 100).toFixed(2) }} {{marketInfo.currency}}
       </p>
       <p v-if="state.frozen_reason" class="alert">
         冻结原因 · {{ state.frozen_reason }}

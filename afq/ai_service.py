@@ -207,7 +207,8 @@ def event_config(db):
 
 def event_key(cfg):
     if not cfg.revision:
-        return os.getenv("OPENAI_API_KEY", "")
+        from . import rooms
+        return os.getenv("OPENAI_API_KEY", "") if rooms.current.get()==rooms.DEFAULT else ""
     with jobs.connect() as db:
         r = row(db, "OpenAI")
         if (

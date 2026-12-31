@@ -1,4 +1,4 @@
-import {ref} from 'vue'
+import {ref,inject} from 'vue'
 export const sections:Record<string,Record<string,string>>={
  'data-center':{kpi:'实时 KPI',history:'数据覆盖情况',uses:'数据质量与业务准入',volume:'最新入库',issues:'异常与修复'},
  browser:{all:'全部数据集',quotes:'行情数据',finance:'财务数据',macro:'宏观经济数据',index:'指数与成分数据',actions:'公司行动',recent:'最近浏览',stars:'我的收藏'},
@@ -37,7 +37,7 @@ export const codeFor=(s:string)=>Object.hasOwn(aliases,s.trim())?aliases[s.trim(
 export const quoteLink=(symbol:string,snapshot='archive')=>dataLink('prices','history',{symbol,snapshot})
 type Visit={label:string;link:string}
 export function library(scope:string){
- const key='afq.data.'+scope
+ const key='afq.data.'+inject('storageScope',()=> '')()+scope
  function read(k:string):Visit[]{
    try{const list=JSON.parse(localStorage.getItem(key+k)||'[]')
      return list.filter((v:Visit)=>typeof v.label==='string'&&/^#\/(browser|prices|market|snapshots)\?/.test(v.link)).slice(0,100)

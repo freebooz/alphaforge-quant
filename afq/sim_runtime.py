@@ -547,6 +547,8 @@ async def serve(stop):
         try:
             audit = time.monotonic() >= next_audit
             await asyncio.to_thread(run_once, audit)
+            from . import rooms
+            await asyncio.to_thread(rooms.each, run_once, audit)
             if audit:
                 next_audit = time.monotonic() + 300
         except Exception:

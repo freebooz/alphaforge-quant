@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import {useMarket} from './marketContext'
+const roomMarket=useMarket()
 import {onKpi,useActivity} from "./workspaceActivity"
 import {onBeforeUnmount,onMounted,ref,computed} from "vue"
 import {type Api,when} from "./research"
@@ -79,7 +81,7 @@ onKpi(['model_readiness'],refresh)
    <p>{{state.version}} · 核对 {{state.factors}} 个因子绑定 · 剩余研究预算 {{state.budget_left}} 次 · {{resources?.gpu||'GPU 待核验'}} · 可用显存 {{resources?.vram??'—'}} MiB · 可用内存 {{resources?.memory??'—'}} MiB · 可用磁盘 {{resources?.disk??'—'}} MiB</p>
    <Grid :headers="['快照','截止日','证券数','交易日','预检','阻塞原因']" :rows="state.snapshots.map(s=>[s.snapshot,s.end??'—',s.symbols??'—',s.days??'—',s.ready?'通过':'受限',s.reasons.join('、')||'—'])"/>
    <p v-for="r in state.snapshots.filter(s=>s.sample)" :key="r.snapshot">{{r.snapshot}} · 训练前缀截至 {{r.sample?.through}} · 首折测试 {{r.sample?.first_test}} · 特征缺失 {{r.sample?.missing}} · 20 日成熟标签 {{r.sample?.labeled}} · 正收益占比 {{r.sample?.positive==null?'—':(r.sample.positive*100).toFixed(2)+'%'}}</p>
-   <p>至少 2,100 个交易日，含 SPY 和历史成分。先检查父链授权，再核验摘要、日历、量价和公司行为。提交时另行核验训练参数，样本外验证与模型准入独立执行。</p>
+   <p>至少 2,100 个交易日，含 {{roomMarket.benchmark}} 和历史成分。先检查父链授权，再核验摘要、日历、量价和公司行为。提交时另行核验训练参数，样本外验证与模型准入独立执行。</p>
    <p><a href="#/snapshots">选择数据快照</a> · <a href="#/sources">查看采集任务</a> · <a href="#/factors">检查因子版本</a></p>
    <MarketBacklog v-if="state.enabled&&state.backlog" :plan="state.backlog"/>
    <p v-if="state.enabled&&state.automatic_blockers.length">自动计划 · {{state.automatic_blockers.join('、')}}</p>

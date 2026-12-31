@@ -10,6 +10,43 @@ from . import regression, ledger_shadow
 
 
 def dispatch(req):
+    """Only trusted scheduler RPC reaches this path. Route by durable lease identity."""
+    from afq import rooms
+    scopes=[rooms.DEFAULT,*rooms.active()]
+    if len(scopes)==1:
+        return _dispatch(req)
+    if req["op"]=="claim":
+        import time
+        offset=int(time.time())%len(scopes)
+        for room in scopes[offset:]+scopes[:offset]:
+            with rooms.activate(room):
+                result=_dispatch(req)
+                if result:
+                    return result
+        return None
+    if req["op"] in ("pulse","finish"):
+        query="SELECT 1 FROM automation_runs WHERE id=?"
+        values=(req["run"],)
+    elif req["op"]=="regression":
+        query="SELECT 1 FROM automation_regressions WHERE id=? AND generation=?"
+        values=(req["task"]["id"],req["task"]["generation"])
+    elif req["op"]=="ledger_shadow":
+        query="SELECT 1 FROM automation_shadow_checks WHERE signature=? AND generation=? AND status='RUNNING'"
+        values=(req["task"]["signature"],req["task"]["generation"])
+    else:
+        raise ValueError("BAD_COMMAND")
+    matched=[]
+    for room in scopes:
+        with rooms.activate(room),jobs.connect() as db:
+            if jobs.sql(db,query,values).fetchone():
+                matched.append(room)
+    if len(matched)!=1:
+        raise ValueError("LEASE_LOST")
+    with rooms.activate(matched[0]):
+        return _dispatch(req)
+
+
+def _dispatch(req):
     with jobs.connect() as db:
         if req["op"] == "claim":
             task = workflow.claim(db, req["auth"], req["resources"])

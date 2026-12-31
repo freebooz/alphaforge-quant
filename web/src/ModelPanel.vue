@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { useNumber, term, factorName } from "./display"
 const numberOf = useNumber()
 import { computed, ref } from "vue";
@@ -236,7 +238,7 @@ const loss = computed(() => {
       </h3>
       <p>
         主实验未通过后触发。已见样本，仅供复核，无晋升资格。相对方向指能否跑赢
-        SPY。
+        {{marketInfo.benchmark}}。
       </p>
       <div class="scroll">
         <table data-testid="followup">

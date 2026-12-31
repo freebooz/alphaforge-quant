@@ -73,7 +73,7 @@ function showCurrent(){
   nextTick(revealCurrent)
 }
 try {
-  folded.value = localStorage.getItem("dq.rail.folded") === "1"
+  folded.value = localStorage.getItem("dq.rail.folded") !== "0"
   const saved = Number(localStorage.getItem(widthKey))
   if(Number.isInteger(saved) && saved>=minimum && saved<=maximum) preferred.value=saved
 }

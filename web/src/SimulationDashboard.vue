@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { computed,ref,shallowRef,watch,onMounted,onBeforeUnmount } from 'vue'
 import { type Api,pct,money,decimal,tone } from './research'
 import { type KPI, type Period,type Health } from './simulation-feed'
@@ -35,9 +37,9 @@ const service=computed(()=>health.value||analysis.value)
 const staleHealth=ref(false)
 const modes:Record<string,string>={auto:'自主模拟',manual:'手动模拟',shadow:'影子观察',assisted:'辅助决策',replay:'历史回放'}
 const rules=computed(()=>props.live.limits.filter(v=>v.level==='预警'||v.level==='超限'||v.level==='达限'))
-const fullTime=(stamp?:number|string)=>stamp?new Date(stamp).toLocaleString('zh-CN',{timeZone:'America/New_York',hour12:false}):'—'
-const usd=(v?:number|null,signed=false)=>v==null?'—':(v<0?'−':signed&&v>0?'+':'')+'$'+money(Math.abs(v)/100)
-const time=(value?:number|null)=>value?new Date(value).toLocaleTimeString('zh-CN',{timeZone:'America/New_York',hour12:false}):'—'
+const fullTime=(stamp?:number|string)=>stamp?new Date(stamp).toLocaleString('zh-CN',{timeZone:marketInfo.zone,hour12:false}):'—'
+const usd=(v?:number|null,signed=false)=>v==null?'—':(v<0?'−':signed&&v>0?'+':'')+marketInfo.prefix+money(Math.abs(v)/100)
+const time=(value?:number|null)=>value?new Date(value).toLocaleTimeString('zh-CN',{timeZone:marketInfo.zone,hour12:false}):'—'
 const fmt=(v?:number|null)=>v==null?'—':decimal(v,2)
 const riskTone=(level?:string)=>level==='正常'?'ok':level==='关注'?'watch':level==='预警'?'warn':'danger'
 const ruleTone=(code:string)=>riskTone(props.live.limits.find(r=>r.code===code)?.level)
@@ -140,7 +142,7 @@ onBeforeUnmount(()=>{closed=true;gen++;current?.abort();healthRequest?.abort();c
   <span>{{modes[live.mode]}}</span><span :class="stale||live.permission!=='PAPER_ENABLED'?'warn':'ok'">{{authorization}}</span><span>{{live.market}}</span><span>{{ai}}</span>
   <span v-if="live.mode!=='replay'&&live.market==='交易中'">行情有效 {{live.covered}} / {{live.watched}}</span>
   <span :class="live.stale.length?'warn':''">持仓行情 {{live.covered_positions}} / {{live.position_count}}</span>
-  <span>{{live.mode==='replay'?'虚拟时钟':channel}} · {{live.asof_day}} {{time(live.asof)}} 美东</span>
+  <span>{{live.mode==='replay'?'虚拟时钟':channel}} · {{live.asof_day}} {{time(live.asof)}} {{marketInfo.time}}</span>
   <a href="#/runtime?tab=trade" v-if="live.mode!=='replay'">交易控制与紧急停止</a>
  </div>
  <div v-if="stale" role="alert" class="sim-alert">快照待更新 · 当前为上次核验结果，交易操作已锁定。</div>
@@ -214,10 +216,10 @@ onBeforeUnmount(()=>{closed=true;gen++;current?.abort();healthRequest?.abort();c
     <span>{{live.recent[0]?.regime||'暂无市场判断'}}</span></div>
    <div class="sim-flow"><span v-for="[label,key] in flow" :key="key">{{label}}<b>{{live.funnel[key]}}</b></span></div>
    <small>核验按当日信号独立统计，含未交易信号。监控 {{live.watched}} 只 · 有效行情 {{live.covered}} 只 · 唯一信号 {{live.funnel.predicted}} 个 · 持有 {{live.funnel.holds}} · 买入 {{live.funnel.buy}} · 卖出 {{live.funnel.sell}} · 未通过 {{live.funnel.blocked}} · 弃权 {{live.funnel.abstained}} · 待到期核验 {{live.funnel.pending}}</small>
-   <p v-if="live.decision_at">最后决策 {{fullTime(live.decision_at)}} 美东 · 处理耗时 {{live.last_inference_us!=null?fmt(live.last_inference_us/1000)+' 毫秒':'未记录'}}</p>
+   <p v-if="live.decision_at">最后决策 {{fullTime(live.decision_at)}} {{marketInfo.time}} · 处理耗时 {{live.last_inference_us!=null?fmt(live.last_inference_us/1000)+' 毫秒':'未记录'}}</p>
    <div class="sim-pair" v-if="Object.keys(live.reasons).length"><span v-for="(n,why) in live.reasons" :key="why">{{why}} × {{n}}</span></div>
-   <div class="scroll" v-if="live.recent.length"><table aria-label="最近决策"><thead><tr><th>决策时间 · 美东</th><th>代码</th><th>版本</th><th>期限</th><th>参考价</th><th>持有</th><th>目标</th><th>建议数量</th><th>预期收益</th><th>正收益概率</th><th>预估成本</th><th>结果</th><th>最近成交价</th><th>原因</th><th>依据</th></tr></thead>
-    <tbody><tr v-for="r in live.recent.slice(0,4)" :key="r.seq"><td>{{new Date(r.at).toLocaleString('zh-CN',{timeZone:'America/New_York',hour12:false})}}</td><td>{{r.symbol}}</td><td>{{r.version??'—'}}</td><td>{{r.horizon??'—'}}</td><td class="af-number">{{usd(r.price)}}</td><td>{{r.held??'—'}}</td><td>{{r.target??'—'}}</td><td :class="tone(r.delta)">{{r.delta}}</td><td class="af-number">{{pct(r.expected,true)}}</td><td class="af-number">{{pct(r.probability)}}</td><td class="af-number">{{usd(r.cost)}}</td><td>{{r.fill?'已成交':r.approved?'通过':'未执行'}}</td><td class="af-number">{{usd(r.fill)}}</td><td><span class="sim-ellipsis" tabindex="0" :title="r.reason">{{r.reason||'—'}}</span></td><td><button class="link" :title="r.reason" @click="emit('inspect',r)">查看原因</button></td></tr></tbody>
+   <div class="scroll" v-if="live.recent.length"><table aria-label="最近决策"><thead><tr><th>决策时间 · {{marketInfo.time}}</th><th>代码</th><th>版本</th><th>期限</th><th>参考价</th><th>持有</th><th>目标</th><th>建议数量</th><th>预期收益</th><th>正收益概率</th><th>预估成本</th><th>结果</th><th>最近成交价</th><th>原因</th><th>依据</th></tr></thead>
+    <tbody><tr v-for="r in live.recent.slice(0,4)" :key="r.seq"><td>{{new Date(r.at).toLocaleString('zh-CN',{timeZone:marketInfo.zone,hour12:false})}}</td><td>{{r.symbol}}</td><td>{{r.version??'—'}}</td><td>{{r.horizon??'—'}}</td><td class="af-number">{{usd(r.price)}}</td><td>{{r.held??'—'}}</td><td>{{r.target??'—'}}</td><td :class="tone(r.delta)">{{r.delta}}</td><td class="af-number">{{pct(r.expected,true)}}</td><td class="af-number">{{pct(r.probability)}}</td><td class="af-number">{{usd(r.cost)}}</td><td>{{r.fill?'已成交':r.approved?'通过':'未执行'}}</td><td class="af-number">{{usd(r.fill)}}</td><td><span class="sim-ellipsis" tabindex="0" :title="r.reason">{{r.reason||'—'}}</span></td><td><button class="link" :title="r.reason" @click="emit('inspect',r)">查看原因</button></td></tr></tbody>
    </table></div>
    <p v-else>{{live.mode==='manual'?'手动账户未绑定预测模型。':'还没有已记录的决策。'}}</p>
   </section>
@@ -249,7 +251,7 @@ onBeforeUnmount(()=>{closed=true;gen++;current?.abort();healthRequest?.abort();c
    <span>当日成本<b :class="{warn:c.cost>0}">{{usd(c.cost)}}</b></span><span>累计成本<b :class="{warn:t.cost>0}">{{usd(t.cost)}}</b></span>
   </div>
   <div class="sim-pair" v-if="Object.keys(execution.by_symbol).length"><span>当日已实现盈亏</span><span v-for="(value,symbol) in execution.by_symbol" :key="symbol">{{symbol}} {{usd(value,true)}}</span></div>
-  <small>按美东账务日汇总。成交率以当日结束的完全成交、已撤销和已过期委托为分母，部分完成率和撤单率使用相同分母。拒单率按当日受理与拒绝总数计算，风控拦截率含建单前否决。双边换手率为买卖额合计除以日初调整净资产。</small>
+  <small>按{{marketInfo.time}}账务日汇总。成交率以当日结束的完全成交、已撤销和已过期委托为分母，部分完成率和撤单率使用相同分母。拒单率按当日受理与拒绝总数计算，风控拦截率含建单前否决。双边换手率为买卖额合计除以日初调整净资产。</small>
  </details>
  <details class="sim-fold" v-if="analysis">
   <summary>预测到期与投资贡献　{{live.mode==='replay'?'历史回放':live.mode==='shadow'?'独立影子':'账户到期反馈'}}</summary>
@@ -283,7 +285,7 @@ onBeforeUnmount(()=>{closed=true;gen++;current?.abort();healthRequest?.abort();c
   <div class="sim-values">
    <span>冻结差异<b>{{usd(live.checks.frozen)}}</b></span><span>成交笔数差异<b>{{live.checks.fills}}</b></span><span>委托余量差异<b>{{live.checks.orders}}</b></span><span>现金差异<b>{{usd(live.checks.cash)}}</b></span><span>持仓差异（股）<b>{{live.checks.positions}}</b></span>
    <span>手续费差异<b>{{usd(live.checks.fees)}}</b></span><span>最近账本核对<b>{{time(live.checked)}}</b></span>
-   <span>最后行情 · 美东<b>{{time(live.latest)}}</b></span><span>行情年龄（秒）<b>{{live.latest?fmt((live.asof-live.latest)/1000):'—'}}</b></span>
+   <span>最后行情 · {{marketInfo.time}}<b>{{time(live.latest)}}</b></span><span>行情年龄（秒）<b>{{live.latest?fmt((live.asof-live.latest)/1000):'—'}}</b></span>
    <span>接收第95百分位（毫秒）<b>{{fmt(live.latencies[1])}}</b></span><span>决策第95百分位（毫秒）<b>{{fmt(live.decision_us.length?live.decision_us[1]/1000:null)}}</b></span>
    <span>最后日结<b>{{live.last_review||'—'}}</b></span><span>服务运行（小时）<b>{{fmt(service.uptime/3600)}}</b></span><span>系统待处理 / 异常批次<b>{{service.queues.incoming}} / {{service.queues.invalid}}</b></span>
    <span>账户待恢复 / 待发送<b>{{service.queues.recovery}} / {{service.queues.outbox}}</b></span>

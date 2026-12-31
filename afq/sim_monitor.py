@@ -5,7 +5,7 @@ from functools import wraps
 from threading import Lock
 from time import perf_counter_ns
 import numpy as np
-from . import resources
+from . import resources,rooms
 
 _started = perf_counter_ns()
 _cpu = resources.cpu_seconds()
@@ -24,12 +24,12 @@ def timed(name):
                 return fn(*args, **kwargs)
             except Exception:
                 with _lock:
-                    _failures[name] += 1
+                    _failures[rooms.current.get(),name] += 1
                 raise
             finally:
                 duration = (perf_counter_ns() - start) / 1000
                 with _lock:
-                    _times[name].append(duration)
+                    _times[rooms.current.get(),name].append(duration)
 
         return measure
 
@@ -38,7 +38,7 @@ def timed(name):
 
 def stream(feed, connected, failed=False):
     with _lock:
-        v = _streams.setdefault(feed, dict(connections=0, errors=0))
+        v = _streams.setdefault((rooms.current.get(),feed), dict(connections=0, errors=0))
         v.update(connected=connected)
         v["connections"] += int(connected)
         v["errors"] += int(failed)
@@ -46,9 +46,9 @@ def stream(feed, connected, failed=False):
 
 def snapshot(root):
     with _lock:
-        durations = {k: list(v) for k, v in _times.items()}
-        streams = {k: v.copy() for k, v in _streams.items()}
-        failed = dict(_failures)
+        durations = {k: list(v) for (room,k), v in _times.items() if room==rooms.current.get()}
+        streams = {k: v.copy() for (room,k), v in _streams.items() if room==rooms.current.get()}
+        failed = {k:v for (room,k),v in _failures.items() if room==rooms.current.get()}
     seconds = (perf_counter_ns() - _started) / 1e9
     host = resources.status(root)
     cpu = resources.elapsed_cpu(_cpu)

@@ -10,7 +10,7 @@ import time
 from fastapi import HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from . import jobs, local_login, runtime_control
+from . import rooms, jobs, local_login, runtime_control
 from .jobs import sql
 from .sim_api import snapshot_read
 
@@ -125,7 +125,7 @@ def _model_topics(db, view, now, plan):
     worker = view.get("resources") or {}
     queue = next((c for c in view["centers"] if c["key"] == "training"), {})
     try:
-        manifests = (jobs.ROOT / "snapshots").stat().st_mtime_ns
+        manifests = (jobs.data_root() / "snapshots").stat().st_mtime_ns
     except OSError:
         manifests = None
     # Time windows, grant expiration and day cutoffs can change without a write.
@@ -246,13 +246,13 @@ class SharedFeed:
 
 
 async def events(request: Request):
-    if not hasattr(request.app.state, "workspace_feed"):
-        request.app.state.workspace_feed = SharedFeed()
-    feed = request.app.state.workspace_feed
+    if not hasattr(request.app.state, "room_feeds"):
+        request.app.state.room_feeds={}
+    feed=request.app.state.room_feeds.setdefault(rooms.current.get(),SharedFeed())
     auth = request.headers.get("authorization", "")
 
     async def stream():
-        while not await request.is_disconnected():
+        while rooms.stream_valid(request) and not await request.is_disconnected():
             payload = await feed.read()
             if auth.startswith(local_login.PREFIX):
                 try:

@@ -29,7 +29,7 @@ def catalog(db):
 
 
 def output(jid):
-    return jobs.ROOT / "factor-studies" / jid
+    return jobs.data_root() / "factor-studies" / jid
 
 
 def verify_artifacts(path, report):
@@ -64,7 +64,7 @@ def read_report(jid, seal):
 def preflight(db, sid, cfg=None):
     if not re.fullmatch("[0-9a-f]{20}", sid):
         raise ValueError("无效快照编号")
-    manifest = jobs.ROOT / "snapshots" / sid / "manifest.json"
+    manifest = jobs.data_root() / "snapshots" / sid / "manifest.json"
     if not manifest.is_file():
         raise ValueError("MISSING_DATA · 未找到快照")
     meta = load(manifest)
@@ -192,20 +192,20 @@ def schedule(db):
     if not policy["enabled"]:
         return
     cfg = json.loads(policy["config"])
-    initial = load(jobs.ROOT / "snapshots" / cfg["snapshot"] / "manifest.json")
+    initial = load(jobs.data_root() / "snapshots" / cfg["snapshot"] / "manifest.json")
     # Only follow the registered append chain. A fresh batch may not change universe or source.
     choice = initial
     reg = sql(db, "SELECT body FROM automation WHERE id=1").fetchone()
     if reg:
         sid = json.loads(reg["body"])["snapshot"]
-        candidate = load(jobs.ROOT / "snapshots" / sid / "manifest.json")
+        candidate = load(jobs.data_root() / "snapshots" / sid / "manifest.json")
         head, visited = candidate, set()
         while head.get("feed") and head["end"] > initial["end"]:
             parent = head["feed"]["parent"]
             if parent in visited or not re.fullmatch("[0-9a-f]{20}", parent):
                 raise ValueError("快照追加链无效")
             visited.add(parent)
-            head = load(jobs.ROOT / "snapshots" / parent / "manifest.json")
+            head = load(jobs.data_root() / "snapshots" / parent / "manifest.json")
         if head["snapshot"] == initial["snapshot"]:
             choice = candidate
     cfg["snapshot"] = choice["snapshot"]
@@ -261,7 +261,7 @@ def process():
     path = output(jid)
 
     def update(note, state="running", seal=""):
-        worker_state(jobs.ROOT)
+        worker_state(jobs.data_root())
         with jobs.connect() as db:
             if state == "done":
                 from .factor_forward import reconcile, record
@@ -292,7 +292,7 @@ def process():
             raise ValueError("超出计算时限")
         if (resident_mb() or 0) > int(
             os.getenv("AFQ_MAX_MEMORY_MB", "3072")
-        ) or budget_free_bytes(jobs.ROOT) < int(
+        ) or budget_free_bytes(jobs.data_root()) < int(
             os.getenv("AFQ_MIN_FREE_MB", "512")
         ) * 1048576:
             raise ValueError("资源不足")

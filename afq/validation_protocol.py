@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from .rooms import current as room_context
 from dataclasses import asdict
 from functools import lru_cache
 from importlib.metadata import version
@@ -121,7 +122,7 @@ def specification():
         fee=policy.FEE,
         adverse_bp=policy.COST_BP,
         participation=policy.ADV,
-        market="XNYS",
+        market=room_context.get().exchange,
         strategy="ensemble",
         family_alpha=0.05,
         family_budget=policy.TRIAL_BUDGET,
@@ -143,7 +144,7 @@ def binding(db, run, version, report):
         or not report["snapshot"].get("snapshot")
         or not axis
         or len(axis) != len(set(axis))
-        or axis[-1] != "SPY"
+        or axis[-1] != room_context.get().benchmark
     ):
         raise ValueError("缺少冻结报告、行情快照或证券池，不能登记终检窗口")
     return dict(

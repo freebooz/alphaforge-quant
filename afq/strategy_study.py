@@ -246,7 +246,7 @@ def run(config, path, check):
         peak = max(peak, resources.resident_mb() or 0)
 
     plan = Plan(**config["plan"])
-    d = strategy_data.prepare(jobs.ROOT, plan, check)
+    d = strategy_data.prepare(jobs.data_root(), plan, check)
 
     sample()
     if d.meta["sha256"] != config["sha"] or config["engine"] != VERSION:

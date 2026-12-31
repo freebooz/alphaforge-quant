@@ -1,6 +1,7 @@
 """Separate observed XNYS batches from explicitly historical backfills."""
 
 from __future__ import annotations
+from .rooms import current as room_context
 import io
 import json
 import re
@@ -25,7 +26,7 @@ def decode(payload, day, base):
         raise ValueError("日线批次过大或日期无效")
     try:
         raw = pd.read_csv(
-            io.BytesIO(payload), encoding="utf-8-sig", keep_default_na=False
+            io.BytesIO(payload), encoding="utf-8-sig", keep_default_na=False, dtype={"symbol": str}
         )
         columns = {"date", "symbol", *COLS, "available_at"}
         if set(raw.columns) != set(base.columns) or not columns <= set(raw.columns):
@@ -40,7 +41,7 @@ def decode(payload, day, base):
 
 
 def stream(config):
-    return "XNYS:D1:" + config["source"]
+    return room_context.get().exchange+":D1:" + config["source"]
 
 
 def publish(payload, day, source, *, archive=None):
@@ -68,7 +69,7 @@ def publish(payload, day, source, *, archive=None):
             return dict(day=day, lane=lane, duplicate=True)
         if day <= config["day"]:
             raise ValueError("禁止覆盖已登记交易日")
-        base, _ = reopen(jobs.ROOT, config["snapshot"])
+        base, _ = reopen(jobs.data_root(), config["snapshot"])
         batch = decode(payload, day, base)
         received = utc()
         if pd.Timestamp(received) < batch.available_at.max():
@@ -177,7 +178,7 @@ def inventory(config, day):
 
 def next_batch(config):
     _, _, day = clock(config["day"])
-    root = jobs.ROOT / "inbox"
+    root = jobs.data_root() / "inbox"
     root.mkdir(exist_ok=True)
     path = root / (day + ".csv")
     if path.is_file():
@@ -192,7 +193,7 @@ def next_batch(config):
     if not row:
         return None
     raw = row["payload"].encode("utf-8")
-    base, _ = reopen(jobs.ROOT, config["snapshot"])
+    base, _ = reopen(jobs.data_root(), config["snapshot"])
     batch = decode(raw, day, base)
     feed = {
         k: row[k] for k in ("day", "received", "sha256", "source", "lane", "stream_id")
@@ -201,7 +202,7 @@ def next_batch(config):
     if row["proof"] is not None:
         feed["archive"] = json.loads(row["proof"])
     # Content-addressed inputs make a restarted append deterministic.
-    target = jobs.ROOT / "daily" / feed["parent"] / (feed["sha256"] + ".parquet")
+    target = jobs.data_root() / "daily" / feed["parent"] / (feed["sha256"] + ".parquet")
     assembled = pd.concat([base, batch], ignore_index=True)
     if not target.exists():
         atomic(target, assembled.to_parquet(index=False))
@@ -211,7 +212,7 @@ def next_batch(config):
         )
     except AssertionError as exc:
         raise ValueError("缓存日线与登记数据不一致") from exc
-    _, meta = snapshot(jobs.ROOT, target, True, feed=feed)
+    _, meta = snapshot(jobs.data_root(), target, True, feed=feed)
     return meta
 
 

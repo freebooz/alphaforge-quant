@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import {computed,ref,shallowRef,onMounted,onUnmounted,watch} from 'vue'
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
+import {computed,nextTick,ref,shallowRef,onMounted,onUnmounted,watch} from 'vue'
 import {groups, type Api} from './research'
+import Icon from './Icon.vue'
+import Drawer from './Drawer.vue'
 import Grid from './ProfitTable.vue'
 import AssetInventory from './AssetInventory.vue'
 import DataTrend from './DataTrend.vue'
 import './data-center.css'
+import './access-board.css'
 
 import {issueText,sections,tabName} from './dataNav'
 const props=defineProps<{api:Api;openEvents:(signal:AbortSignal)=>Promise<Response>;refreshKey?:number}>()
@@ -54,23 +59,44 @@ const gapTypes=[
 ]
 const overall=computed(()=>state.value?.windows.at(-1))
 const horizon=ref(''),assetKind=ref(''),source=ref(''),clock=ref(Date.now())
-const eastern=computed(()=>new Date(clock.value).toLocaleTimeString('zh-CN',{timeZone:'America/New_York',hour12:false}))
+const eastern=computed(()=>new Date(clock.value).toLocaleTimeString('zh-CN',{timeZone:marketInfo.zone,hour12:false}))
 const localTime=computed(()=>new Date(clock.value).toLocaleTimeString('zh-CN',{hour12:false}))
 const yearRow=(years:number)=>state.value?.windows.find(r=>r.years===years)
 const historyRows=computed(()=>state.value?.windows.filter(r=>!horizon.value||r.period===horizon.value)||[])
 const partitionRows=computed(()=>state.value?.partitions?.filter(r=>(!assetKind.value||r.kind===assetKind.value)&&(!source.value||r.provider===source.value))||[])
 const grant=(name:string)=>state.value?.providers.find(p=>p.provider===name)
-const active=ref(''),pool=ref('归档代码')
+const active=ref('kpi'),pool=ref('归档代码')
 const poolView=computed(()=>state.value?.stock.pools.find((p:RecordRow)=>p.name===pool.value))
-function jump(id:string){
- active.value=id
+const tabs={...sections['data-center'],inventory:'资产盘点'}
+const detailTabs:Record<string,string>={assets:'inventory',quality:'uses',flow:'kpi',live:'kpi'}
+async function openDetail(id:string){
+ active.value=detailTabs[id]??id
+ await nextTick()
  const el=document.getElementById('dc-'+id)
  el?.focus({preventScroll:true})
- el?.scrollIntoView({behavior:'instant',block:'start'})
+ el?.scrollIntoView({block:'nearest'})
+}
+function moveTab(event:KeyboardEvent){
+ const keys=Object.keys(tabs)
+ const i=keys.indexOf(active.value)
+ const target=({ArrowLeft:(i+keys.length-1)%keys.length,ArrowRight:(i+1)%keys.length,Home:0,End:keys.length-1} as Record<string,number>)[event.key]
+ if(target===undefined)return
+ event.preventDefault()
+ active.value=keys[target]
+ document.getElementById('tab-'+active.value)?.focus()
 }
 const primaryNames:Record<string,string>={
  covered:'有效覆盖证券',valid:'有效数据总量',rate:'实时采集速度',fresh:'实时行情状态',
  complete:'历史数据完整率',score:'数据质量评分',readiness:'业务数据可用率',issues:'待处理异常'
+}
+const selectedUse=ref('')
+const detailUse=computed(()=>state.value?.uses.find(u=>u.key===selectedUse.value))
+const symbols:Record<string,string>={factor:'flask',training:'layers',backtest:'clock',validation:'shield',paper:'wallet',risk:'shield',covered:'layers',valid:'data',rate:'bolt',fresh:'signal',complete:'data',score:'check',readiness:'grid',issues:'info',added:'file',lag:'signal',last_day:'calendar',success:'check'}
+const scoreText=(v?:number|null)=>v==null?'—':Number(v).toFixed(2)
+function difference(u:RecordRow){
+ if(u.score==null||u.minimum==null)return '—'
+ const d=u.score-u.minimum
+ return (d>0?'+':'')+scoreText(d)
 }
 const primaryKpis=Object.keys(primaryNames)
 const supplemental=['added','lag','last_day','success']
@@ -230,24 +256,24 @@ onUnmounted(()=>{
 <template>
 <div class="module-center dc" data-testid="data-dashboard">
  <header class="dc-head">
-  <div><h1>数据管理中心</h1><small>美股 · 研究与模拟　{{state?.feed.regular?'正常交易时段':state?'非正常交易时段':'市场时段待核验'}}</small></div>
+  <div><h1>数据管理中心</h1><small>{{marketInfo.label}} · 研究与模拟　{{state?.feed.regular?'正常交易时段':state?'非正常交易时段':'市场时段待核验'}}</small></div>
   <div class="dc-tools">
    <span v-if="state" class="dc-pill" :class="{positive:state.enabled&&!error}">{{error?'状态过期':state.enabled?'采集已启用':state.configured?'调度受限':'采集已暂停'}}</span>
    <small>{{activity.status.value==='已连接'?'共享事件推送':push?'行情事件推送':'备用轮询'}} · {{time(state?.as_of)}}</small>
    <button class="plain" :disabled="busy" @click="sync">{{busy?'更新中…':'刷新'}}</button>
+   <a class="dc-browse" href="#/browser">浏览数据 ›</a>
   </div>
  </header>
- <nav class="db-tabs" aria-label="总览明细">
-  <button v-for="(title,key) in sections['data-center']" class="dc-tab" :key="key"
-    :aria-current="(active||'kpi')===key?'location':undefined" :title="title" @click="jump(String(key))">{{tabName(title)}}</button>
-  <button class="dc-tab" :aria-current="active==='inventory'?'location':undefined" @click="jump('inventory')">资产盘点</button>
-  <a class="primary" href="#/browser">浏览数据 ›</a>
+ <nav class="db-tabs" role="tablist" aria-label="总览明细" @keydown="moveTab">
+  <button v-for="(title,key) in tabs" :key="key" class="dc-tab" role="tab" :id="'tab-'+key"
+    :aria-controls="'panel-'+key" :aria-selected="active===key" :tabindex="active===key?0:-1"
+    :title="title" @click="active=String(key)">{{tabName(title)}}</button>
  </nav>
  <p v-if="error" class="alert" role="alert">{{error}}</p>
  <div v-if="!state&&!error" class="card" role="status">正在读取采集、行情和准入状态…</div>
  <template v-if="state">
   <div class="dc-tools dc-strip">
-   <span>纽约 {{eastern}} · 本地 {{localTime}}</span><span>自动采集 {{state.configured?'已配置启用':'已关闭'}}</span>
+   <span>{{marketInfo.time}} {{eastern}} · 本地 {{localTime}}</span><span>自动采集 {{state.configured?'已配置启用':'已关闭'}}</span>
    <span>调度 {{state.scheduled?'允许':'受限'}}</span>
    <span>{{error?'数据过期':state.tasks.leased?'采集中 · '+state.tasks.leased+' 个有效租约':!state.enabled?'未调度':state.tasks.states.running?'任务租约异常':state.tasks.states.quota?'等待额度 · 无活动租约':'等待任务 · 无活动租约'}}</span>
    <span>{{state.feed.feed}} · {{error?'过期':state.feed.status}}</span>
@@ -255,25 +281,60 @@ onUnmounted(()=>{
    <span>质量 {{state.quality?.grade||'待核验'}} · {{state.incidents.level||'未发现分级异常'}}</span>
    <span>有效行情 {{time(state.feed.last_valid)}} · 入库 {{time(state.last_commit)}}</span>
   </div>
-  <div class="dc-gates" aria-label="业务准入">
-   <button v-for="u in state.uses" :key="u.key" class="dc-gate" :title="u.reasons.join(' · ')||'已满足当前数据要求'" @click="jump('uses')">
-    <span>{{label(u.key)}} <strong :data-state="error?'待核验':u.status">{{error?'已过期':u.status}}</strong></span>
-    <small>评分 <b>{{pair(u.score,u.minimum)}}</b></small>
-    <small><span>需求 {{pair(u.ok,u.required)}}</span><span>否决 {{fmt(u.veto_count)}}</span></small>
-   </button>
-  </div>
   <div role="status" aria-live="polite" v-if="notice" class="dc-notice">
-   <button class="link" @click="jump('issues')">{{notice}}　查看变化 ›</button><button class="plain" aria-label="关闭通知" title="关闭通知" @click="notice=''">×</button>
+   <button class="link" @click="openDetail('issues')">{{notice}}　查看变化 ›</button><button class="plain" aria-label="关闭通知" title="关闭通知" @click="notice=''">×</button>
   </div>
-  <div class="dc-cards" id="dc-kpi" tabindex="-1">
-   <button v-for="c in cards" :key="c.key" class="dc-metric" :data-tier="primaryKpis.includes(c.key)?1:2" :data-kpi="c.key" :title="c.title" :data-emphasis="emphasis(c.key)" :class="{warning:c.warn,current:active===c.target}" :aria-label="c.name+' '+c.value+'，查看明细'" @click="jump(c.target)">
-    <span class="dc-title">{{c.name}} <small>{{primaryKpis.includes(c.key)?'':'补充 · '}}{{c.status}}</small></span>
-    <strong>{{c.value}}</strong><small>{{c.hint}}</small>
-    <small class="dc-stamp">{{c.stamp}} · 本地</small>
+  <div v-show="active==='kpi'" role="tabpanel" class="dc-panel" id="panel-kpi" aria-labelledby="tab-kpi">
+  <div class="access-board" id="dc-kpi" tabindex="-1">
+   <div class="dc-gates" aria-label="业务准入">
+    <button v-for="u in state.uses" :key="u.key" class="dc-gate" :title="u.reasons.join(' · ')||u.status" @click="selectedUse=u.key">
+     <span><b><Icon :name="symbols[u.key]"/>{{label(u.key)}}</b></span>
+     <strong :data-state="error?'待核验':u.status"><Icon :name="error?'clock':u.status==='禁止使用'?'lock':u.status==='可用'?'check':'clock'"/>{{error?'已过期':u.status}}</strong>
+     <small>评分 <b>{{scoreText(u.score)}} / {{fmt(u.minimum)}}</b></small>
+     <small><span>需求 {{pair(u.ok,u.required)}}</span><span>否决 {{fmt(u.veto_count)}}</span></small>
+    </button>
+   </div>
+   <section class="card access-table">
+    <header><h2><Icon name="bars"/>业务准入评分与门槛对比表（{{state.uses.length}} 行）</h2><button class="link" @click="openDetail('uses')">完整要求 ›</button></header>
+    <div class="scroll" tabindex="0" role="region" aria-label="准入评分对比">
+     <table><thead><tr><th v-for="h in ['#','业务模块','准入评分','评分门槛','评分差值','准入结果','完整性要求','当前完整性','门槛对比','数据需求','当前进度','否决项']" :key="h">{{h}}</th></tr></thead>
+      <tbody><tr v-for="(u,i) in state.uses" :key="u.key" @click="selectedUse=u.key">
+       <td>{{i+1}}</td><td><button class="link"><Icon :name="symbols[u.key]"/>{{label(u.key)}}</button></td>
+       <td><b>{{scoreText(u.score)}}</b></td><td>{{u.minimum==null?'—':'≥ '+scoreText(u.minimum)}}</td><td>{{difference(u)}}</td>
+       <td :data-state="error?'待核验':u.status">{{error?'已过期':u.status}}</td>
+       <td>—</td><td>—</td><td>待核验</td><td>{{pair(u.ok,u.required)}}</td><td>{{pct(ratio(u.ok,u.required))}}</td><td>{{fmt(u.veto_count)}}</td>
+      </tr></tbody>
+     </table>
+    </div>
+    <small>逐用途完整性门槛与实测值未提供，门槛对比待核验。<a href="#/quality?tab=uses">按用途核验 ›</a></small>
+   </section>
+   <Drawer v-if="detailUse" :title="label(detailUse.key)+' · 准入详情'" @close="selectedUse=''">
+    <h3>{{error?'已过期':detailUse.status}} · 评分 {{scoreText(detailUse.score)}} / {{fmt(detailUse.minimum)}}</h3>
+    <p>需求 {{pair(detailUse.ok,detailUse.required)}} · 否决 {{fmt(detailUse.veto_count)}} · 最近核验 {{time(detailUse.checked_at)}}</p>
+    <ul><li v-for="reason in detailUse.reasons" :key="reason">{{reason}}</li></ul>
+    <a class="link" href="#/quality?tab=uses">查看业务准入 ›</a>
+   </Drawer>
+  <div v-for="(group,index) in [cards.slice(0,4),cards.slice(4,8),cards.slice(8)]" :key="index" class="dc-cards" :class="['access-core','access-side','access-extra'][index]">
+   <button v-for="c in group" :key="c.key" class="dc-metric" :data-tier="primaryKpis.includes(c.key)?1:2" :data-kpi="c.key" :title="[c.title,c.hint,c.stamp,delta(c.key)].join(' · ')" :data-emphasis="emphasis(c.key)" :class="{warning:c.warn,current:active===c.target}" :aria-label="c.name+' '+c.value+'，查看明细'" @click="openDetail(c.target)">
+    <span class="dc-title">{{c.name}}<Icon :name="symbols[c.key]"/> <small>{{primaryKpis.includes(c.key)?'':'补充 · '}}{{c.status}}</small></span>
+    <strong>{{c.value}}</strong><small class="access-hint">{{c.hint}}</small>
+    <span v-if="c.key==='complete'" class="history-bars">
+     <span v-for="y in [5,10,50]" :key="y">{{y}} 年 <progress v-if="yearRow(y)?.expected && yearRow(y)?.observed!=null" :value="yearRow(y)?.observed" :max="yearRow(y)?.expected"/>{{pct(ratio(yearRow(y)?.observed,yearRow(y)?.expected))}}</span>
+    </span>
+    <svg v-if="c.key==='score' && state.metrics.score.value!=null" class="dial" viewBox="0 0 110 62" aria-hidden="true">
+     <path d="M6 55a49 49 0 0 1 98 0" pathLength="100"/>
+     <path d="M6 55a49 49 0 0 1 98 0" pathLength="100" :stroke-dasharray="state.metrics.score.value+' 100'"/>
+     <path d="M55 55H15" :transform="'rotate('+state.metrics.score.value*1.8+' 55 55)'"/>
+    </svg>
+    <span class="cover-ring" v-if="c.key==='covered'&&state.stock.target&&state.stock.covered!=null" :style="{'--coverage':pct(ratio(state.stock.covered,state.stock.target))}">{{pct(ratio(state.stock.covered,state.stock.target))}}</span>
+    <progress v-if="c.key==='valid'&&state.total&&state.valid!=null" :max="state.total" :value="state.valid"/>
+
+    <span class="access-meta"><small class="dc-stamp">{{c.stamp}} · 本地</small>
     <span class="dc-delta" :title="'与前一分钟采样对比 · '+c.title">{{delta(c.key)}}
      <svg viewBox="0 0 88 24" aria-hidden="true" v-if="line(c.key)"><path :d="line(c.key)" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
-    </span>
+    </span></span>
    </button>
+  </div>
   </div>
   <div class="dc-split">
    <section class="card" id="dc-flow" tabindex="-1">
@@ -312,22 +373,14 @@ onUnmounted(()=>{
    <Grid :headers="['代码','名称','监控原因','来源','计划','发送','确认','60 秒接收','质量与原因','模拟数据准入','成交价','买一','卖一','成交时间','报价时间','接收时间','提交时间','年龄','接收延迟','入库延迟']"
     :rows="(state.feed.symbols||[]).map((r:RecordRow)=>[r.symbol,r.name||'待核验',names(r.reasons),state!.feed.feed,...[r.planned,r.sent,r.confirmed,r.received].map(v=>v==null?'待核验':v?'是':'否'),error?'已过期':r.status,error?'已过期':r.valid?state!.uses.find(u=>u.key==='paper')?.status:'未满足',r.trade,r.bid,r.ask,time(r.t),time(r.q),time(r.received_at),time(r.committed),ms(r.age_ms),ms(r.delay),ms(r.write_ms)])"/>
   </section>
-  <AssetInventory :api="api"/>
-  <section class="card" id="dc-partitions" tabindex="-1">
-   <header><h2>数据资产分类 · 最新分区</h2>
-    <label>来源　<select v-model="source"><option value="">全部来源</option><option v-for="v in new Set(state.partitions.map(r=>r.provider).filter(Boolean))" :key="v">{{v}}</option></select></label>
-    <label>类别　<select v-model="assetKind"><option value="">全部类别</option><option v-for="v in new Set(state.partitions.map(r=>r.kind))" :key="v">{{v}}</option></select></label>
-   </header>
-   <small>各来源及采集流分别列出，跨源重叠不合并。新增与修订按 UTC 今日批次，缺少行级证据的批次单列。实际文件占用见资产盘点。</small>
-   <Grid :headers="['数据类型','采集流','来源','核验','采集授权','证券数','总记录','有效记录','完整率','新增','修订','重复','拒绝','计量 / 批次','起始','截至','最近入库','分区版本']"
-    :rows="partitionRows.map(r=>[r.kind,r.stream,r.provider,r.status,grant(r.provider)?.authorized?'获准':'待核验',fmt(r.securities),fmt(r.total),fmt(r.valid),pct(ratio(r.valid,r.expected)),fmt(r.added),fmt(r.revised),fmt(r.duplicates),fmt(r.rejected),pair(r.measured,r.batches),r.first,r.last,time(r.updated),r.part_id])"/>
-  </section>
+  </div>
+  <div v-show="active==='history'" role="tabpanel" class="dc-panel" id="panel-history" aria-labelledby="tab-history">
   <section class="card" id="dc-history" tabindex="-1">
    <header><h2>历史数据覆盖矩阵</h2><a href="#/quality?tab=gaps">缺失区间 ›</a><strong>最新完整交易日　{{overall?.last_complete||'待核验'}}</strong></header>
    <small>历史指数当日成分 · 已结束的交易日 · 覆盖率按已知应有记录计算，未知天数单列</small>
    <div class="dc-tools">
     <label>区间　<select v-model="horizon"><option value="">全部区间</option><option v-for="r in state.windows" :key="r.period">{{r.period}}</option></select></label>
-    <small>美股 · 历史指数成分 · {{state.archive?.archive||'归档版本待核验'}} · 其他证券池见下方资产统计</small>
+    <small>{{marketInfo.label}} · 历史指数成分 · {{state.archive?.archive||'归档版本待核验'}} · 其他证券池见下方资产统计</small>
    </div>
    <Grid :headers="['回溯区间','应有交易日','覆盖交易日','实际 / 应有记录','记录覆盖率','有效价格率','完整 OHLCV 率','完整交易日率','缺失或不完整','未知天数','缺失证券','缺失区间','最长连续缺失','最近完整日','应完成日','滞后交易日']"
     :rows="historyRows.map(r=>[r.period,fmt(r.days),fmt(r.observed_days),r.expected?pair(r.records,r.expected):'待核验',pct(ratio(r.records,r.expected)),pct(ratio(r.priced,r.expected)),pct(ratio(r.observed,r.expected)),pct(ratio(r.complete,r.days)),r.expected?fmt(r.expected-r.observed):'—',fmt(r.unknown_days),r.missing_securities??'待核验',fmt(r.gap_intervals),fmt(r.longest_gap),r.latest||'—',r.due,fmt(r.lag)])"/>
@@ -339,21 +392,19 @@ onUnmounted(()=>{
    </details>
    <small v-if="!state.windows.length">等待归档版本与历史覆盖摘要核验。数据未通过时不推算覆盖率。</small>
   </section>
-  <div class="dc-split">
-   <section id="dc-assets" class="card" tabindex="-1">
-    <header><h2>证券与数据资产</h2><a href="#/market">市场与证券 ›</a></header>
-    <p>当前名录 {{fmt(state.stock.listed)}}　其中 ETF {{fmt(state.stock.etfs)}}　归档代码 {{fmt(state.stock.target)}}</p>
-    <p v-if="state.stock.browse?.error" role="alert">{{state.stock.browse.error}}</p>
-    <template v-else-if="state.stock.browse">
-     <p>美股历史浏览库　<strong>{{fmt(state.stock.browse.instruments)}}</strong> 个代码 · {{fmt(state.stock.browse.rows)}} 条日线</p>
-     <small>截至 {{state.stock.browse.last}}。仅供查询，与研究归档重叠，未合并计数。</small>
-    </template>
-    <label v-if="state.stock.pools.length">证券池　<select v-model="pool"><option v-for="p in state.stock.pools" :key="p.name">{{p.name}}</option></select></label>
-    <p v-if="poolView">有完整日线的代码 {{pair(poolView.covered,poolView.target)}}　未匹配 {{fmt(poolView.unknown)}}　区间完整率 {{pct(ratio(poolView.full,poolView.expected))}}</p>
-    <small>按代码在归档首尾观测区间统计，跨期身份和授权另行核验。</small>
-    <p>公司行为 {{fmt(state.archive?.actions)}}　非常规拆股 {{fmt(state.archive?.unusual)}}　缺口 {{fmt(state.archive?.gaps)}} 段</p>
-    <a href="#/quality?tab=gaps">定位缺失区间 ›</a>
-   </section>
+  </div>
+  <div v-show="active==='uses'" role="tabpanel" class="dc-panel" id="panel-uses" aria-labelledby="tab-uses">
+  <section id="dc-uses" class="card" tabindex="-1">
+   <header><h2>业务准入与数据需求</h2><a href="#/quality?tab=uses">按用途核验 ›</a><strong>{{pct(state.readiness)}}</strong></header>
+   <Grid :headers="['业务用途','数据准入','评分','门槛','满足 / 已登记','否决项','受限原因','最近核验','数据版本','恢复条件']" :rows="state.uses.map(u=>[label(u.key),error?'已过期':u.status,fmt(u.score),u.minimum,u.required?pair(u.ok,u.required):'待核验',u.veto_count,u.reasons.join('、')||'—',time(u.checked_at),u.part_id||'待核验',u.status==='可用'?'持续满足门槛':(['risk','paper'].includes(u.key)?'确认订阅、行情有效且用途复验通过':'消除阻塞、授权及版本复验通过')])"/>
+   <details v-if="state.supply">
+    <summary>来源授权与恢复条件 · {{state.supply.repair_sources.length}} 个可补采来源</summary>
+    <p>历史归档需同时满足 local 和 yahoo 的用途授权。自动下载{{state.supply.archive_download?'已就绪':'受限'}}。补采来源 {{state.supply.repair_sources.join('、')||'暂无'}}，补采结果须完成身份核对和独立复验。</p>
+    <p>实时订阅 · {{state.supply.push_blockers.join('、')||state.feed.status}}。行情接收与模拟、风控用途分别核验。</p>
+    <Grid :headers="['来源','用途依据','缺少的权限','有效期','自动采集']" :rows="state.supply.sources.map(s=>[s.provider,s.registered?'已登记':'待核验',s.missing.map((k:string)=>({local:'本地使用',retention:'留存',free:'免费采集',automated:'自动采集'}[k]||label(k))).join('、')||'无',s.expires?time(s.expires):'—',s.connected_source?'已配置':'未启用'])"/>
+   </details>
+   <small>统计已核验的归档或实时分区及登记需求。缺证用途单列。此处只评估数据条件，模拟账户授权另行核对。</small>
+  </section>
    <section class="card" id="dc-quality" tabindex="-1">
     <header><h2>数据质量 · 历史回测</h2><a href="#/quality">时序数据治理 ›</a></header>
     <div class="dc-scores">
@@ -366,23 +417,13 @@ onUnmounted(()=>{
     <p v-if="state.quality?.veto.length" class="alert">否决项 · {{names(state.quality.veto)}}</p>
     <small>归档评分 · 最新分区检查覆盖 {{pct(ratio(state.checked,state.total))}} · {{time(state.assessed)}}</small>
    </section>
-  </div>
   <section class="card">
    <header><h2>质量核验明细</h2><small>最新分区证据 · 缺少检查记录时保留空值</small></header>
    <Grid :headers="['数据流','状态','时点泄漏','污染','身份冲突','跨源冲突','复权异常','非常规拆股','公司行动异常','价格错误','成交量异常','重复','拒绝','缺口','起始','截至','分区版本']"
     :rows="state.partitions.map(r=>[r.stream,r.status,...['leakage','contaminated','identity_conflict','unresolved_conflicts','invalid_adjustment','unusual','invalid_actions','invalid_price','invalid_volume','duplicates','rejected','gaps'].map(k=>fmt(r.checks?.[k])),r.first,r.last,r.part_id])"/>
   </section>
-  <section id="dc-uses" class="card" tabindex="-1">
-   <header><h2>业务准入与数据需求</h2><a href="#/quality?tab=uses">按用途核验 ›</a><strong>{{pct(state.readiness)}}</strong></header>
-   <Grid :headers="['业务用途','数据准入','评分','门槛','满足 / 已登记','否决项','受限原因','最近核验','数据版本','恢复条件']" :rows="state.uses.map(u=>[label(u.key),error?'已过期':u.status,fmt(u.score),u.minimum,u.required?pair(u.ok,u.required):'待核验',u.veto_count,u.reasons.join('、')||'—',time(u.checked_at),u.part_id||'待核验',u.status==='可用'?'持续满足门槛':(['risk','paper'].includes(u.key)?'确认订阅、行情有效且用途复验通过':'消除阻塞、授权及版本复验通过')])"/>
-   <details v-if="state.supply">
-    <summary>来源授权与恢复条件 · {{state.supply.repair_sources.length}} 个可补采来源</summary>
-    <p>历史归档需同时满足 local 和 yahoo 的用途授权。自动下载{{state.supply.archive_download?'已就绪':'受限'}}。补采来源 {{state.supply.repair_sources.join('、')||'暂无'}}，补采结果须完成身份核对和独立复验。</p>
-    <p>实时订阅 · {{state.supply.push_blockers.join('、')||state.feed.status}}。行情接收与模拟、风控用途分别核验。</p>
-    <Grid :headers="['来源','用途依据','缺少的权限','有效期','自动采集']" :rows="state.supply.sources.map(s=>[s.provider,s.registered?'已登记':'待核验',s.missing.map((k:string)=>({local:'本地使用',retention:'留存',free:'免费采集',automated:'自动采集'}[k]||label(k))).join('、')||'无',s.expires?time(s.expires):'—',s.connected_source?'已配置':'未启用'])"/>
-   </details>
-   <small>统计已核验的归档或实时分区及登记需求。缺证用途单列。此处只评估数据条件，模拟账户授权另行核对。</small>
-  </section>
+  </div>
+  <div v-show="active==='volume'" role="tabpanel" class="dc-panel" id="panel-volume" aria-labelledby="tab-volume">
   <section class="card" id="dc-volume" tabindex="-1">
    <header><h2>数据入库与采集任务</h2><a href="#/sources?tab=parts">最新入库 ›</a><a href="#/sources?tab=quota">调度与额度 ›</a></header>
    <Grid :headers="['今日 UTC','已计量新增','修订','重复','拒绝','已计量 / 批次','已核验有效量','最新分区总量']"
@@ -406,6 +447,8 @@ onUnmounted(()=>{
    <Grid :headers="['来源','接入','运行','今日 HTTP','分钟 HTTP','HTTP 成功率','响应 P95','HTTP 限流','超时','连续失败','最近成功响应','分钟预留 / 上限','分钟使用率','今日预留 / 上限','日使用率','本地日剩余','供应商余额','任务成功 / 尝试','任务 P95','最近任务成功','数据类型','用途授权','有效期','免费许可','可补采']"
     :rows="state.providers.map(p=>[p.provider,p.ready?'已配置':p.authorized?'待配置':'授权受限',p.consecutive?'请求异常':p.requests?'已响应':p.tasks?'有任务记录':'待核验',fmt(p.requests),fmt(p.minute_requests),pct(p.http_success),ms(p.http_latency?.[1]),fmt(p.http_throttled),fmt(p.http_timeouts),fmt(p.consecutive),time(p.last_http_ok),pair(p.current,p.minute),pct(p.minute_ratio),pair(p.used,p.limit),pct(p.daily_ratio),fmt(p.remaining),p.vendor_remaining??'未知',pair(p.ok,p.tasks),ms(p.p95),time(p.last_ok),names(p.assets||[]),names(p.permissions||[]),time(p.expires),p.free?'已登记':'未确认',state!.supply?.repair_sources.includes(p.provider)?'是':'—'])"/>
   </section>
+  </div>
+  <div v-show="active==='issues'" role="tabpanel" class="dc-panel" id="panel-issues" aria-labelledby="tab-issues">
   <section class="card" id="dc-issues" tabindex="-1">
    <header><h2>异常与自动修复</h2><a href="#/quality?tab=repair">修复记录 ›</a><a href="#/sources?tab=tasks">查看阻塞任务 ›</a></header>
    <div class="dc-tools"><span>今日新增 {{fmt(state.incidents.new)}} 项</span><span>正在补采 {{fmt(state.incidents.repairing)}} 项</span><span>阻塞任务 {{fmt(state.tasks.blocked)}} 项</span><span v-if="state.feed.alert">行情告警 · {{state.feed.status}}</span></div>
@@ -423,6 +466,32 @@ onUnmounted(()=>{
     <Grid :headers="['发生时间','核验事件','用途','目标','冲突数']" :rows="state.incidents.notices.map((r:RecordRow)=>[time(r.stamp),label(r.kind),label(r.consumer)||'—',r.target,fmt(r.conflicts)])"/>
    </details>
   </section>
+  </div>
+  <div v-show="active==='inventory'" role="tabpanel" class="dc-panel" id="panel-inventory" aria-labelledby="tab-inventory">
+   <section id="dc-assets" class="card" tabindex="-1">
+    <header><h2>证券与数据资产</h2><a href="#/market">市场与证券 ›</a></header>
+    <p>当前名录 {{fmt(state.stock.listed)}}　其中 ETF {{fmt(state.stock.etfs)}}　归档代码 {{fmt(state.stock.target)}}</p>
+    <p v-if="marketInfo.code==='US'&&state.stock.browse?.error" role="alert">{{state.stock.browse.error}}</p>
+    <template v-else-if="marketInfo.code==='US'&&state.stock.browse">
+     <p>美股历史浏览库　<strong>{{fmt(state.stock.browse.instruments)}}</strong> 个代码 · {{fmt(state.stock.browse.rows)}} 条日线</p>
+     <small>截至 {{state.stock.browse.last}}。仅供查询，与研究归档重叠，未合并计数。</small>
+    </template>
+    <label v-if="state.stock.pools.length">证券池　<select v-model="pool"><option v-for="p in state.stock.pools" :key="p.name">{{p.name}}</option></select></label>
+    <p v-if="poolView">有完整日线的代码 {{pair(poolView.covered,poolView.target)}}　未匹配 {{fmt(poolView.unknown)}}　区间完整率 {{pct(ratio(poolView.full,poolView.expected))}}</p>
+    <small>按代码在归档首尾观测区间统计，跨期身份和授权另行核验。</small>
+    <p>公司行为 {{fmt(state.archive?.actions)}}　非常规拆股 {{fmt(state.archive?.unusual)}}　缺口 {{fmt(state.archive?.gaps)}} 段</p>
+    <a href="#/quality?tab=gaps">定位缺失区间 ›</a>
+   </section>
+  <section class="card" id="dc-partitions" tabindex="-1">
+   <header><h2>数据资产分类 · 最新分区</h2>
+    <label>来源　<select v-model="source"><option value="">全部来源</option><option v-for="v in new Set(state.partitions.map(r=>r.provider).filter(Boolean))" :key="v">{{v}}</option></select></label>
+    <label>类别　<select v-model="assetKind"><option value="">全部类别</option><option v-for="v in new Set(state.partitions.map(r=>r.kind))" :key="v">{{v}}</option></select></label>
+   </header>
+   <small>各来源及采集流分别列出，跨源重叠不合并。新增与修订按 UTC 今日批次，缺少行级证据的批次单列。实际文件占用见资产盘点。</small>
+   <Grid :headers="['数据类型','采集流','来源','核验','采集授权','证券数','总记录','有效记录','完整率','新增','修订','重复','拒绝','计量 / 批次','起始','截至','最近入库','分区版本']"
+    :rows="partitionRows.map(r=>[r.kind,r.stream,r.provider,r.status,grant(r.provider)?.authorized?'获准':'待核验',fmt(r.securities),fmt(r.total),fmt(r.valid),pct(ratio(r.valid,r.expected)),fmt(r.added),fmt(r.revised),fmt(r.duplicates),fmt(r.rejected),pair(r.measured,r.batches),r.first,r.last,time(r.updated),r.part_id])"/>
+  </section>
+  </div>
  </template>
  <nav class="module-grid" aria-label="数据工作区"><a v-for="[id,name] in pages" :key="id" :href="'#/'+id">{{name}}　›</a></nav>
 </div>

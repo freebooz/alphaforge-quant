@@ -143,7 +143,7 @@ def status():
 def start(snapshot_id, source, epochs, every, annual_cost_usd=None, network=None):
     if os.getenv("AFQ_MODE", "paper") != "paper":
         raise ValueError("自动运行只支持本地模拟环境")
-    bars, meta = reopen(jobs.ROOT, snapshot_id)
+    bars, meta = reopen(jobs.data_root(), snapshot_id)
     data = validate(bars)
     axis = symbol_axis(data.symbol.unique())
     last = str(data.date.max().date())
@@ -265,7 +265,7 @@ def schedule(cfg, owner, reasons):
     key = f"auto-{VERSION}-{cfg['snapshot']}-{cfg['epochs']}-{cfg['attempt']}"
     if cfg.get("network"):
         key += "-" + cfg["network"]
-    local = jobs.ROOT / "snapshots" / cfg["snapshot"] / "bars.parquet"
+    local = jobs.data_root() / "snapshots" / cfg["snapshot"] / "bars.parquet"
     parent = cfg["challenger"] or cfg["run"]
     previous = parent
     proposal = None
@@ -277,11 +277,12 @@ def schedule(cfg, owner, reasons):
     if parent:
         from .registry import get
         from .learning import recipe
+        from .cn_snapshot import settings
 
         if (
             get(parent)["state"] == "quarantined"
             or jobs.sealed_report(parent)["protocol"]["version"] != VERSION
-            or jobs.sealed_report(parent)["protocol"].get("learning") != recipe(window=window,network=cfg.get("network"))
+            or jobs.sealed_report(parent)["protocol"].get("learning") != recipe(window=window,network=cfg.get("network"),**settings())
         ):
             parent = None
     with jobs.connect() as db:
@@ -479,14 +480,20 @@ async def serve(stop):
     while not stop.is_set():
         try:
             await asyncio.to_thread(tick)
+            from . import rooms
+            await asyncio.to_thread(rooms.each, tick)
             from .research_flow import sync
             await asyncio.to_thread(sync)
+            from . import rooms
+            await asyncio.to_thread(rooms.each, sync)
         except Exception:
             LOG.exception("automation unavailable")
         try:
             from .business_events import record
             if os.getenv("AFQ_MODE", "paper") == "paper":
                 await asyncio.to_thread(record)
+                from . import rooms
+                await asyncio.to_thread(rooms.each, record)
         except Exception:
             LOG.exception("business event observation failed")
         try:

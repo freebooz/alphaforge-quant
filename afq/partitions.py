@@ -15,7 +15,7 @@ import pandas as pd
 from . import jobs
 from .data import atomic, digest, utc
 
-MARKETS = {"XNYS": ("XNYS", "USD"), "XSHG": ("XSHG", "CNY"), "XSHE": ("XSHG", "CNY")}
+MARKETS = {"XHKG": ("XHKG", "HKD"), "XNYS": ("XNYS", "USD"), "XSHG": ("XSHG", "CNY"), "XSHE": ("XSHG", "CNY")}
 FIELDS = {
     "symbol",
     "date",
@@ -60,7 +60,7 @@ def normalize(market, day, raw, received):
     )
     if set(data.columns) != FIELDS or not len(data) or not data.date.eq(day).all():
         raise ValueError("请核对日线字段与分区日期")
-    pattern = r"[A-Z][A-Z0-9.-]{0,11}" if market == "XNYS" else r"[0-9]{6}"
+    pattern = r"[A-Z][A-Z0-9.-]{0,11}" if market == "XNYS" else (r"[0-9]{5}" if market == "XHKG" else r"[0-9]{6}")
     if not data.symbol.str.fullmatch(pattern).all() or data.symbol.duplicated().any():
         raise ValueError("证券代码错误或当日重复")
     if (
@@ -113,7 +113,7 @@ def publish(market, day, source, raw, expected, previous=None):
     stream = f"{market}:D1:{source}"
     sha = digest(raw)
     sid = digest(json.dumps([stream, day, sha]).encode())[:24]
-    folder = jobs.ROOT / "market-data" / sid
+    folder = jobs.data_root() / "market-data" / sid
     buf = io.BytesIO()
     frame.to_parquet(buf, index=False)
     body = buf.getvalue()
@@ -189,7 +189,7 @@ def inspect(snapshot):
         )
     ):
         raise ValueError("分区登记与清单不一致")
-    folder = jobs.ROOT / "market-data" / snapshot
+    folder = jobs.data_root() / "market-data" / snapshot
     body = (folder / "bars.parquet").read_bytes()
     if (
         digest(body) != meta["parquet_sha256"]
@@ -262,7 +262,7 @@ def archive_days(snapshot, start, end):
     """Materialize a bounded, repeatable XNYS view of an existing PIT archive."""
     from .data import reopen
 
-    bars, meta = reopen(jobs.ROOT, snapshot)
+    bars, meta = reopen(jobs.data_root(), snapshot)
     if not meta.get("point_in_time") or not any(
         "archive" in x for x in meta["files"].values()
     ):

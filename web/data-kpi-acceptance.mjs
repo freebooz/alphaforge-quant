@@ -70,27 +70,57 @@ try{
   assert.equal(colors.fresh,colors.readiness)
   assert.equal(colors.complete,'rgb(255, 208, 68)')
   assert.equal(colors.success,'rgb(179, 191, 210)')
+  assert.equal(await page.locator('.access-table tbody tr').count(),6)
   assert.equal(await page.locator('.dc-gate').count(),6)
   assert.equal(await page.locator('.dc .module-grid a').count(),6)
   assert.match(await page.locator('[data-kpi=complete]').innerText(),/53.96%/)
-  for(const [i,id] of ['kpi','history','uses','volume','issues'].entries()){
-   await page.locator('.dc .db-tabs button').nth(i).click()
-   assert.equal(await page.evaluate(()=>document.activeElement.id),'dc-'+id)
+  const tabs=['kpi','history','uses','volume','issues','inventory']
+  const selectTab=async id=>{
+   await page.locator('#tab-'+id).click()
+   assert.deepEqual(await page.locator('.dc-panel:visible').evaluateAll(ns=>ns.map(n=>n.id)),['panel-'+id])
+   assert.equal(await page.locator('#tab-'+id).getAttribute('aria-selected'),'true')
   }
+  for(const id of tabs)await selectTab(id)
+  await page.keyboard.press('Home')
+  await page.locator('#panel-kpi').waitFor()
   for(const card of await page.locator('.dc-metric').all()){
    await card.click()
    assert(await page.evaluate(()=>document.activeElement.id.startsWith('dc-')))
+   await selectTab('kpi')
   }
   for(const range of ['15m','1h','24h','7d','30d']){
    await Promise.all([page.waitForResponse(r=>r.url().endsWith('period='+range)),page.getByLabel('趋势时间范围').selectOption(range)])
    assert(periods.includes(range))
   }
-  for(const item of await page.locator('.dc details summary').all())await item.click()
-  const layout=await page.evaluate(()=>{
-   const cells=[...document.querySelectorAll('.dc th,.dc td')]
-   const wrapped=cells.filter(c=>{const r=document.createRange();r.selectNodeContents(c);return r.getClientRects().length>1})
+  const layout={width,overflow:0,cells:0,wrapped:0}
+  for(const id of tabs){
+  await selectTab(id)
+  for(const item of await page.locator('.dc-panel:visible details summary').all())await item.click()
+  const part=await page.evaluate(()=>{
+   const cells=[...document.querySelectorAll('.dc-panel:not([style*="display: none"]) :is(th,td)')]
+   // Inline icons and buttons contribute separate rectangles on the same line.
+   const wrapped=cells.filter(c=>{
+    const walker=document.createTreeWalker(c,NodeFilter.SHOW_TEXT)
+    const range=document.createRange()
+    let top=-Infinity,bottom=Infinity
+    while(walker.nextNode()){
+     if(!walker.currentNode.textContent.trim())continue
+     range.selectNodeContents(walker.currentNode)
+     for(const rect of range.getClientRects()){
+      if(!rect.width||!rect.height)continue
+      top=Math.max(top,rect.top)
+      bottom=Math.min(bottom,rect.bottom)
+     }
+    }
+    return c.querySelector('br')||top>=bottom
+   })
    return {width:innerWidth,overflow:document.documentElement.scrollWidth-innerWidth,cells:cells.length,wrapped:wrapped.length}
   })
+  layout.cells+=part.cells
+  layout.wrapped+=part.wrapped
+  layout.overflow=Math.max(layout.overflow,part.overflow)
+  }
+  await selectTab('kpi')
   const truncated=await page.locator('.dc-metric strong').evaluateAll(nodes=>nodes.some(n=>n.scrollWidth>n.clientWidth+1))
   assert(!truncated)
   console.log(layout)

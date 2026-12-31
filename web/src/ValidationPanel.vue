@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useMarket } from "./marketContext"
+const marketInfo=useMarket()
 import { term } from "./display"
 import { ref, onMounted, computed } from "vue";
 import {
@@ -269,13 +271,13 @@ onMounted(load);
             <table>
               <thead>
                 <tr>
-                  <th>资金 / USD</th>
+                  <th>资金 / {{marketInfo.currency}}</th>
                   <th>成交量上限</th>
                   <th>价差 / bp</th>
                   <th>冲击 / bp</th>
                   <th>融合收益</th>
                   <th>等权收益</th>
-                  <th>运营费前领先额 / USD</th>
+                  <th>运营费前领先额 / {{marketInfo.currency}}</th>
                   <th>扣费后净增益 / USD</th>
                   <th>容量检查</th>
                 </tr>
@@ -372,7 +374,7 @@ onMounted(load);
     <template v-else-if="evidence && report">
       <h2>历史模拟期末账本</h2>
       <p>
-        现金 {{ money(evidence.cash) }} 美元 ·
+        现金 {{ money(evidence.cash) }} {{marketInfo.currency}} ·
         {{ evidence.ledger_ok ? "账本一致" : "需核对" }}。持续账户另见模拟账户。
       </p>
       <div class="row">

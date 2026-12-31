@@ -72,7 +72,7 @@ def parse(raw, symbol):
 
 def receipt(raw):
     sha = data.digest(raw)
-    path = jobs.ROOT / "raw" / PROVIDER / sha
+    path = jobs.data_root() / "raw" / PROVIDER / sha
     if not path.exists():
         data.atomic(path, raw)
     if data.digest(path.read_bytes()) != sha:
@@ -83,7 +83,7 @@ def receipt(raw):
 def extended(cfg, through, key):
     """At most one metered request per poll, on free-only accounts. Preserve source evidence."""
     start = str(data.sessions(pd.Timestamp(through) - pd.Timedelta(days=3400), through).index[-2200].date())
-    root = jobs.ROOT / "market-history" / through
+    root = jobs.data_root() / "market-history" / through
     for symbol in cfg["axis"]:
         for kind in ("bars", "actions"):
             path = root / f"{symbol}-{kind}.json"
@@ -91,7 +91,7 @@ def extended(cfg, through, key):
                 saved = data.load(path)
                 sha = saved["sha256"]
                 if (not re.fullmatch("[a-f0-9]{64}", sha)
-                        or data.digest((jobs.ROOT / "raw" / PROVIDER / sha).read_bytes()) != sha):
+                        or data.digest((jobs.data_root() / "raw" / PROVIDER / sha).read_bytes()) != sha):
                     raise ValueError("历史凭证无法复核")
                 continue
             balance = json.loads(get("/query/v1/balance", key))

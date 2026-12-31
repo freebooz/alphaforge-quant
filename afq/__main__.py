@@ -59,11 +59,11 @@ def main():
             from .center_rights import archive
             archive("factor", "training", "validation", "backtest")
 
-        args.local = research_inputs(jobs.ROOT, args.universe, args.start)
+        args.local = research_inputs(jobs.data_root(), args.universe, args.start)
     if args.op == "history":
         from .history import history
 
-        info = history(jobs.ROOT, args.as_of, args.offline, args.refresh, args.universe)
+        info = history(jobs.data_root(), args.as_of, args.offline, args.refresh, args.universe)
         print(
             json.dumps(
                 {
@@ -77,7 +77,7 @@ def main():
         return
     if args.op == "check-worker":
         import math
-        stamp = load(jobs.ROOT / "worker.json")["time"]
+        stamp = load(jobs.data_root() / "worker.json")["time"]
         now = time.time()
         if type(stamp) not in (int, float) or not math.isfinite(stamp) or not 0 <= stamp <= now:
             raise RuntimeError("任务心跳时钟异常")
@@ -108,7 +108,7 @@ def main():
 
         print(
             "AFQ ready | live=false |",
-            jobs.ROOT,
+            jobs.data_root(),
             "rust:",
             bool(CORE),
             "torch:",
@@ -127,7 +127,7 @@ def main():
         print(json.dumps(jobs.jobs(), indent=2, ensure_ascii=False))
         return
     if args.op == "collect":
-        _, meta = snapshot(jobs.ROOT, args.local, args.offline)
+        _, meta = snapshot(jobs.data_root(), args.local, args.offline)
         print(json.dumps(meta, indent=2, ensure_ascii=False))
         return
     if args.op == "verify":

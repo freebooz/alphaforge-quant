@@ -11,7 +11,7 @@ import './runtime.css'
 import {useActivity} from './workspaceActivity'
 
 const props=defineProps<{api:Api;page:Page;section:string;role:Workbench['role']}>()
-const emit=defineEmits<{refresh:[];trading:[value:Trading|undefined]}>()
+const emit=defineEmits<{'switch-view':[url:string];refresh:[];trading:[value:Trading|undefined]}>()
 defineExpose({refresh})
 const data=ref<Runtime>(),error=ref(''),offline=ref(false),saving=ref(false),freezing=ref(false)
 const editing=ref<Center>(),selectMode=ref(''),editVersion=ref(0)
@@ -22,7 +22,9 @@ const tabs=[
  ['ai','AI 服务管理'],['dependencies','运行依赖'],['resources','资源监控'],['faults','异常中心'],['records','操作记录']
 ] as const
 const tab=computed(()=>tabs.find(([key])=>key===props.section)?.[0]||'centers')
-function choose(key:string){location.hash=key==='centers'?'#/runtime':'#/runtime?tab='+key}
+function choose(key:string){
+ if(key!==tab.value)emit('switch-view',key==='centers'?'#/runtime':'#/runtime?tab='+key)
+}
 const centers=computed(()=>data.value?.centers||[])
 const enabled=computed(()=>centers.value.filter(c=>c.enabled).length)
 const faults=computed(()=>centers.value.filter(attention))
