@@ -48,12 +48,12 @@ async function compute(train:boolean){
  <button :disabled="!editable||busy||(!selected.length&&!saved.length)||selected.some(n=>!portable.includes(n))" @click="execute(true)">{{selected.length?'应用到高级任务':'清除高级任务组合'}}</button>
  <button v-if="saved.length" class="plain" :disabled="busy" @click="selected=[...saved];mode=savedMode">载入已保存组合</button>
  <button v-if="selected.length" class="plain" :disabled="busy" @click="selected=[]">取消勾选</button></div>
- <small>单股最多 12 项，截面每次最多 6 项。高级训练、策略验证及自动进化沿用各自合规快照。当前附加因子（{{saved.length}}） {{saved.join(' · ')||'无'}}</small>
+ <small>单股最多 12 项，截面每次最多 6 项。高级任务沿用各自行情快照。缺失特征单独标记，按同日中位数填补，全缺时编码为零。当前附加因子（{{saved.length}}） {{saved.join(' · ')||'无'}}</small>
  <p v-if="feedback" class="mint">{{feedback}}</p>
  <small>截面评价每次至多 6 项，使用来源内全部可用股票，按未复权次日收益分五组。每日至少 30 个配对样本，缺字段时不补零。算法为本地版本。</small>
  <template v-if="panel"><h3>{{panel.source==='mit'?'免费历史归档':panel.source==='free'?'沪深北收盘':'授权行情'}} · {{panel.start}} 至 {{panel.end}} · 窗口 {{panel.universe}} 只</h3><small>末日有效报价 · 沪 {{panel.venues.SH}} · 深 {{panel.venues.SZ}} · 北 {{panel.venues.BJ}} · 中性化 {{panel.mode}} · 快照 {{panel.revision.slice(0,12)}}</small>
- <div class="scroll"><table><thead><tr><th>因子</th><th>状态</th><th>日均样本</th><th>有效日</th><th>IC</th><th>原始 Rank IC</th><th>Rank IC</th><th>秩相关 IR</th><th v-for="i in 5" :key="i">第 {{i}} 组</th><th>高低组差</th></tr></thead>
- <tbody><tr v-for="m in panel.items" :key="m.name"><td>{{m.name}}</td><td>{{m.status}}</td><td>{{m.coverage}}</td><td>{{m.sessions??0}}</td><td>{{fmt(m.ic)}}</td><td>{{fmt(m.raw?.rankIC)}}</td><td>{{fmt(m.rankIC)}}</td><td>{{fmt(m.ir)}}</td><td v-for="i in 5" :key="i">{{fmt(m.groups?.[i-1])}}</td><td>{{fmt(m.spread)}}</td></tr></tbody></table></div></template>
+ <div class="scroll"><table><thead><tr><th>因子</th><th>状态</th><th>日均样本</th><th>有效日</th><th>末次因子日</th><th>IC</th><th>原始 Rank IC</th><th>Rank IC</th><th>秩相关 IR</th><th v-for="i in 5" :key="i">第 {{i}} 组</th><th>高低组差</th></tr></thead>
+ <tbody><tr v-for="m in panel.items" :key="m.name"><td>{{m.name}}</td><td>{{m.status}}</td><td>{{m.coverage}}</td><td>{{m.sessions??0}}</td><td>{{m.last||'—'}}</td><td>{{fmt(m.ic)}}</td><td>{{fmt(m.raw?.rankIC)}}</td><td>{{fmt(m.rankIC)}}</td><td>{{fmt(m.ir)}}</td><td v-for="i in 5" :key="i">{{fmt(m.groups?.[i-1])}}</td><td>{{fmt(m.spread)}}</td></tr></tbody></table></div></template>
  <small>本地算法使用未复权日线，最多 1,600 条。以次日收益评价时序秩相关，岭回归按时间先后使用前 80% 训练、后 20% 验证。仅用于研究。</small>
  <p role="alert" class="alert" v-if="error">{{error}}</p>
  <template v-if="result"><h3>{{result.symbol}} · {{result.start}} 至 {{result.day}} · {{result.bars}} 条</h3>

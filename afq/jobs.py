@@ -37,6 +37,36 @@ def check_mode():
         raise ValueError("不支持实盘模式")
 
 
+# Cache only the address returned by a successful connection to the Compose
+# service. Connections, credentials, transactions and room search paths are never shared.
+_compose_address = ("", 0.0)
+
+
+def _open_postgres(**params):
+    import psycopg
+
+    global _compose_address
+    if params["host"] != "db":
+        return psycopg.connect(**params)
+    address, expires = _compose_address
+    if address and time.monotonic() < expires:
+        try:
+            return psycopg.connect(**params, hostaddr=address)
+        except psycopg.OperationalError:
+            # A container may have been replaced. Re-resolve once before use.
+            _compose_address = ("", 0.0)
+    for attempt in range(3):
+        try:
+            connection = psycopg.connect(**params)
+        except psycopg.OperationalError as exc:
+            if attempt == 2 or "temporary failure in name resolution" not in str(exc).lower():
+                raise
+            time.sleep(0.15 * (attempt + 1))
+        else:
+            _compose_address = (connection.info.hostaddr, time.monotonic() + 30)
+            return connection
+
+
 @contextmanager
 def connect():
     check_mode()
@@ -45,7 +75,7 @@ def connect():
         from psycopg.rows import dict_row
 
         try:
-            db = psycopg.connect(
+            db = _open_postgres(
                 host=os.environ["AFQ_DB_HOST"],
                 dbname="afq",
                 user=os.getenv("AFQ_DB_USER", "afq"),

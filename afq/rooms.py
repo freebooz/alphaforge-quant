@@ -231,8 +231,14 @@ class Middleware:
         inner = dict(
             scope, afq_ticket=ticket, headers=headers + [(b"authorization", auth.encode("latin1"))]
         )
+        from .jobs import DatabaseUnavailable
         try:
             await run_in_threadpool(resolve, inner, room, auth)
+        except DatabaseUnavailable:
+            return await JSONResponse(
+                {"detail": "数据库暂不可用，请稍后重试"}, 503,
+                headers={"Retry-After": "10"}
+            )(scope, receive, send)
         except HTTPException as exc:
             return await JSONResponse({"detail": exc.detail}, exc.status_code)(
                 scope, receive, send

@@ -38,6 +38,11 @@ def publish():
     manifest = {}
     for name in FILES:
         path = source / name
+        if (
+            name == "index_daily-caa400e751f1.parquet"
+            and (source / "benchmark-current.parquet").is_file()
+        ):
+            path = source / "benchmark-current.parquet"
         if not path.is_file():
             raise ValueError("缺少输入 " + name)
         checksum = digest(path)

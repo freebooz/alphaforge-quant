@@ -130,8 +130,58 @@ def build():
     out.to_parquet(m.root / "accounting.parquet", index=False)
 
 
+def update_indexes():
+    from cn_session import fetch
+    import pandas as pd
+
+    m.calendar()
+    original = m.root / "benchmark.parquet"
+    target = m.root / "benchmark-extended.parquet"
+    base = pd.read_parquet(target if target.exists() else original)
+    additions = []
+    for code in ["000001", "000300"]:
+        rows = fetch(
+            "https://quotes.sina.cn/cn/api/json_v2.php/CN_MarketDataService.getKLineData",
+            dict(symbol="sh" + code, scale=240, ma="no", datalen=60),
+        )
+        data = pd.DataFrame(rows).rename(columns={"day": "date"})
+        data["date"] = pd.to_datetime(data.date)
+        for field in ("open", "close", "high", "low", "volume"):
+            data[field] = pd.to_numeric(data[field])
+        data["index_code"] = code
+        prior = base[base.index_code == code]
+        overlap = prior.merge(data, on="date")
+        if (
+            overlap.empty
+            or (overlap.close_x - overlap.close_y).abs().max() > 0.001
+            or (overlap.volume_x / overlap.volume_y - 1).abs().max() > 0.001
+        ):
+            raise ValueError("Index cross-check failed " + code)
+        valid = (
+            (data.low > 0)
+            & (data.low <= data[["open", "close"]].min(axis=1))
+            & (data.high >= data[["open", "close"]].max(axis=1))
+            & (data.volume > 0)
+        )
+        if not valid.all() or data.date.duplicated().any():
+            raise ValueError(code)
+        additions.append(
+            data[(data.date > prior.date.max()) & (data.date <= pd.Timestamp(m.latest))]
+        )
+    merged = pd.concat([base, *additions], ignore_index=True)
+    merged.to_parquet(target, index=False)
+    print("index updates", len(merged) - len(base), flush=True)
+    return target
+
+
 def publish_build():
     build()
+    if (
+        m.sha(m.root / "benchmark.parquet")
+        != "caa400e751f12df2df24a2e4c1d6e4ca514d23a8d3f08c269b8e56193ebc0c61"
+    ):
+        raise ValueError("benchmark checksum")
+    m.publish_archive(update_indexes(), "current", "benchmark")
     daily = m.root / "daily.parquet"
     meta = json.loads((m.root / "source.json").read_text())
     if m.sha(daily) != next(

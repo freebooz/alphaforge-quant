@@ -35,3 +35,28 @@ def test_market_catalog(tmp_path, monkeypatch):
                 shared_catalog.coverage("",0,20,False,"unknown")
     finally:
         rooms.bound.reset(token)
+
+
+def test_database_address_refresh_and_workspace_isolation(monkeypatch):
+    from types import SimpleNamespace
+    import psycopg
+
+    monkeypatch.setattr(jobs, "_compose_address", ("", 0))
+    monkeypatch.setattr(jobs.time, "sleep", lambda delay: None)
+    calls = []
+
+    def open_db(**kwargs):
+        calls.append(kwargs)
+        if len(calls) == 1:
+            raise psycopg.OperationalError("Temporary failure in name resolution")
+        if len(calls) == 4:
+            raise psycopg.OperationalError("Connection refused")
+        return SimpleNamespace(info=SimpleNamespace(hostaddr="127.0.0.1"))
+
+    monkeypatch.setattr(psycopg, "connect", open_db)
+    jobs._open_postgres(host="db", options="cn")
+    jobs._open_postgres(host="db", options="hk")
+    jobs._open_postgres(host="db", options="us")
+    assert calls[2] == dict(host="db", options="hk", hostaddr="127.0.0.1")
+    assert calls[4] == dict(host="db", options="us")
+    assert len(calls) == 5

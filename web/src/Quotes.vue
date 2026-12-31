@@ -130,10 +130,10 @@ onBeforeUnmount(()=>request?.abort())
   <p v-if="busy" role="status">正在读取行情…</p>
   <p v-else-if="sid==='shared'&&tab==='actions'&&!error">共享行情没有可核验的分红和拆股字段，请选择包含公司行动的归档。</p>
   <template v-else-if="series.length">
-   <p v-if="sid==='shared'&&!fullBars&&tab==='chart'">当前来源仅提供收盘价，无法绘制完整的开高低收 K 线。</p>
+   <p v-if="sid==='shared'&&!fullBars&&tab==='chart'">当前来源仅提供收盘价，已按实际收盘价绘制折线。</p>
    <div class="db-head"><strong>{{label}} · {{rows.length.toLocaleString()}} 条</strong><button class="plain" @click="star({label,link})">{{stars.some(v=>v.link===link)?'取消收藏':'收藏查询'}}</button></div>
    <small>版本 {{version}}　{{warning}}</small>
-   <PriceChart v-if="isCompare||(tab==='chart'&&(sid!=='shared'||fullBars))" :series="series" :compare="isCompare"/>
+   <PriceChart :close-only="sid==='shared'&&!fullBars" v-if="isCompare||tab==='chart'" :series="series" :compare="isCompare"/>
    <BrowseGrid :rows="rows" :fields="fields" :custom="scope+'.quotes'"/>
   </template>
  </template>

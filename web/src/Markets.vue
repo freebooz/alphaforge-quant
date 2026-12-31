@@ -176,7 +176,7 @@ onBeforeUnmount(()=>{controller.abort();clearInterval(clock);clearInterval(poll)
    <h2>{{m.name}}</h2>
    <p>{{m.assets.join(' · ')}}</p>
    <div class="fact"><Icon name="clock"/>当地时间<time>{{now.toLocaleTimeString('zh-CN',{timeZone:m.zone,hour12:false})}}</time></div>
-   <div class="fact"><Icon name="calendar"/>最新日线<time>{{m.latest||'待接入'}}</time></div>
+   <div class="fact"><Icon name="calendar"/>最新共享日线<time>{{m.latest||'待接入'}}</time></div>
    <button class="enter" :disabled="busy" @click="enter(m)">进入市场 <Icon name="arrow"/><small v-if="profile.last===m.code">上次使用</small></button>
   </section>
  </div>
