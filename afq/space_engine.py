@@ -9,6 +9,10 @@ from . import center_rights
 
 
 def check_uses(bars, *uses):
+    for provider, prefix in (("hk_daily_v1", "hk_daily_v1@"), ("market_history", "market_history@"),
+                             ("ellendan_cn", "ellendan/a-share-prices@")):
+        if any(r["source"].startswith(prefix) for r in bars):
+            center_rights.require([provider], *uses)
     providers = {r["source"] for r in bars if r["source"].startswith("tencent_") or r["source"] == "tushare_cn"}
     if any(r["source"].startswith("tdx_cn@") for r in bars):
         providers.add("tdx_cn")

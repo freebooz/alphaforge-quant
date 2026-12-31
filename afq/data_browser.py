@@ -220,6 +220,18 @@ def series(
     if start and end and start > end:
         raise HTTPException(422, "起始日不能晚于截止日")
     code = symbol.strip().upper()
+    if snapshot.startswith("daily-"):
+        from . import daily_archive, daily_study, rooms
+        room = daily_study.room_context()
+        if at is not None:
+            raise HTTPException(409, "研究版日线缺少历史接收时间，不能用于时点查询")
+        try:
+            with rooms.activate(rooms.DEFAULT), jobs.connect() as db:
+                meta = daily_archive.latest(db, room.market, snapshot[6:])
+                return dict(items=daily_archive.read(meta, code, start, end),
+                            version=meta["provider"] + " · " + meta["revision"])
+        except (OSError, ValueError, KeyError) as exc:
+            raise HTTPException(422, "请检查归档版本、数据权限及代码") from exc
     if snapshot=="shared":
         from . import rooms
         if not rooms.bound.get() or at is not None:
@@ -237,6 +249,23 @@ def series(
         if market == "CN" and items:
             with rooms.activate(rooms.DEFAULT):
                 enrich_cn_bars(jobs.data_root(), code, items)
+        if market == "HK" and items:
+            from . import daily_archive
+            try:
+                with rooms.activate(rooms.DEFAULT), jobs.connect() as db:
+                    for source in {row["source"] for row in items}:
+                        if not source.startswith("hk_daily_v1@"):
+                            continue
+                        meta = daily_archive.latest(db, market, source.split("@")[1])
+                        by_day = {r["date"]:r for r in daily_archive.read(meta, code, start, end)}
+                        for item in items:
+                            if item["source"] == source:
+                                bar = by_day[item["date"]]
+                                if bar["close"] != item["close"]:
+                                    raise ValueError("价格冲突")
+                                item.update({k:bar[k] for k in ("open","high","low","volume")})
+            except (OSError, ValueError, KeyError) as exc:
+                raise HTTPException(409, "港股日线与研究归档无法核对") from exc
         return dict(items=items,version=market+" · 共享日线")
     if snapshot != "archive" and not re.fullmatch("[a-f0-9]{20}", snapshot):
         raise HTTPException(422, "无效的快照")

@@ -7,7 +7,7 @@ import time
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field
 from .browser_native import timed
-from . import security_master, shared_catalog
+from . import security_master, shared_catalog, daily_study
 from . import (
     jobs,
     center,
@@ -24,6 +24,8 @@ from . import (
 router = APIRouter(prefix="/center")
 router.include_router(center_kpis.router)
 router.get("/shared")(shared_catalog.summary)
+router.get("/daily-study")(daily_study.status)
+router.post("/daily-study")(daily_study.run)
 
 
 class Settings(BaseModel):

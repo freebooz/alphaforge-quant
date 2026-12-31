@@ -4,6 +4,7 @@ const marketInfo=useMarket()
 import { provideNumbers, timeNo } from "./display"
 import {provide,defineAsyncComponent,computed, ref, onMounted, onBeforeUnmount, watch} from 'vue'
 import MarketCoverage from "./MarketCoverage.vue"
+import DailyStudy from "./DailyStudy.vue"
 import CenterActivity from './CenterActivity.vue'
 import {changes,useActivity} from './workspaceActivity'
 import Icon from './Icon.vue'
@@ -351,6 +352,7 @@ onBeforeUnmount(()=>{
    </section>
    <p v-if="error" class="alert" role="alert">{{error}}</p>
    <MarketCoverage v-if="online&&scopedMarket&&!historicalView&&(group.icon==='data'||['overview','backtest','model-center','samples','jobs','factors','plan'].includes(page))" :api="api"/>
+   <DailyStudy v-if="online&&scopedMarket&&!historicalView&&['overview','market','prices','backtest','model-center','samples','jobs','trading-center','plan','account','data-center'].includes(page)" :key="page" :api="api" :editable="editable"/>
    <SystemOverview v-if="online&&workbench&&page==='overview'" :api="api" :environment="environment"/>
    <section v-else-if="requestedRun&&report?.run_id!==requestedRun" class="card" role="status">
     <p>{{busy?'正在核验指定实验…':'指定实验不可用，已停止显示其他实验的记录。'}}</p>

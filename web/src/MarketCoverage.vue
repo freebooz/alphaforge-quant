@@ -42,8 +42,9 @@ onBeforeUnmount(()=>{data.value=undefined;controller.abort();clearTimeout(timer)
     <span v-else>{{data.feeds.length}} 个订阅 · {{[...new Set(data.feeds.map(f=>f.note||'等待首次采集'))].join('、')}}</span>
    </template>
    <span>分区登记 {{data.partitions.toLocaleString()}} 条</span>
-   <span>正式归档 {{data.archives.toLocaleString()}} 版</span>
-   <span v-if="data.bars&&!data.archives">共享行情可查询，研究需另行核验</span>
+   <span>成分历史归档 {{data.archives.toLocaleString()}} 版</span>
+   <span v-if="data.bars&&!data.archives">共享行情不含历史成分证据</span>
+   <span v-if="data.bars&&data.feeds.some(f=>f.note?.includes('授权'))"><a href="#/sources">部分自动订阅待授权</a></span>
   </template>
   <template v-else-if="failure"><span role="alert">{{failure}}</span><button class="link" @click="refresh">重试</button></template>
   <span v-else>正在核对数据范围…</span>

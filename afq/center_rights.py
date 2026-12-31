@@ -23,6 +23,8 @@ USES = (
     "risk",
 )
 CAPABILITIES = {
+    "hk_daily_v1": ("bars",),
+    "ellendan_cn": ("bars",),
     "tdx_cn": ("bars",),
     "tushare_factors": ("factor",),
     "tushare_cn": ("bars",),
@@ -54,6 +56,15 @@ CAPABILITIES = {
 }
 # Fixed routes with express reuse terms. This never grants rights to another vendor.
 PUBLIC = {
+    # Fixed historical editions only. No authority over live subscriptions.
+    "hk_daily_v1": (
+        "https://www.kaggle.com/datasets/eren2222/hongkong-daily-historical-stock-market-2000-2024/versions/1",
+        ("free", "automated", "local", "retention", "factor", "training", "backtest", "validation"),
+    ),
+    "ellendan_cn": (
+        "https://huggingface.co/datasets/ellendan/a-share-prices",
+        ("free", "automated", "local", "retention", "factor", "training", "backtest", "validation"),
+    ),
     "market_history": (
         "https://getmarkethistory.com/docs/can-i/",
         ("free", "automated", "local", "retention", "factor", "training",
