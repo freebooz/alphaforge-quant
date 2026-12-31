@@ -24,12 +24,13 @@ def check_snapshot(root, meta, v5=True):
             center_rights.snapshot(meta, "backtest", root=root)
         except ValueError as exc:
             reasons.append(str(exc))
-    if not 4 <= len(symbols) <= 32 or room_context.get().benchmark not in symbols:
+    if (not 4 <= len(symbols) <= 32 or room_context.get().benchmark not in symbols
+            or len(set(symbols)) != len(symbols)):
         reasons.append("需要 3 至 31 只股票及当前市场基准")
     minimum = 2100 if v5 else 1437
     if days < minimum:
         reasons.append(f"样本不足 {minimum} 个交易日")
-    if not meta.get("point_in_time"):
+    if meta.get("point_in_time") is not True:
         reasons.append("缺少历史成分时点证据")
     if not reasons:
         try:
@@ -41,11 +42,14 @@ def check_snapshot(root, meta, v5=True):
                     "member" not in bars or last != meta["end"] or
                     str(bars.date.min().date()) != meta["start"]):
                 reasons.append("快照清单与数据不一致")
-            if feeds.clock(last)[0].timestamp() + 300 > datetime.now(timezone.utc).timestamp():
+            now = datetime.now(timezone.utc)
+            if bars.available_at.max() > now:
+                reasons.append("行情存在尚未可见的版本")
+            if feeds.clock(last)[0].timestamp() + 300 > now.timestamp():
                 reasons.append("末日行情尚未完成收盘冻结")
             if not reasons and v5:
                 sample = training_sample(bars)
-                if sample["missing"] or sample["labeled"] == 0:
+                if sample["missing"] or sample["labeled"] == 0 or sample["immature"]:
                     reasons.append("训练期特征缺失或无成熟标签")
         except (OSError, KeyError, TypeError, ValueError):
             reasons.append("快照摘要、交易日连续性或量价与公司行为校验失败")
@@ -69,8 +73,11 @@ def training_sample(bars):
     stop = len(y) - max(plan["periods"])
     mask = active[start:stop]
     labels = y[start:stop][mask]
+    immature = int((~np.isfinite(labels)).sum())
     labels = labels[np.isfinite(labels)]
     return dict(through=str(end.date()), first_test=str(days.iloc[first].date()),
+                immature=immature, embargo=plan["embargo"], periods=plan["periods"],
+                holdout_start=str(days.iloc[-126].date()), recipe=plan["version"],
                 missing=int((~np.isfinite(x[start:stop][mask])).sum()),
                 labeled=len(labels), positive=float((labels > 0).mean()) if len(labels) else None)
 

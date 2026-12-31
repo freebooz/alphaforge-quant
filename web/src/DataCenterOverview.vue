@@ -7,9 +7,11 @@ import Icon from './Icon.vue'
 import Drawer from './Drawer.vue'
 import Grid from './ProfitTable.vue'
 import AssetInventory from './AssetInventory.vue'
+import AdmissionPanel from './AdmissionPanel.vue'
 import DataTrend from './DataTrend.vue'
 import './data-center.css'
 import './access-board.css'
+const admission=ref<InstanceType<typeof AdmissionPanel>>()
 
 import {issueText,sections,tabName} from './dataNav'
 const props=defineProps<{api:Api;openEvents:(signal:AbortSignal)=>Promise<Response>;refreshKey?:number}>()
@@ -20,7 +22,7 @@ type Snapshot={
  feed:RecordRow;providers:RecordRow[];incidents:RecordRow;open:number|null;stock:RecordRow
  valid:number|null;total:number|null;checked:number;last_commit:string|null;quarantined:number|null
  supply?:{sources:RecordRow[];push_blockers:string[];archive_download:boolean;repair_sources:string[]};archive:RecordRow|null;windows:RecordRow[];quality:RecordRow|null;weights:Record<string,number>
- uses:RecordRow[];readiness:number|null;metrics:Record<string,RecordRow>;scheduled:boolean;admitted:number;partitions:RecordRow[]
+ uses:InstanceType<typeof AdmissionPanel>['$props']['uses'];readiness:number|null;metrics:Record<string,RecordRow>;scheduled:boolean;admitted:number;partitions:RecordRow[]
 }
 const state=shallowRef<Snapshot>(),busy=ref(false),error=ref(''),trendError=ref(''),push=ref(false)
 const periods=[['15m','15分钟'],['1h','1小时'],['24h','24小时'],['7d','7天'],['30d','30天']]
@@ -287,7 +289,7 @@ onUnmounted(()=>{
   <div v-show="active==='kpi'" role="tabpanel" class="dc-panel" id="panel-kpi" aria-labelledby="tab-kpi">
   <div class="access-board" id="dc-kpi" tabindex="-1">
    <div class="dc-gates" aria-label="业务准入">
-    <button v-for="u in state.uses" :key="u.key" class="dc-gate" :title="u.reasons.join(' · ')||u.status" @click="selectedUse=u.key">
+    <button v-for="u in state.uses" :key="u.key" class="dc-gate" :title="u.reasons.join(' · ')||u.status" @click="selectedUse=u.key;admission?.openUse(u.key)">
      <span><b><Icon :name="symbols[u.key]"/>{{label(u.key)}}</b></span>
      <strong :data-state="error?'待核验':u.status"><Icon :name="error?'clock':u.status==='禁止使用'?'lock':u.status==='可用'?'check':'clock'"/>{{error?'已过期':u.status}}</strong>
      <small>评分 <b>{{scoreText(u.score)}} / {{fmt(u.minimum)}}</b></small>
@@ -298,7 +300,7 @@ onUnmounted(()=>{
     <header><h2><Icon name="bars"/>业务准入评分与门槛对比表（{{state.uses.length}} 行）</h2><button class="link" @click="openDetail('uses')">完整要求 ›</button></header>
     <div class="scroll" tabindex="0" role="region" aria-label="准入评分对比">
      <table><thead><tr><th v-for="h in ['#','业务模块','准入评分','评分门槛','评分差值','准入结果','完整性要求','当前完整性','门槛对比','数据需求','当前进度','否决项']" :key="h">{{h}}</th></tr></thead>
-      <tbody><tr v-for="(u,i) in state.uses" :key="u.key" @click="selectedUse=u.key">
+      <tbody><tr v-for="(u,i) in state.uses" :key="u.key" @click="selectedUse=u.key;admission?.openUse(u.key)">
        <td>{{i+1}}</td><td><button class="link"><Icon :name="symbols[u.key]"/>{{label(u.key)}}</button></td>
        <td><b>{{scoreText(u.score)}}</b></td><td>{{u.minimum==null?'—':'≥ '+scoreText(u.minimum)}}</td><td>{{difference(u)}}</td>
        <td :data-state="error?'待核验':u.status">{{error?'已过期':u.status}}</td>
@@ -395,8 +397,8 @@ onUnmounted(()=>{
   </div>
   <div v-show="active==='uses'" role="tabpanel" class="dc-panel" id="panel-uses" aria-labelledby="tab-uses">
   <section id="dc-uses" class="card" tabindex="-1">
-   <header><h2>业务准入与数据需求</h2><a href="#/quality?tab=uses">按用途核验 ›</a><strong>{{pct(state.readiness)}}</strong></header>
-   <Grid :headers="['业务用途','数据准入','评分','门槛','满足 / 已登记','否决项','受限原因','最近核验','数据版本','恢复条件']" :rows="state.uses.map(u=>[label(u.key),error?'已过期':u.status,fmt(u.score),u.minimum,u.required?pair(u.ok,u.required):'待核验',u.veto_count,u.reasons.join('、')||'—',time(u.checked_at),u.part_id||'待核验',u.status==='可用'?'持续满足门槛':(['risk','paper'].includes(u.key)?'确认订阅、行情有效且用途复验通过':'消除阻塞、授权及版本复验通过')])"/>
+   <header><h2>业务准入与数据需求</h2><a href="#/quality?tab=uses">按用途核验 ›</a><strong>需求满足率 {{error?'待核验':pct(state.readiness)}}</strong></header>
+   <AdmissionPanel ref="admission" :api="api" :uses="state.uses" :version="state.archive?.id" :stale="!!error" />
    <details v-if="state.supply">
     <summary>来源授权与恢复条件 · {{state.supply.repair_sources.length}} 个可补采来源</summary>
     <p>历史归档需同时满足 local 和 yahoo 的用途授权。自动下载{{state.supply.archive_download?'已就绪':'受限'}}。补采来源 {{state.supply.repair_sources.join('、')||'暂无'}}，补采结果须完成身份核对和独立复验。</p>

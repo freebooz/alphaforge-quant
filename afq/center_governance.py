@@ -287,7 +287,7 @@ def assess(m, purpose, verified, now=None):
         reasons.append("关键冲突")
     if m.get("identity_conflict"):
         reasons.append("证券身份变更待核验")
-    if m.get("gaps_to_check") or m.get("gaps"):
+    if m.get("gaps_to_check") or m.get("gaps") or m.get("missing"):
         reasons.append("日线缺口待补采")
     if not verified or m["provider"] not in policy.CAPABILITIES:
         reasons.append("来源或摘要未确认")
@@ -306,6 +306,9 @@ def assess(m, purpose, verified, now=None):
     ):
         reasons.append("无可用实时证据")
     for key, label in (
+        ("duplicates", "重复记录"),
+        ("invalid_volume", "成交量异常"),
+        ("invalid_actions", "公司行为异常"),
         ("leakage", "未来数据"),
         ("invalid_price", "错误价格"),
         ("invalid_adjustment", "复权错误"),
@@ -558,6 +561,10 @@ def tick(db, force=False):
             or m.get("gaps")
             or m.get("gaps_to_check")
             or m.get("missing_symbols")
+            or m.get("missing")
+            or m.get("duplicates")
+            or m.get("invalid_volume")
+            or m.get("invalid_actions")
             or m.get("rejected")
         ):
             demand(

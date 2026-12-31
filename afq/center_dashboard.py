@@ -75,7 +75,9 @@ def realtime(db, cfg, now):
         if 0 <= now - v["received"] <= 60000:
             seen.add(symbol)
         age = now - min(v.get("q", 0), v.get("t", 0))
-        if regular and symbol in ack and symbol in seen and v.get("q") and v.get("t") and 0 <= age <= TTL:
+        if (regular and symbol in ack and symbol in seen and symbol not in halted
+                and v.get("q") and v.get("t") and max(v["q"], v["t"]) <= now
+                and 0 <= age <= TTL):
             fresh.add(symbol)
     sent = set(state["sent"]) & selected if connected and state.get("sent") is not None else None
     names = {}
@@ -322,6 +324,9 @@ def quality(db, feed, cfg):
             for k in (
                 "identity_conflict",
                 "invalid_adjustment",
+                "duplicates",
+                "invalid_volume",
+                "invalid_actions",
                 "invalid_price",
                 "leakage",
                 "contaminated",
@@ -380,11 +385,18 @@ def quality(db, feed, cfg):
         reasons = []
         score = None
         pending = not part or part[1] is None
+        authorized = None
+        completeness = None
         if pending:
             reasons.append("等待实时证据" if live else "归档尚未核验")
         else:
             m, verified = part
             assessment = gov.assess(m, k, verified)
+            authorized = bool(assessment["points"]["authorization"])
+            if verified:
+                completeness = (feed["ratio"] if live else
+                                None if m.get("incomplete_page") else
+                                fraction(m.get("full"), m.get("expected")))
             score = assessment["score"]
             reasons.extend(assessment["veto"])
             if score < minimum:
@@ -419,6 +431,10 @@ def quality(db, feed, cfg):
                 key=k,
                 score=score,
                 minimum=minimum,
+                authorized=authorized,
+                completeness=completeness,
+                records=part[0].get("rows") if part and part[1] else None,
+                last=part[0].get("last") if part and part[1] else None,
                 part_id=part[0].get("id") if part else None,
                 veto_count=None if pending else len(assessment["veto"]),
                 checked_at=part[0].get("verified_at") if part else None,

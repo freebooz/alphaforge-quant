@@ -68,7 +68,8 @@ def live():
     now = time.time()
     cutoff = datetime.fromtimestamp(now - 86400, timezone.utc).isoformat()
     device = resources.status(jobs.data_root())
-    age = max(0, round(now - device["time"])) if device.get("time") else None
+    stamp = device.get("time")
+    age = int(now - stamp) if type(stamp) in (int, float) and 0 < stamp <= now else None
     with jobs.connect() as db:
         # State changes reset updated_at, including a paused job being requeued.
         groups = {r["state"]: r for r in sql(

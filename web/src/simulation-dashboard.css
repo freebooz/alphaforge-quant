@@ -1,4 +1,4 @@
-.terminal .wrap .sim.sim-workspace > .card:not(.dash .card) { border:0;box-shadow:none;min-width:0 }
+.terminal .wrap .sim.sim-workspace > .card:not(.dash .card) { box-shadow:none;min-width:0 }
 .sim-workspace .sim-ledger {scroll-margin-top:70px}
 .terminal .wrap .sim-dashboard .sim-line h3 {margin:0 auto 0 0}
 .terminal .wrap .sim-workspace .sim-head .top select {max-width:min(100%,36rem)}

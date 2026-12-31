@@ -71,7 +71,7 @@ def projection():
             (
                 version,
                 now // 86400000,
-                feed["ratio"] == 1,
+                feed["ratio"],
                 feed["connected"],
                 feed["held_missing"],
                 feed["order_missing"],

@@ -140,7 +140,7 @@ def _model_topics(db, view, now, plan):
         "model_summary": [quality, control, marks["calls"], marks["results"],
                           marks["trials"], marks["reviews"], int(now // 60)],
         "model_readiness": [control, manifests, marks["factors"], worker.get("train_device"),
-                            worker.get("gpu_available"), now - (worker.get("time") or 0) > 90,
+                            worker.get("gpu_available"), not 0 <= now - (worker.get("time") or 0) <= 90,
                             worker.get("free_bytes") is not None and worker["free_bytes"] < (worker.get("min_free_mb") or 0) * 1048576,
                             int(now // 300)],
     }

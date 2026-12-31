@@ -139,3 +139,7 @@ dialog.drawer .drawer-body {font-size:15px}
 .dq-workspace.terminal .wrap .sim-dashboard .sim-line :is(button,select) {font-size:14px}
 .dq-workspace.terminal .wrap .sim-dashboard .sim-line h3 {font-size:19px}
 .dq-workspace.terminal .wrap .sim-workspace .sim-dashboard .sim-area {border-radius:6px;background:var(--dq-bg-card-secondary);border:1px solid var(--dq-border-card)}
+.dq-workspace.terminal .wrap :is(.wf-zone,.wf-stat,.agent-pair > article),
+.dq-workspace.terminal .wrap .sim-workspace .sim-dashboard :is(.sim-state,.sim-summary,.sim-fold) {
+  border:1px solid var(--dq-border-card);
+}

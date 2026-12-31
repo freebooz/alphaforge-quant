@@ -244,8 +244,10 @@ def overview(db):
     trade = trading_control.status(db)
     rows = []
     try:
-        online = time.time() - (jobs.data_root() / "worker.json").stat().st_mtime < 180
-    except OSError:
+        from .data import load
+        stamp = load(jobs.data_root() / "worker.json").get("time")
+        online = type(stamp) in (int, float) and 0 < stamp <= time.time() < stamp + 180
+    except (OSError, ValueError, AttributeError, TypeError):
         online = False
     native = {
         k: bool(sql(db, f"SELECT 1 FROM {t} WHERE id=1 AND enabled=1").fetchone())
